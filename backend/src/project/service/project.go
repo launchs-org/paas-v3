@@ -28,6 +28,7 @@ type ProjectStore interface {
 	List(ctx context.Context, userID string) ([]model.Project, error)
 	ListNotActive(ctx context.Context) ([]model.Project, error)
 	SetTenant(ctx context.Context, projectID string, tenantID string) error
+	Rename(ctx context.Context, userID string, projectID string, name string) error
 	SetStatus(ctx context.Context, projectID string, from string, to string) error
 	Delete(ctx context.Context, projectID string) error
 	RunExclusive(ctx context.Context, key int64, work func(ctx context.Context) error) error
@@ -185,6 +186,33 @@ func (svc *ProjectService) Require(ctx context.Context, userID string, projectID
 	default:
 		return project, nil
 	}
+}
+
+// Rename は、プロジェクトの名前を変える。消している途中のものは変えられない(409)。
+func (svc *ProjectService) Rename(ctx context.Context, userID string, projectID string, name string) (model.Project, error) {
+	validated, nameError := model.ValidateName(name)
+	if nameError != nil {
+		return model.Project{}, apperror.InvalidRequest(nameError.Error())
+	}
+	project, getError := svc.Get(ctx, userID, projectID)
+	if getError != nil {
+		return model.Project{}, getError
+	}
+	if project.Status == model.StatusDeleting {
+		return model.Project{}, apperror.Conflict("deleting", "このプロジェクトは削除中です")
+	}
+	renameError := svc.store.Rename(ctx, userID, project.ID, validated)
+	if errors.Is(renameError, repository.ErrNameTaken) {
+		return model.Project{}, apperror.Conflict("name_taken", "同じ名前のプロジェクトがすでにあります")
+	}
+	if errors.Is(renameError, repository.ErrNotFound) {
+		return model.Project{}, apperror.NotFound()
+	}
+	if renameError != nil {
+		return model.Project{}, apperror.Internal(renameError)
+	}
+	project.Name = validated
+	return project, nil
 }
 
 // Delete は、プロジェクトの削除を始める。中身ごと消え、ボリュームのデータも戻らない。終わったら見回りが行を消す。

@@ -2,6 +2,8 @@
 deploys:
   - name: db
     image: postgres:16
+    # データベースのワークロード(画面で「データベースにつなぐ」の候補にする)
+    database: true
     spec: medium
     replicas: 1
     args: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]

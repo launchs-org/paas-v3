@@ -18,6 +18,14 @@ type WorkloadStore interface {
 	List(ctx context.Context, projectID string) ([]repository.Entry, error)
 	SaveSpec(ctx context.Context, workloadID string, version int, ciphertext []byte) error
 	LoadSpec(ctx context.Context, workloadID string, version int) ([]byte, error)
+	OriginsOf(ctx context.Context, projectID string) (map[string]repository.OriginRecord, error)
+}
+
+// TemplateInfo は、テンプレートの定義から、ワークロードの元の情報を引く(テンプレートの registry が満たす)。
+type TemplateInfo interface {
+	// Describe は、テンプレートの名前と、そのワークロードがデータベースかを返す(テンプレートが無ければ found が false)。
+	// applyName は、適用したときの公開名で、同じテンプレートを 2 回入れたときにワークロードの名前の前に付く。
+	Describe(templateID string, applyName string, workloadName string) (name string, database bool, found bool)
 }
 
 // WorkloadAPI は、ワークロードが使う runtime の API(runtime.Client が満たす)。
@@ -57,6 +65,8 @@ type WorkloadService struct {
 	box *secretbox.Box
 	// urlScheme と appDomain は、公開 URL の組み立てに使う。
 	urlScheme string
+	// templates は、テンプレートの定義(元の名前と、データベースかの判断)。
+	templates TemplateInfo
 }
 
 // Settings は、サービスの設定(暗号化の道具と、公開 URL の形)。
@@ -64,9 +74,11 @@ type Settings struct {
 	// Box は、Spec の暗号化。URLScheme は、公開 URL の http か https。
 	Box       *secretbox.Box
 	URLScheme string
+	// Templates は、テンプレートの定義。
+	Templates TemplateInfo
 }
 
 // NewWorkloadService は、サービスを作る。
 func NewWorkloadService(projects ProjectGuard, api WorkloadAPI, store WorkloadStore, gate quotamodel.Gate, settings Settings) *WorkloadService {
-	return &WorkloadService{projects: projects, runtime: api, store: store, gate: gate, box: settings.Box, urlScheme: settings.URLScheme}
+	return &WorkloadService{projects: projects, runtime: api, store: store, gate: gate, box: settings.Box, urlScheme: settings.URLScheme, templates: settings.Templates}
 }

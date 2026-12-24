@@ -22,8 +22,19 @@ paths:
                     enum:
                       - "open"
                       - "invite"
+                  app_domain:
+                    type: "string"
+                    description: "公開 URL の後ろの部分(公開 URL は <名前>-run.<app_domain>)"
+                  url_scheme:
+                    type: "string"
+                    description: "公開 URL の http か https"
+                    enum:
+                      - "http"
+                      - "https"
                 required:
                   - "signup_mode"
+                  - "app_domain"
+                  - "url_scheme"
                 additionalProperties: false
   "/api/v1/auth/signup":
     post:
@@ -341,6 +352,60 @@ paths:
                 "$ref": "#/components/schemas/Error"
         "502":
           description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    patch:
+      summary: "プロジェクトの名前を変える(runtime の Tenant は変わらない)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CreateProjectRequest"
+      responses:
+        "200":
+          description: "成功(変えたあとのプロジェクト)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "400":
+          description: "入力が正しくない(名前は 1〜50 文字)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "同じ名前のプロジェクトがある(name_taken)、または削除中(deleting)"
           content:
             "application/json":
               schema:
@@ -3622,6 +3687,16 @@ components:
         created_at:
           type: "string"
           format: "date-time"
+        origin:
+          "$ref": "#/components/schemas/WorkloadOrigin"
+        database:
+          type: "boolean"
+          description: "テンプレートの定義でデータベースとされたワークロードか(イメージの名前からは推測しない)"
+        last_reflected_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+          description: "最後に反映が済んだ版を作った時刻(runtime は反映の時刻を持たないので、その版を送った時刻)。まだ反映が済んでいなければ null"
       required:
         - "id"
         - "name"
@@ -3646,6 +3721,9 @@ components:
         - "internal_address"
         - "problems"
         - "created_at"
+        - "origin"
+        - "database"
+        - "last_reflected_at"
       additionalProperties: false
     WorkloadValues:
       type: "object"
@@ -3713,6 +3791,51 @@ components:
       required:
         - "version"
       additionalProperties: false
+    WorkloadOrigin:
+      type: "object"
+      description: "どこから作ったか。作ったときの記録(GitHub の結び付け、テンプレートの適用)で決める"
+      properties:
+        kind:
+          type: "string"
+          enum:
+            - "image"
+            - "template"
+            - "github"
+        repository:
+          type: "string"
+          description: "github のときの「所有者/名前」。他は空"
+        template_id:
+          type: "string"
+          description: "template のときのテンプレートの ID。他は空"
+        template_name:
+          type: "string"
+          description: "template のときの、画面に出す名前。他は空"
+      required:
+        - "kind"
+        - "repository"
+        - "template_id"
+        - "template_name"
+      additionalProperties: false
+    WorkloadVersionChange:
+      type: "object"
+      properties:
+        kind:
+          type: "string"
+          enum:
+            - "image"
+            - "cpu"
+            - "memory"
+            - "env"
+            - "files"
+            - "ports"
+            - "volumes"
+        text:
+          type: "string"
+          description: "画面に出す文。環境変数と設定ファイルは名前と場所だけで、値と中身は含まない"
+      required:
+        - "kind"
+        - "text"
+      additionalProperties: false
     WorkloadVersion:
       type: "object"
       properties:
@@ -3730,6 +3853,11 @@ components:
         created_at:
           type: "string"
           format: "date-time"
+        changes:
+          type: "array"
+          description: "1 つ前の版から何を変えたか(最初の版は空)"
+          items:
+            "$ref": "#/components/schemas/WorkloadVersionChange"
       required:
         - "version"
         - "image"
@@ -3737,6 +3865,7 @@ components:
         - "memory_mb"
         - "current"
         - "created_at"
+        - "changes"
       additionalProperties: false
     Instance:
       type: "object"
@@ -4286,6 +4415,16 @@ components:
         needs_name:
           type: "boolean"
           description: "公開 URL の名前が要るか"
+        workloads:
+          type: "array"
+          description: "作るワークロード(入力がすべて既定値のとき)。環境変数は名前だけ、設定ファイルは場所だけで、値と中身は返さない"
+          items:
+            "$ref": "#/components/schemas/TemplateWorkload"
+        volumes:
+          type: "array"
+          description: "作るボリューム(入力がすべて既定値のとき)"
+          items:
+            "$ref": "#/components/schemas/TemplateVolume"
       required:
         - "id"
         - "name"
@@ -4298,6 +4437,54 @@ components:
         - "notes"
         - "readme"
         - "needs_name"
+        - "workloads"
+        - "volumes"
+      additionalProperties: false
+    TemplateWorkload:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "テンプレートの中の名前(適用の overrides.workloads のキー)"
+        cpu:
+          type: "number"
+          description: "既定の CPU(コア)"
+        memory_mb:
+          type: "integer"
+          description: "既定のメモリ(MB)"
+        env_names:
+          type: "array"
+          items:
+            type: "string"
+          description: "環境変数の名前だけ"
+        file_paths:
+          type: "array"
+          items:
+            type: "string"
+          description: "設定ファイルの場所だけ"
+        database:
+          type: "boolean"
+          description: "テンプレートの定義でデータベースとされたワークロードか"
+      required:
+        - "name"
+        - "cpu"
+        - "memory_mb"
+        - "env_names"
+        - "file_paths"
+        - "database"
+      additionalProperties: false
+    TemplateVolume:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "テンプレートの中の名前(適用の overrides.volumes のキー)"
+        size_mb:
+          type: "integer"
+          description: "既定の容量(MB。1024 の倍数)"
+      required:
+        - "name"
+        - "size_mb"
       additionalProperties: false
     EnvOverride:
       type: "object"

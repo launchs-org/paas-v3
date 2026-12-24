@@ -102,6 +102,8 @@ type Deploy struct {
 	// Name は、テンプレートの中の名前。Image は、イメージ。
 	Name  string `yaml:"name"`
 	Image string `yaml:"image"`
+	// Database は、データベースのワークロードか(画面の「データベースにつなぐ」の候補にする。イメージの名前からは推測しない)。
+	Database bool `yaml:"database"`
 	// Spec は、small、medium、large(CPU とメモリの大きさ)。Replicas は、台数(既定 1)。
 	Spec     string `yaml:"spec"`
 	Replicas *int   `yaml:"replicas"`

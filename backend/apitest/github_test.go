@@ -275,6 +275,9 @@ func (state *flowState) retryAndStart() {
 	if workload == nil || text(live, "status") != "live" || live["workload_id"] != text(workload, "id") || text(live, "commit") != firstSHA {
 		test.Fatalf("最初のビルドの後に、ワークロードができるはずです: %v / %v", live, workload)
 	}
+	if origin, _ := workload["origin"].(map[string]any); text(origin, "kind") != "github" || text(origin, "repository") != githubRepository || workload["database"] != false {
+		test.Fatalf("GitHub から作ったものと分かるはずです: %v", workload["origin"])
+	}
 	if text(workload, "image") != "ghcr.io/yui/recipe-note/4242:"+firstSHA {
 		test.Fatalf("イメージは、commit のタグのはずです: %v", workload["image"])
 	}

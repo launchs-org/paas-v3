@@ -14,6 +14,7 @@ type ProjectUseCase interface {
 	Create(ctx context.Context, userID string, name string) (model.Project, error)
 	Get(ctx context.Context, userID string, projectID string) (model.Project, error)
 	List(ctx context.Context, userID string) ([]model.Project, error)
+	Rename(ctx context.Context, userID string, projectID string, name string) (model.Project, error)
 	Delete(ctx context.Context, userID string, projectID string) error
 }
 
@@ -33,6 +34,7 @@ func (ctrl *ProjectController) Register(mux *http.ServeMux, requireUser func(htt
 	mux.Handle("GET /api/v1/projects", requireUser(httpx.Wrap(ctrl.list)))
 	mux.Handle("POST /api/v1/projects", requireUser(httpx.Wrap(ctrl.create)))
 	mux.Handle("GET /api/v1/projects/{project_id}", requireUser(httpx.Wrap(ctrl.get)))
+	mux.Handle("PATCH /api/v1/projects/{project_id}", requireUser(httpx.Wrap(ctrl.rename)))
 	mux.Handle("DELETE /api/v1/projects/{project_id}", requireUser(httpx.Wrap(ctrl.remove)))
 }
 
@@ -94,6 +96,25 @@ func (ctrl *ProjectController) get(writer http.ResponseWriter, request *http.Req
 	project, getError := ctrl.useCase.Get(request.Context(), user.ID, request.PathValue("project_id"))
 	if getError != nil {
 		return getError
+	}
+	return httpx.WriteJSON(writer, http.StatusOK, toBody(project))
+}
+
+// rename は、プロジェクトの名前を変える。
+func (ctrl *ProjectController) rename(writer http.ResponseWriter, request *http.Request) error {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
+		return decodeError
+	}
+	user, userError := httpx.UserFrom(request.Context())
+	if userError != nil {
+		return userError
+	}
+	project, renameError := ctrl.useCase.Rename(request.Context(), user.ID, request.PathValue("project_id"), body.Name)
+	if renameError != nil {
+		return renameError
 	}
 	return httpx.WriteJSON(writer, http.StatusOK, toBody(project))
 }

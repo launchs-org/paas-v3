@@ -35,11 +35,21 @@ type AuthController struct {
 	secureCookie bool
 	// clientIP は、接続元の IP を取り出す。
 	clientIP *ClientIP
+	// publicURL は、画面が公開 URL を組み立てるのに使う設定。
+	publicURL PublicURL
+}
+
+// PublicURL は、公開 URL(<名前>-run.<ドメイン>)の組み立てに要る、起動の設定。
+// 画面は、backend と同じ値を二重に設定せず、ここから読む。
+type PublicURL struct {
+	// AppDomain は、公開 URL の後ろの部分。Scheme は、http か https。
+	AppDomain string
+	Scheme    string
 }
 
 // NewAuthController は、controller を作る。
-func NewAuthController(useCase AuthUseCase, secureCookie bool, clientIP *ClientIP) *AuthController {
-	return &AuthController{useCase: useCase, secureCookie: secureCookie, clientIP: clientIP}
+func NewAuthController(useCase AuthUseCase, secureCookie bool, clientIP *ClientIP, publicURL PublicURL) *AuthController {
+	return &AuthController{useCase: useCase, secureCookie: secureCookie, clientIP: clientIP, publicURL: publicURL}
 }
 
 // Register は、認証の API をルーターに登録する。ログインが要らないものは、ここで登録する。
@@ -73,9 +83,9 @@ func toUserBody(user model.User) userBody {
 	return userBody{ID: user.ID, UserName: user.UserName, Role: user.Role, MustChangePassword: user.MustChangePassword}
 }
 
-// config は、登録の受け付け方を返す(画面が招待コードの欄を出すため)。
+// config は、登録の受け付け方と、公開 URL の組み立て方を返す(画面が招待コードの欄と、公開 URL の見本を出すため)。
 func (ctrl *AuthController) config(writer http.ResponseWriter, _ *http.Request) error {
-	return httpx.WriteJSON(writer, http.StatusOK, map[string]string{"signup_mode": ctrl.useCase.SignupMode()})
+	return httpx.WriteJSON(writer, http.StatusOK, map[string]string{"signup_mode": ctrl.useCase.SignupMode(), "app_domain": ctrl.publicURL.AppDomain, "url_scheme": ctrl.publicURL.Scheme})
 }
 
 // signup は、登録して、ログインした状態にする。

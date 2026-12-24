@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/launchs-org/paas-v3/src/runtime"
@@ -50,6 +51,12 @@ type View struct {
 	Problems []model.Problem `json:"problems"`
 	// CreatedAt は、作った時刻。
 	CreatedAt time.Time `json:"created_at"`
+	// Origin は、どこから作ったか(GitHub、テンプレート、イメージ)。作ったときの記録で決める。
+	Origin model.Origin `json:"origin"`
+	// Database は、テンプレートの定義でデータベースとされたワークロードか。
+	Database bool `json:"database"`
+	// LastReflectedAt は、最後に反映が済んだ版を作った時刻(runtime が反映の時刻を持たないので、その版を送った時刻)。まだ反映が済んでいなければ null。
+	LastReflectedAt *time.Time `json:"last_reflected_at"`
 }
 
 // buildView は、runtime の Workload と Spec と Route から、画面に出す形を作る。
@@ -57,7 +64,8 @@ func (svc *WorkloadService) buildView(workload runtime.Workload, spec runtime.Sp
 	view := View{ID: workload.ID, Name: workload.Name, Image: spec.Image, Status: model.DisplayStatus(workload.Status), RuntimeStatus: workload.Status,
 		ReadyCount: workload.ReadyCount, SpecVersion: workload.SpecVersion, ObservedSpecVersion: workload.ObservedSpecVersion,
 		Ports: nonNilPorts(spec.Ports), Mounts: nonNilMounts(spec.Mounts), Command: nonNilStrings(spec.Command), Args: nonNilStrings(spec.Args),
-		HealthCheck: spec.HealthCheck, URLs: []string{}, EnvNames: []string{}, FilePaths: []string{}, Problems: []model.Problem{}, CreatedAt: workload.CreatedAt}
+		HealthCheck: spec.HealthCheck, URLs: []string{}, EnvNames: []string{}, FilePaths: []string{}, Problems: []model.Problem{}, CreatedAt: workload.CreatedAt,
+		Origin: model.ImageOrigin()}
 	for _, env := range spec.Env {
 		view.EnvNames = append(view.EnvNames, env.Name)
 	}
@@ -118,11 +126,71 @@ func nonNilStrings(items []string) []string {
 	return items
 }
 
-// viewOf は、runtime の Workload の View を、Spec と Route を読んで作る。
-func (svc *WorkloadService) viewOf(ctx context.Context, workload runtime.Workload, routes []runtime.Route) (View, error) {
+// originsOf は、プロジェクトのワークロードの元を、ワークロードの ID ごとに返す(記録の無いものは入らない)。
+// 元は表示のためだけなので、読めなくても画面は出す(イメージから作ったものとして扱い、ログに残す)。
+func (svc *WorkloadService) originsOf(ctx context.Context, projectID string) map[string]originInfo {
+	records, readError := svc.store.OriginsOf(ctx, projectID)
+	if readError != nil {
+		slog.WarnContext(ctx, "ワークロードの元を読めませんでした", "project_id", projectID, "error", readError.Error())
+		return nil
+	}
+	origins := map[string]originInfo{}
+	for workloadID, record := range records {
+		switch {
+		case record.Repository != "":
+			origins[workloadID] = originInfo{origin: model.Origin{Kind: model.OriginGitHub, Repository: record.Repository}}
+		case record.TemplateID != "":
+			origin := model.Origin{Kind: model.OriginTemplate, TemplateID: record.TemplateID, TemplateName: record.TemplateID}
+			info := originInfo{origin: origin}
+			if svc.templates != nil {
+				if name, database, found := svc.templates.Describe(record.TemplateID, record.ApplyName, record.WorkloadName); found {
+					info.origin.TemplateName, info.database = name, database
+				}
+			}
+			origins[workloadID] = info
+		}
+	}
+	return origins
+}
+
+// originInfo は、ワークロードの元と、データベースかの判断。
+type originInfo struct {
+	origin   model.Origin
+	database bool
+}
+
+// viewOf は、runtime の Workload の View を、Spec と Route を読んで作る。元は、プロジェクトの記録から引く。
+func (svc *WorkloadService) viewOf(ctx context.Context, projectID string, workload runtime.Workload, routes []runtime.Route) (View, error) {
+	return svc.viewWith(ctx, workload, routes, svc.originsOf(ctx, projectID))
+}
+
+// viewWith は、元を引いた結果(一覧では 1 回だけ引く)を受けて View を作る。
+func (svc *WorkloadService) viewWith(ctx context.Context, workload runtime.Workload, routes []runtime.Route, origins map[string]originInfo) (View, error) {
 	spec, specError := svc.runtime.GetSpec(ctx, workload.ID, workload.SpecVersion)
 	if specError != nil {
 		return View{}, runtime.ToAppError(specError)
 	}
-	return svc.buildView(workload, spec, routes), nil
+	view := svc.buildView(workload, spec, routes)
+	if info, found := origins[workload.ID]; found {
+		view.Origin, view.Database = info.origin, info.database
+	}
+	view.LastReflectedAt = svc.reflectedAt(ctx, workload, spec)
+	return view, nil
+}
+
+// reflectedAt は、最後に反映が済んだ版を作った時刻を返す(まだ無ければ nil)。
+func (svc *WorkloadService) reflectedAt(ctx context.Context, workload runtime.Workload, current runtime.Spec) *time.Time {
+	if workload.ObservedSpecVersion == nil {
+		return nil
+	}
+	if *workload.ObservedSpecVersion == current.Version {
+		created := current.CreatedAt
+		return &created
+	}
+	observed, getError := svc.runtime.GetSpec(ctx, workload.ID, *workload.ObservedSpecVersion)
+	if getError != nil {
+		return nil
+	}
+	created := observed.CreatedAt
+	return &created
 }

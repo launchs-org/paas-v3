@@ -16,6 +16,9 @@ import (
 // ErrNotFound は、プロジェクトが無いとき。
 var ErrNotFound = errors.New("プロジェクトが見つかりません")
 
+// ErrNameTaken は、同じ持ち主の別のプロジェクトが、同じ名前(大文字小文字を区別しない)を使っているとき。
+var ErrNameTaken = errors.New("同じ名前のプロジェクトがすでにあります")
+
 // ProjectRepository は、projects テーブルを扱う。
 type ProjectRepository struct {
 	// database は、GORM の接続。
@@ -117,6 +120,22 @@ func (repo *ProjectRepository) SetTenant(ctx context.Context, projectID string, 
 	execError := repo.database.WithContext(ctx).Exec("UPDATE projects SET tenant_id = ?, updated_at = ? WHERE id = ?", tenantID, repo.clock(), projectID).Error
 	if execError != nil {
 		return fmt.Errorf("Tenant の ID を記録できません: %w", execError)
+	}
+	return nil
+}
+
+// Rename は、プロジェクトの名前を変える。同じ持ち主の別のプロジェクトと名前が重なれば ErrNameTaken。
+// 名前は画面に出すだけで、runtime の Tenant の名前(プロジェクトの ID)は変えない。
+func (repo *ProjectRepository) Rename(ctx context.Context, userID string, projectID string, name string) error {
+	result := repo.database.WithContext(ctx).Exec("UPDATE projects SET name = ?, updated_at = ? WHERE id = ? AND user_id = ?", name, repo.clock(), projectID, userID)
+	if errors.Is(result.Error, gorm.ErrDuplicatedKey) {
+		return ErrNameTaken
+	}
+	if result.Error != nil {
+		return fmt.Errorf("プロジェクトの名前を変えられません: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
