@@ -33,12 +33,14 @@ type fakeRuntime struct {
 	received []string
 	// failures は、特定の問い合わせに、固定の状態を返させる(パス → 状態)。
 	failures map[string]int
+	// logs は、Workload ごとのログ(Workload を消しても残す。runtime が保存期間の間、ログを持つのと同じ)。
+	logs map[string][]runtime.LogEntry
 }
 
 // newFakeRuntime は、偽の runtime を起動する。
 func newFakeRuntime() *fakeRuntime {
 	fake := &fakeRuntime{tenants: map[string]*runtime.Tenant{}, workloads: map[string]*runtime.Workload{}, specs: map[string][]runtime.SpecInput{},
-		volumes: map[string]*runtime.Volume{}, routes: map[string]*runtime.Route{}, failures: map[string]int{}}
+		volumes: map[string]*runtime.Volume{}, routes: map[string]*runtime.Route{}, failures: map[string]int{}, logs: map[string][]runtime.LogEntry{}}
 	fake.server = httptest.NewServer(http.HandlerFunc(fake.serve))
 	return fake
 }
@@ -179,9 +181,16 @@ func (fake *fakeRuntime) tenantChildren(writer http.ResponseWriter, request *htt
 			}
 		}
 		list(writer, items)
+	case "logs":
+		list(writer, fake.logsOf(request.URL.Query().Get("workload_id")))
 	default:
 		list[runtime.LogEntry](writer, nil)
 	}
+}
+
+// logsOf は、Workload のログを返す(消した Workload のものも含む)。
+func (fake *fakeRuntime) logsOf(workloadID string) []runtime.LogEntry {
+	return fake.logs[workloadID]
 }
 
 // createRoute は、Route を作る(host は、他の Tenant が使っていれば 409)。
@@ -273,6 +282,8 @@ func (fake *fakeRuntime) workloadChildren(writer http.ResponseWriter, request *h
 		reply(writer, http.StatusAccepted, workload)
 	case "restart":
 		reply(writer, http.StatusAccepted, workload)
+	case "logs":
+		list(writer, fake.logsOf(workload.ID))
 	default:
 		list[map[string]any](writer, nil)
 	}
@@ -398,4 +409,73 @@ func (fake *fakeRuntime) receivedSpecs() []string {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	return append([]string(nil), fake.received...)
+}
+
+// jobs は、runtime にある job(1 回の実行)を、名前の順に返す。
+func (fake *fakeRuntime) jobs() []runtime.Workload {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	var found []runtime.Workload
+	for _, workload := range fake.workloads {
+		if workload.Type == "job" {
+			found = append(found, *workload)
+		}
+	}
+	return found
+}
+
+// jobSpec は、job に送られた Spec を返す(最初の版)。
+func (fake *fakeRuntime) jobSpec(workloadID string) runtime.SpecInput {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return fake.specs[workloadID][0]
+}
+
+// finishJob は、動いている job を、終了コードつきで終わらせる(0 なら succeeded、それ以外は failed)。
+func (fake *fakeRuntime) finishJob(workloadID string, exitCode int, lines ...string) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	workload := fake.workloads[workloadID]
+	finished := time.Now()
+	workload.ExitCode, workload.FinishedAt = &exitCode, &finished
+	workload.Status = "succeeded"
+	if exitCode != 0 {
+		workload.Status = "failed"
+	}
+	for _, line := range lines {
+		fake.logs[workloadID] = append(fake.logs[workloadID], runtime.LogEntry{Time: time.Now(), Stream: "stdout", Message: line, Instance: "pod"})
+	}
+}
+
+// createDirect は、PaaS を通さず、runtime に job を作る(PaaS が作った後に落ちたときの、迷子を作る)。
+func (fake *fakeRuntime) createDirect(tenantID string, name string, spec runtime.SpecInput) string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	workload := &runtime.Workload{ID: fake.nextID(), TenantID: tenantID, Name: name, Type: "job", SpecVersion: 1, Status: "running", CreatedAt: time.Now()}
+	fake.workloads[workload.ID] = workload
+	fake.specs[workload.ID] = []runtime.SpecInput{spec}
+	return workload.ID
+}
+
+// tenantOf は、プロジェクトの Tenant の ID を返す(Tenant は、プロジェクトの ID を名前にして作られる)。
+func (fake *fakeRuntime) tenantOf(projectID string) string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	for _, tenant := range fake.tenants {
+		if tenant.Name == projectID {
+			return tenant.ID
+		}
+	}
+	return ""
+}
+
+// force は、パスへの問い合わせに、固定の状態を返させる(0 で解く)。
+func (fake *fakeRuntime) force(path string, status int) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if status == 0 {
+		delete(fake.failures, path)
+		return
+	}
+	fake.failures[path] = status
 }

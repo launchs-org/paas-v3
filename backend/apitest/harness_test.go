@@ -63,7 +63,9 @@ type harness struct {
 	testDB  *sql.DB
 	dbName  string
 	url     string
-	ipSeed  atomic.Int32
+	// databaseURL は、このテストの DB の接続先(repository を直接使うテストが開く)。
+	databaseURL string
+	ipSeed      atomic.Int32
 }
 
 // newHarness は、使い捨ての DB を作って migrate し、偽の runtime と backend を起動する。終わったら、全部を片付ける。
@@ -109,7 +111,7 @@ func newHarness(test *testing.T, signupMode string) *harness {
 		test.Fatal(wireError)
 	}
 	server := httptest.NewServer(app.Handler)
-	harnessValue := &harness{test: test, fake: fake, server: server, app: app, logs: logs, adminDB: adminDB, dbName: name, url: server.URL}
+	harnessValue := &harness{test: test, fake: fake, server: server, app: app, logs: logs, adminDB: adminDB, dbName: name, url: server.URL, databaseURL: testURL}
 	testDB, testOpenError := sql.Open("pgx", testURL)
 	if testOpenError != nil {
 		test.Fatal(testOpenError)
