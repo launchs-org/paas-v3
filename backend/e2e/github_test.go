@@ -155,8 +155,9 @@ func TestGitHub_本物のruntimeで起動して入れ替える(test *testing.T) 
 	stack := startGitHubStack(test)
 	stack.github.AddRepo(githubfake.Repo{ID: 8800, FullName: "e2e-owner/site", DefaultBranch: "main", Logins: []string{"e2e-owner"},
 		Branches: map[string]map[string]string{"main": {"Dockerfile": "FROM nginx\nEXPOSE 8080\n"}}})
-	user := signup(test, "e2e-gh")
+	user := newSession(test)
 	user.base = stack.url
+	user.must(http.StatusCreated, "POST", "/api/v1/auth/signup", map[string]string{"user_name": fmt.Sprintf("e2e-gh-%d", time.Now().UnixNano()%1_000_000_000), "password": testPassword})
 	project := user.must(http.StatusAccepted, "POST", "/api/v1/projects", map[string]string{"name": "e2e-github"})
 	projectID := text(project, "id")
 	test.Cleanup(func() { _, _ = user.call("DELETE", "/api/v1/projects/"+projectID, nil) })
