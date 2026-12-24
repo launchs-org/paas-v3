@@ -1,0 +1,99 @@
+version: "3"
+
+# .env があれば環境変数として読み込む
+dotenv: [".env"]
+
+vars:
+  GO_TOOLCHAIN: go1.27.5
+  # 開発の道具(リポジトリの .tools/bin に入れる。CI と手元で同じものを使うため)
+  TOOLS_BIN: "{{.ROOT_DIR}}/.tools/bin"
+  GOLANGCI_LINT_VERSION: v2.16.0
+  # ホストから使う DB(compose.yaml の postgres)
+  LOCAL_DATABASE_URL: postgres://paas:{{.POSTGRES_PASSWORD | default "paas-local-development"}}@127.0.0.1:15440/paas?sslmode=disable
+
+tasks:
+  default:
+    desc: タスク一覧を表示
+    cmds:
+      - task --list
+
+  up:
+    desc: postgres、migrate、backend をビルドして起動(backend は 127.0.0.1:18190)
+    cmds:
+      - docker compose build backend
+      - docker compose up -d backend
+      - docker compose logs migrate backend
+
+  down:
+    desc: 停止(データは残る)
+    cmds:
+      - docker compose down
+
+  tools:
+    desc: 開発の道具(golangci-lint)を .tools/bin に入れる
+    status:
+      - test -x {{.TOOLS_BIN}}/golangci-lint
+    cmds:
+      - mkdir -p {{.TOOLS_BIN}}
+      - GOBIN={{.TOOLS_BIN}} GOTOOLCHAIN={{.GO_TOOLCHAIN}} go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+
+  fmt:
+    desc: 整形
+    deps: [tools]
+    dir: backend
+    cmds:
+      - "{{.TOOLS_BIN}}/golangci-lint fmt ./..."
+
+  build:
+    desc: ビルド
+    dir: backend
+    cmds:
+      - go build ./...
+
+  vet:
+    desc: go vet
+    dir: backend
+    cmds:
+      - go vet -tags dbtest ./...
+
+  lint:
+    desc: golangci-lint(.golangci.yml)
+    deps: [tools]
+    dir: backend
+    cmds:
+      - "{{.TOOLS_BIN}}/golangci-lint run --config ../.golangci.yml ./..."
+
+  test:
+    desc: 単体テスト(DB を使うテストを含む。postgres が要る: task up の postgres)
+    dir: backend
+    env:
+      TEST_DATABASE_URL: "{{.LOCAL_DATABASE_URL}}"
+    cmds:
+      - docker compose -f ../compose.yaml up -d --wait paas-db
+      - go test -tags dbtest -race -count=1 ./...
+
+  check:
+    desc: build、vet、lint、単体テスト(コミットの前に通す)
+    cmds:
+      - task: build
+      - task: vet
+      - task: lint
+      - task: test
+
+  e2e:
+    desc: 本物の runtime(検証用の k3s の中)に対する E2E。backend を起動してから動かす
+    dir: backend
+    env:
+      E2E_BACKEND_URL: http://127.0.0.1:18190
+      E2E_RUNTIME_URL: http://127.0.0.1:18080
+      E2E_RUNTIME_API_KEY: "{{.RUNTIME_API_KEY}}"
+      E2E_APP_BASE: http://127.0.0.1:18084
+      E2E_DATABASE_URL: "{{.LOCAL_DATABASE_URL}}"
+    cmds:
+      - task: up
+      - go test -tags e2e -count=1 -timeout 25m -v ./e2e/...
+
+  admin:create:
+    desc: "最初の管理者を作る: task admin:create -- 名前(パスワードは標準入力)"
+    cmds:
+      - docker compose run --rm -T migrate admin create {{.CLI_ARGS}}

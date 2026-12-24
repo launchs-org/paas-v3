@@ -1,0 +1,99 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"gorm.io/gorm"
+
+	authcontroller "github.com/launchs-org/paas-v3/src/auth/controller"
+	authrepository "github.com/launchs-org/paas-v3/src/auth/repository"
+	authservice "github.com/launchs-org/paas-v3/src/auth/service"
+	"github.com/launchs-org/paas-v3/src/base/secretbox"
+	"github.com/launchs-org/paas-v3/src/config"
+	logscontroller "github.com/launchs-org/paas-v3/src/logs/controller"
+	logsservice "github.com/launchs-org/paas-v3/src/logs/service"
+	portcontroller "github.com/launchs-org/paas-v3/src/portsvc/controller"
+	portservice "github.com/launchs-org/paas-v3/src/portsvc/service"
+	projectcontroller "github.com/launchs-org/paas-v3/src/project/controller"
+	projectrepository "github.com/launchs-org/paas-v3/src/project/repository"
+	projectservice "github.com/launchs-org/paas-v3/src/project/service"
+	quotacontroller "github.com/launchs-org/paas-v3/src/quota/controller"
+	quotarepository "github.com/launchs-org/paas-v3/src/quota/repository"
+	quotaservice "github.com/launchs-org/paas-v3/src/quota/service"
+	routecontroller "github.com/launchs-org/paas-v3/src/route/controller"
+	routeservice "github.com/launchs-org/paas-v3/src/route/service"
+	"github.com/launchs-org/paas-v3/src/runtime"
+	"github.com/launchs-org/paas-v3/src/server"
+	templatecontroller "github.com/launchs-org/paas-v3/src/template/controller"
+	templatemodel "github.com/launchs-org/paas-v3/src/template/model"
+	templaterepository "github.com/launchs-org/paas-v3/src/template/repository"
+	templateservice "github.com/launchs-org/paas-v3/src/template/service"
+	"github.com/launchs-org/paas-v3/src/template/templates"
+	volumecontroller "github.com/launchs-org/paas-v3/src/volume/controller"
+	volumerepository "github.com/launchs-org/paas-v3/src/volume/repository"
+	volumeservice "github.com/launchs-org/paas-v3/src/volume/service"
+	workloadcontroller "github.com/launchs-org/paas-v3/src/workload/controller"
+	workloadrepository "github.com/launchs-org/paas-v3/src/workload/repository"
+	workloadservice "github.com/launchs-org/paas-v3/src/workload/service"
+)
+
+// App は、組み立てた部品(HTTP の入口と、背景で動かす処理)。
+type App struct {
+	// Handler は、HTTP の入口。
+	Handler http.Handler
+	// Auth は、認証の service(コマンドも使う)。
+	Auth *authservice.AuthService
+	// Projects は、見回りを持つ project の service。
+	Projects *projectservice.ProjectService
+	// Quotas は、利用者の上限を引く repository。
+	Quotas *quotarepository.LedgerRepository
+	// Applies は、適用の記録(起動のときに、途中のものを終わらせる)。
+	Applies *templaterepository.ApplyRepository
+}
+
+// Wire は、部品を作ってつなぐ(手で組み立てる DI)。background は、サーバーが止まるまで有効な context。
+func Wire(background context.Context, settings config.Config, database *gorm.DB, clock func() time.Time) (*App, error) {
+	box, boxError := secretbox.New(settings.SecretKey)
+	if boxError != nil {
+		return nil, boxError
+	}
+	registry, registryError := templatemodel.Load(templates.FS)
+	if registryError != nil {
+		return nil, registryError
+	}
+	client := runtime.NewClient(settings.RuntimeURL, settings.RuntimeAPIKey)
+	ledger := quotarepository.NewLedgerRepository(database, clock)
+
+	authStore := authrepository.NewAuthRepository(database)
+	authService, authError := authservice.NewAuthService(authStore, settings.SignupMode, clock)
+	if authError != nil {
+		return nil, authError
+	}
+	authController := authcontroller.NewAuthController(authService, settings.SecureCookie(), authcontroller.NewClientIP(settings.TrustedProxies))
+
+	projectStore := projectrepository.NewProjectRepository(database, clock)
+	projects := projectservice.NewProjectService(projectStore, ledger, client)
+	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
+	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, box, settings.URLScheme)
+	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
+	routes := routeservice.NewRouteService(projects, client, workloadStore, settings.AppDomain, settings.URLScheme)
+	ports := portservice.NewPortService(projects, client, workloads)
+	logs := logsservice.NewLogService(projects, client, workloadStore)
+	applies := templaterepository.NewApplyRepository(database, clock)
+	templateService := templateservice.NewTemplateService(background, registry, projects, applies, templateservice.NewCreator(workloads, volumes, routes), box)
+
+	handler := server.New(authcontroller.OriginGuard(settings.PublicOrigin), authController.RequireUser, server.NewDependencyHealth(database, client),
+		authController,
+		quotacontroller.NewQuotaController(quotaservice.NewQuotaService(ledger)),
+		projectcontroller.NewProjectController(projects),
+		workloadcontroller.NewWorkloadController(workloads),
+		volumecontroller.NewVolumeController(volumes),
+		portcontroller.NewPortController(ports),
+		routecontroller.NewRouteController(routes),
+		logscontroller.NewLogController(logs),
+		templatecontroller.NewTemplateController(templateService),
+	)
+	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Applies: applies}, nil
+}

@@ -1,0 +1,59 @@
+# 開発用の起動(postgres、migrate、backend)。公開するポートは 127.0.0.1 だけ。
+# 検証用の runtime(別の compose で動いている k3s)には、その Docker のネットワーク(既定 launchs-k3s_default)に参加して、k3s:30080 でつなぐ。
+# ホストの 127.0.0.1:18080 は、コンテナからは届かないため。ネットワークの名前は RUNTIME_NETWORK で変えられる。
+services:
+  paas-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: paas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paas-local-development}
+      POSTGRES_DB: paas
+    ports:
+      - "127.0.0.1:15440:5432"
+    volumes:
+      - paas-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paas -d paas"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: paas-v3-backend:latest
+    command: ["migrate"]
+    environment: &backend-env
+      DATABASE_URL: postgres://paas:${POSTGRES_PASSWORD:-paas-local-development}@paas-db:5432/paas?sslmode=disable
+      RUNTIME_URL: ${RUNTIME_URL:-http://k3s:30080}
+      RUNTIME_API_KEY: ${RUNTIME_API_KEY:?RUNTIME_API_KEY を .env に書いてください}
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:?SECRET_ENCRYPTION_KEY を .env に書いてください}
+      APP_DOMAIN: ${APP_DOMAIN:-localtest.me}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:13000}
+      APP_URL_SCHEME: ${APP_URL_SCHEME:-http}
+      SIGNUP_MODE: ${SIGNUP_MODE:-open}
+    depends_on:
+      paas-db:
+        condition: service_healthy
+
+  backend:
+    image: paas-v3-backend:latest
+    build:
+      context: backend
+      target: run
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:18190:8080"
+    networks:
+      - default
+      - runtime
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+networks:
+  runtime:
+    name: ${RUNTIME_NETWORK:-launchs-k3s_default}
+    external: true
+
+volumes:
+  paas-postgres:
