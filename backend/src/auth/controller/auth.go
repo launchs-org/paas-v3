@@ -1,0 +1,197 @@
+// Package controller は、認証の HTTP の入口(登録、ログイン、ログアウト、パスワードの変更)と、
+// 全部の API が使う確認(Origin、ログイン、パスワード変更の強制)を持つ。
+package controller
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/launchs-org/paas-v3/src/auth/model"
+	"github.com/launchs-org/paas-v3/src/auth/service"
+	"github.com/launchs-org/paas-v3/src/base/apperror"
+	"github.com/launchs-org/paas-v3/src/base/httpx"
+)
+
+// CookieName は、セッションの Cookie の名前。
+const CookieName = "launchs_session"
+
+// AuthUseCase は、controller が使う認証の手順(service が満たす)。
+type AuthUseCase interface {
+	Signup(ctx context.Context, credentials service.Credentials, client service.Client) (service.LoggedIn, error)
+	Login(ctx context.Context, credentials service.Credentials, client service.Client) (service.LoggedIn, error)
+	Logout(ctx context.Context, token string) error
+	Authenticate(ctx context.Context, token string) (model.User, error)
+	ChangePassword(ctx context.Context, userID string, currentPassword string, newPassword string, currentToken string) error
+	History(ctx context.Context, userID string) ([]service.HistoryEntry, error)
+	SignupMode() string
+}
+
+// AuthController は、認証の HTTP の入口。
+type AuthController struct {
+	// useCase は、認証の手順。
+	useCase AuthUseCase
+	// secureCookie は、Cookie に Secure を付けるか。
+	secureCookie bool
+	// clientIP は、接続元の IP を取り出す。
+	clientIP *ClientIP
+}
+
+// NewAuthController は、controller を作る。
+func NewAuthController(useCase AuthUseCase, secureCookie bool, clientIP *ClientIP) *AuthController {
+	return &AuthController{useCase: useCase, secureCookie: secureCookie, clientIP: clientIP}
+}
+
+// Register は、認証の API をルーターに登録する。ログインが要らないものは、ここで登録する。
+func (ctrl *AuthController) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
+	mux.HandleFunc("GET /api/v1/auth/config", httpx.Wrap(ctrl.config))
+	mux.HandleFunc("POST /api/v1/auth/signup", httpx.Wrap(ctrl.signup))
+	mux.HandleFunc("POST /api/v1/auth/login", httpx.Wrap(ctrl.login))
+	mux.HandleFunc("POST /api/v1/auth/logout", httpx.Wrap(ctrl.logout))
+	mux.Handle("GET /api/v1/auth/me", requireUser(httpx.Wrap(ctrl.me)))
+	mux.Handle("POST /api/v1/auth/password", requireUser(httpx.Wrap(ctrl.changePassword)))
+	mux.Handle("GET /api/v1/auth/login-history", requireUser(httpx.Wrap(ctrl.history)))
+}
+
+// credentialsBody は、登録とログインの本文。
+type credentialsBody struct {
+	UserName       string `json:"user_name"`
+	Password       string `json:"password"`
+	InvitationCode string `json:"invitation_code"`
+}
+
+// userBody は、利用者の応答。パスワードのハッシュは出さない。
+type userBody struct {
+	ID                 string `json:"id"`
+	UserName           string `json:"user_name"`
+	Role               string `json:"role"`
+	MustChangePassword bool   `json:"must_change_password"`
+}
+
+// toUserBody は、利用者を応答の形にする。
+func toUserBody(user model.User) userBody {
+	return userBody{ID: user.ID, UserName: user.UserName, Role: user.Role, MustChangePassword: user.MustChangePassword}
+}
+
+// config は、登録の受け付け方を返す(画面が招待コードの欄を出すため)。
+func (ctrl *AuthController) config(writer http.ResponseWriter, _ *http.Request) error {
+	return httpx.WriteJSON(writer, http.StatusOK, map[string]string{"signup_mode": ctrl.useCase.SignupMode()})
+}
+
+// signup は、登録して、ログインした状態にする。
+func (ctrl *AuthController) signup(writer http.ResponseWriter, request *http.Request) error {
+	var body credentialsBody
+	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
+		return decodeError
+	}
+	logged, signupError := ctrl.useCase.Signup(request.Context(), service.Credentials{UserName: body.UserName, Password: body.Password, InvitationCode: body.InvitationCode}, ctrl.client(request))
+	if signupError != nil {
+		return signupError
+	}
+	ctrl.setCookie(writer, logged.Token, logged.ExpiresAt)
+	return httpx.WriteSecretJSON(writer, http.StatusCreated, toUserBody(logged.User))
+}
+
+// login は、ログインする。
+func (ctrl *AuthController) login(writer http.ResponseWriter, request *http.Request) error {
+	var body credentialsBody
+	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
+		return decodeError
+	}
+	logged, loginError := ctrl.useCase.Login(request.Context(), service.Credentials{UserName: body.UserName, Password: body.Password}, ctrl.client(request))
+	if loginError != nil {
+		return loginError
+	}
+	ctrl.setCookie(writer, logged.Token, logged.ExpiresAt)
+	return httpx.WriteSecretJSON(writer, http.StatusOK, toUserBody(logged.User))
+}
+
+// logout は、セッションを消して、Cookie を消す。
+func (ctrl *AuthController) logout(writer http.ResponseWriter, request *http.Request) error {
+	if cookie, cookieError := request.Cookie(CookieName); cookieError == nil {
+		if logoutError := ctrl.useCase.Logout(request.Context(), cookie.Value); logoutError != nil {
+			return logoutError
+		}
+	}
+	ctrl.setCookie(writer, "", time.Unix(0, 0))
+	writer.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// me は、ログイン中の利用者を返す。
+func (ctrl *AuthController) me(writer http.ResponseWriter, request *http.Request) error {
+	user, userError := httpx.UserFrom(request.Context())
+	if userError != nil {
+		return userError
+	}
+	return httpx.WriteSecretJSON(writer, http.StatusOK, userBody{ID: user.ID, UserName: user.Name, Role: user.Role, MustChangePassword: user.MustChangePassword})
+}
+
+// changePassword は、パスワードを変える。
+func (ctrl *AuthController) changePassword(writer http.ResponseWriter, request *http.Request) error {
+	var body struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
+		return decodeError
+	}
+	user, userError := httpx.UserFrom(request.Context())
+	if userError != nil {
+		return userError
+	}
+	token := ""
+	if cookie, cookieError := request.Cookie(CookieName); cookieError == nil {
+		token = cookie.Value
+	}
+	if changeError := ctrl.useCase.ChangePassword(request.Context(), user.ID, body.CurrentPassword, body.NewPassword, token); changeError != nil {
+		return changeError
+	}
+	writer.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// history は、本人のログイン履歴を返す。
+func (ctrl *AuthController) history(writer http.ResponseWriter, request *http.Request) error {
+	user, userError := httpx.UserFrom(request.Context())
+	if userError != nil {
+		return userError
+	}
+	entries, historyError := ctrl.useCase.History(request.Context(), user.ID)
+	if historyError != nil {
+		return historyError
+	}
+	items := make([]map[string]string, 0, len(entries))
+	for _, entry := range entries {
+		items = append(items, map[string]string{"kind": entry.Kind, "result": entry.Result, "reason": entry.Reason, "ip": entry.IP,
+			"user_agent": entry.UserAgent, "occurred_at": entry.OccurredAt})
+	}
+	return httpx.WriteJSON(writer, http.StatusOK, map[string]any{"items": items})
+}
+
+// client は、要求の接続元を返す。
+func (ctrl *AuthController) client(request *http.Request) service.Client {
+	return service.Client{IP: ctrl.clientIP.Of(request), UserAgent: truncate(request.UserAgent(), 300)}
+}
+
+// setCookie は、セッションの Cookie を設定する(値が空なら消す)。JavaScript から読めず、他のサイトからの送信には付かない。
+func (ctrl *AuthController) setCookie(writer http.ResponseWriter, token string, expiresAt time.Time) {
+	cookie := &http.Cookie{Name: CookieName, Value: token, Path: "/", HttpOnly: true, Secure: ctrl.secureCookie, SameSite: http.SameSiteLaxMode, Expires: expiresAt}
+	if token == "" {
+		cookie.MaxAge = -1
+	}
+	http.SetCookie(writer, cookie)
+}
+
+// truncate は、長すぎる文字列を切る(User-Agent で DB を膨らませないため)。
+func truncate(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	return text[:limit]
+}
+
+// errPasswordChangeRequired は、パスワードの変更が済むまで他の操作ができないときのエラー。
+func errPasswordChangeRequired() *apperror.Error {
+	return apperror.New(http.StatusForbidden, "password_change_required", "先にパスワードを変更してください")
+}
