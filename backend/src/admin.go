@@ -29,32 +29,16 @@ func runAdmin(ctx context.Context, clock func() time.Time, arguments []string) e
 	if wireError != nil {
 		return wireError
 	}
+	return dispatchAdmin(ctx, app, arguments)
+}
+
+// dispatchAdmin は、操作の名前に合う処理を呼ぶ。
+func dispatchAdmin(ctx context.Context, app *appwire.App, arguments []string) error {
 	switch arguments[0] {
 	case "create":
-		if len(arguments) < 2 {
-			return fmt.Errorf("使い方: admin create <名前>(パスワードは標準入力)")
-		}
-		password := os.Getenv("ADMIN_PASSWORD")
-		if password == "" {
-			line, readError := bufio.NewReader(os.Stdin).ReadString('\n')
-			if readError != nil && line == "" {
-				return fmt.Errorf("パスワードを標準入力から読めません: %w", readError)
-			}
-			password = strings.TrimRight(line, "\r\n")
-		}
-		user, createError := app.Auth.CreateAdmin(ctx, arguments[1], password)
-		if createError != nil {
-			return createError
-		}
-		_, printError := fmt.Fprintf(os.Stdout, "管理者を作りました: %s\n", user.UserName)
-		return printError
+		return adminCreate(ctx, app, arguments)
 	case "invite":
-		code, expiresAt, inviteError := app.Auth.Invite(ctx, "")
-		if inviteError != nil {
-			return inviteError
-		}
-		_, printError := fmt.Fprintf(os.Stdout, "招待コード(1 回だけ使えます。%s まで): %s\n", expiresAt.Format(time.RFC3339), code)
-		return printError
+		return adminInvite(ctx, app)
 	case "ban", "unban":
 		if len(arguments) < 2 {
 			return fmt.Errorf("使い方: admin %s <名前>", arguments[0])
@@ -73,4 +57,35 @@ func runAdmin(ctx context.Context, clock func() time.Time, arguments []string) e
 	default:
 		return fmt.Errorf("知らない操作です: %s", arguments[0])
 	}
+}
+
+// adminCreate は、管理者を作る。パスワードは環境変数か標準入力から読む。
+func adminCreate(ctx context.Context, app *appwire.App, arguments []string) error {
+	if len(arguments) < 2 {
+		return fmt.Errorf("使い方: admin create <名前>(パスワードは標準入力)")
+	}
+	password := os.Getenv("ADMIN_PASSWORD")
+	if password == "" {
+		line, readError := bufio.NewReader(os.Stdin).ReadString('\n')
+		if readError != nil && line == "" {
+			return fmt.Errorf("パスワードを標準入力から読めません: %w", readError)
+		}
+		password = strings.TrimRight(line, "\r\n")
+	}
+	user, createError := app.Auth.CreateAdmin(ctx, arguments[1], password)
+	if createError != nil {
+		return createError
+	}
+	_, printError := fmt.Fprintf(os.Stdout, "管理者を作りました: %s\n", user.UserName)
+	return printError
+}
+
+// adminInvite は、招待コードを 1 つ作って表示する。
+func adminInvite(ctx context.Context, app *appwire.App) error {
+	code, expiresAt, inviteError := app.Auth.Invite(ctx, "")
+	if inviteError != nil {
+		return inviteError
+	}
+	_, printError := fmt.Fprintf(os.Stdout, "招待コード(1 回だけ使えます。%s まで): %s\n", expiresAt.Format(time.RFC3339), code)
+	return printError
 }
