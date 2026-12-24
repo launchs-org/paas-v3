@@ -1,0 +1,431 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-24T18:32:00Z"
+ },
+ "title": "launchs 画面デザイン テンプレート付き",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 900,
+   "title": "launchs(押して試せます)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q1.dc.html": {
+   "x": 0,
+   "y": 3580,
+   "w": 1280,
+   "h": 900,
+   "title": "1 リポジトリ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-loading.dc.html": {
+   "x": 1400,
+   "y": 3580,
+   "w": 1280,
+   "h": 900,
+   "title": "情報を取得中",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q2.dc.html": {
+   "x": 2800,
+   "y": 3580,
+   "w": 1280,
+   "h": 900,
+   "title": "2 フォルダ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q3.dc.html": {
+   "x": 4200,
+   "y": 3580,
+   "w": 1280,
+   "h": 900,
+   "title": "3 組み立て方",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q4.dc.html": {
+   "x": 0,
+   "y": 4720,
+   "w": 1280,
+   "h": 900,
+   "title": "4 .env",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q5.dc.html": {
+   "x": 1400,
+   "y": 4720,
+   "w": 1280,
+   "h": 900,
+   "title": "5 設定ファイル",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q6.dc.html": {
+   "x": 2800,
+   "y": 4720,
+   "w": 1280,
+   "h": 900,
+   "title": "6 外への公開",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q7.dc.html": {
+   "x": 4200,
+   "y": 4720,
+   "w": 1280,
+   "h": 900,
+   "title": "7 アプリ間の通信",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q8.dc.html": {
+   "x": 0,
+   "y": 5860,
+   "w": 1280,
+   "h": 900,
+   "title": "8 データ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-q9.dc.html": {
+   "x": 1400,
+   "y": 5860,
+   "w": 1280,
+   "h": 900,
+   "title": "9 確認",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-preparing.dc.html": {
+   "x": 2800,
+   "y": 5860,
+   "w": 1280,
+   "h": 900,
+   "title": "10 準備中",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-done.dc.html": {
+   "x": 4200,
+   "y": 5860,
+   "w": 1280,
+   "h": 900,
+   "title": "11 完了",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-projects.dc.html": {
+   "x": 0,
+   "y": 7300,
+   "w": 1280,
+   "h": 900,
+   "title": "プロジェクト一覧",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-apps.dc.html": {
+   "x": 1400,
+   "y": 7300,
+   "w": 1280,
+   "h": 900,
+   "title": "ワークロードの一覧",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-app.dc.html": {
+   "x": 0,
+   "y": 8440,
+   "w": 1280,
+   "h": 900,
+   "title": "ワークロード: 概要",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-job.dc.html": {
+   "x": 0,
+   "y": 14400,
+   "w": 1280,
+   "h": 900,
+   "title": "ジョブ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-log.dc.html": {
+   "x": 0,
+   "y": 15540,
+   "w": 1280,
+   "h": 900,
+   "title": "ログ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "E-fail.dc.html": {
+   "x": 1400,
+   "y": 15540,
+   "w": 1280,
+   "h": 1000,
+   "title": "失敗したとき",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Choose.dc.html": {
+   "x": 0,
+   "y": 1420,
+   "w": 1280,
+   "h": 1220,
+   "title": "ワークロードを追加する",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Template.dc.html": {
+   "x": 1400,
+   "y": 1420,
+   "w": 1280,
+   "h": 1240,
+   "title": "テンプレートを確かめる",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TemplateDb.dc.html": {
+   "x": 2800,
+   "y": 1420,
+   "w": 1280,
+   "h": 1760,
+   "title": "データベースのテンプレート(詳しい設定を開いた所)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TemplatePreparing.dc.html": {
+   "x": 4200,
+   "y": 1420,
+   "w": 1280,
+   "h": 900,
+   "title": "テンプレートの準備中",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Volumes.dc.html": {
+   "x": 0,
+   "y": 10780,
+   "w": 1280,
+   "h": 900,
+   "title": "ボリューム(押して開いた所)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VolumeNew.dc.html": {
+   "x": 2800,
+   "y": 10780,
+   "w": 1280,
+   "h": 900,
+   "title": "ボリュームを作る",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Services.dc.html": {
+   "x": 0,
+   "y": 11920,
+   "w": 1280,
+   "h": 900,
+   "title": "サービス",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ServiceNew.dc.html": {
+   "x": 1400,
+   "y": 11920,
+   "w": 1280,
+   "h": 900,
+   "title": "サービスを作る",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Routes.dc.html": {
+   "x": 0,
+   "y": 13060,
+   "w": 1280,
+   "h": 900,
+   "title": "ルート",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RouteNew.dc.html": {
+   "x": 2800,
+   "y": 13060,
+   "w": 1280,
+   "h": 900,
+   "title": "ルートを作る",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VolumeGrow.dc.html": {
+   "x": 1400,
+   "y": 10780,
+   "w": 1280,
+   "h": 900,
+   "title": "容量を増やす",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RoutePath.dc.html": {
+   "x": 1400,
+   "y": 13060,
+   "w": 1280,
+   "h": 900,
+   "title": "パスを追加する",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RouteLog.dc.html": {
+   "x": 4200,
+   "y": 13060,
+   "w": 1280,
+   "h": 1100,
+   "title": "アクセスログ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "JobNew.dc.html": {
+   "x": 1400,
+   "y": 14400,
+   "w": 1280,
+   "h": 900,
+   "title": "ジョブを作る",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AppSpec.dc.html": {
+   "x": 1400,
+   "y": 8440,
+   "w": 1280,
+   "h": 900,
+   "title": "ワークロード: スペック",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AppVol.dc.html": {
+   "x": 2800,
+   "y": 8440,
+   "w": 1280,
+   "h": 900,
+   "title": "ワークロード: ボリューム",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AppNet.dc.html": {
+   "x": 0,
+   "y": 9580,
+   "w": 1280,
+   "h": 960,
+   "title": "ワークロード: ネットワーク",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AppLog.dc.html": {
+   "x": 1400,
+   "y": 9580,
+   "w": 1280,
+   "h": 900,
+   "title": "ワークロード: ログ",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AppHist.dc.html": {
+   "x": 2800,
+   "y": 9580,
+   "w": 1280,
+   "h": 900,
+   "title": "ワークロード: 履歴",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "E-q1.dc.html",
+  "E-loading.dc.html",
+  "E-q2.dc.html",
+  "E-q3.dc.html",
+  "E-q4.dc.html",
+  "E-q5.dc.html",
+  "E-q6.dc.html",
+  "E-q7.dc.html",
+  "E-q8.dc.html",
+  "E-q9.dc.html",
+  "E-preparing.dc.html",
+  "E-done.dc.html",
+  "E-projects.dc.html",
+  "E-apps.dc.html",
+  "E-app.dc.html",
+  "E-job.dc.html",
+  "E-log.dc.html",
+  "E-fail.dc.html",
+  "Choose.dc.html",
+  "Template.dc.html",
+  "TemplateDb.dc.html",
+  "TemplatePreparing.dc.html",
+  "Volumes.dc.html",
+  "VolumeNew.dc.html",
+  "Services.dc.html",
+  "ServiceNew.dc.html",
+  "Routes.dc.html",
+  "RouteNew.dc.html",
+  "VolumeGrow.dc.html",
+  "RoutePath.dc.html",
+  "RouteLog.dc.html",
+  "JobNew.dc.html",
+  "AppSpec.dc.html",
+  "AppVol.dc.html",
+  "AppNet.dc.html",
+  "AppLog.dc.html",
+  "AppHist.dc.html"
+ ],
+ "notes": {
+  "n0": {
+   "x": 0,
+   "y": -300,
+   "text": "まずはここを押して試す",
+   "kind": "title1",
+   "maxW": 5480,
+   "size": 160
+  },
+  "t0": {
+   "x": 0,
+   "y": 1120,
+   "text": "テンプレートから追加する",
+   "kind": "title1",
+   "maxW": 5480,
+   "size": 160
+  },
+  "n1": {
+   "x": 0,
+   "y": 3280,
+   "text": "自分のコードから追加する",
+   "kind": "title1",
+   "maxW": 5480,
+   "size": 160
+  },
+  "n2": {
+   "x": 0,
+   "y": 7000,
+   "text": "プロジェクトの中",
+   "kind": "title1",
+   "maxW": 5480,
+   "size": 160
+  }
+ },
+ "designSystems": []
+}
