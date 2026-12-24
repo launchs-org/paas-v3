@@ -51,6 +51,7 @@ type AuthStore interface {
 	ListEvents(ctx context.Context, userID string, limit int) ([]repository.LoginEvent, error)
 	CreateInvitation(ctx context.Context, codeHash string, createdBy string, expiresAt time.Time, now time.Time) error
 	CountAdmins(ctx context.Context) (int64, error)
+	IsBlocked(ctx context.Context, ip string, now time.Time) (bool, error)
 }
 
 // AuthService は、認証の手順を持つ。

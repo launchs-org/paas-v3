@@ -97,3 +97,108 @@ Origin: {{origin}}
 ### GitHub: 接続を解除する
 DELETE {{base}}/api/v1/github/connection
 Origin: {{origin}}
+### ジョブの一覧
+GET {{base}}/api/v1/projects/{{projectId}}/jobs
+
+### ジョブを作る(毎日 7:00 JST)
+POST {{base}}/api/v1/projects/{{projectId}}/jobs
+Content-Type: application/json
+Origin: {{origin}}
+
+{"name": "朝のまとめ", "workload_id": "{{workloadId}}", "command": "python send_digest.py", "schedule": {"kind": "daily", "time": "07:00"}}
+
+### ジョブを作る(押したときだけ / 決めた日時 / 毎時 / 毎週 / cron)
+POST {{base}}/api/v1/projects/{{projectId}}/jobs
+Content-Type: application/json
+Origin: {{origin}}
+
+{"name": "いちど", "workload_id": "{{workloadId}}", "command": "echo hi", "schedule": {"kind": "once", "at": "2026-12-31T07:00"}}
+
+### ジョブを置き換える
+PUT {{base}}/api/v1/projects/{{projectId}}/jobs/{{jobId}}
+Content-Type: application/json
+Origin: {{origin}}
+
+{"name": "毎週", "workload_id": "{{workloadId}}", "command": "echo hi", "schedule": {"kind": "weekly", "weekday": "mon", "time": "09:00"}}
+
+### 今すぐ実行
+POST {{base}}/api/v1/projects/{{projectId}}/jobs/{{jobId}}/runs
+Origin: {{origin}}
+
+### 一時停止 / 再開
+POST {{base}}/api/v1/projects/{{projectId}}/jobs/{{jobId}}/pause
+Origin: {{origin}}
+
+###
+POST {{base}}/api/v1/projects/{{projectId}}/jobs/{{jobId}}/resume
+Origin: {{origin}}
+
+### 実行の記録とログ
+GET {{base}}/api/v1/projects/{{projectId}}/jobs/{{jobId}}/runs
+
+###
+GET {{base}}/api/v1/projects/{{projectId}}/jobs/{{jobId}}/runs/{{runId}}/logs
+
+### ジョブを消す
+DELETE {{base}}/api/v1/projects/{{projectId}}/jobs/{{jobId}}
+Origin: {{origin}}
+
+### 管理者: 概要、利用者、BAN、一時のパスワード
+GET {{base}}/api/v1/admin/overview
+
+###
+GET {{base}}/api/v1/admin/users?q=alice
+
+###
+POST {{base}}/api/v1/admin/users/{{userId}}/ban
+Origin: {{origin}}
+
+###
+PUT {{base}}/api/v1/admin/users/{{userId}}/role
+Content-Type: application/json
+Origin: {{origin}}
+
+{"role": "admin"}
+
+###
+POST {{base}}/api/v1/admin/users/{{userId}}/password-reset
+Origin: {{origin}}
+
+### 管理者: 招待、ログイン履歴、ワークロード、上限
+POST {{base}}/api/v1/admin/invitations
+Content-Type: application/json
+Origin: {{origin}}
+
+{"expires_in_hours": 168, "note": "友人"}
+
+###
+GET {{base}}/api/v1/admin/invitations
+
+###
+GET {{base}}/api/v1/admin/login-events?result=failure
+
+###
+GET {{base}}/api/v1/admin/workloads?q=web
+
+###
+GET {{base}}/api/v1/admin/quota-defaults
+
+###
+PUT {{base}}/api/v1/admin/users/{{userId}}/quota
+Content-Type: application/json
+Origin: {{origin}}
+
+{"workloads": 50, "cpu_millis": 8000}
+
+### 管理者: 不審な IP、ブロック、監査ログ
+GET {{base}}/api/v1/admin/security/suspicious-ips
+
+###
+POST {{base}}/api/v1/admin/security/blocked-ips
+Content-Type: application/json
+Origin: {{origin}}
+
+{"network": "203.0.113.0/24", "reason": "総当たり", "expires_in_hours": 24}
+
+###
+GET {{base}}/api/v1/admin/security/audit-logs?action=ip_block

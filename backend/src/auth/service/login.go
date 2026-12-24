@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/launchs-org/paas-v3/src/auth/model"
@@ -15,6 +16,9 @@ import (
 // 存在しないユーザーでも、同じ時間をかけて照合する。
 func (svc *AuthService) Login(ctx context.Context, credentials Credentials, client Client) (LoggedIn, error) {
 	now := svc.clock()
+	if blockedError := svc.rejectBlocked(ctx, "login", client); blockedError != nil {
+		return LoggedIn{}, blockedError
+	}
 	allowed, limitError := svc.store.AllowAndRecord(ctx, repository.RateRule{Kind: "login", IP: client.IP, Limit: loginIPLimit, Window: loginIPWindow}, now)
 	if limitError != nil {
 		return LoggedIn{}, apperror.Internal(limitError)
@@ -95,4 +99,18 @@ func (svc *AuthService) loginFailed(ctx context.Context, tried attempt, reason s
 	}
 	svc.recordEvent(ctx, repository.LoginEvent{UserID: userID, UserNameLower: tried.lowerName, Kind: "login", Result: "failure", Reason: reason, IP: tried.client.IP, UserAgent: tried.client.UserAgent})
 	return apperror.New(401, "unauthorized", "ユーザー名かパスワードが違います")
+}
+
+// rejectBlocked は、管理者がブロックした IP からのログインと登録を、403 で断る(履歴に残す)。ブロックを確かめられないときは断らない(DB が不調でも、他の利用者を締め出さない。そのときは、回数の制限が働く)。
+func (svc *AuthService) rejectBlocked(ctx context.Context, kind string, client Client) error {
+	blocked, blockedError := svc.store.IsBlocked(ctx, client.IP, svc.clock())
+	if blockedError != nil {
+		slog.WarnContext(ctx, "ブロックを確かめられませんでした", "error", blockedError.Error())
+		return nil
+	}
+	if !blocked {
+		return nil
+	}
+	svc.recordEvent(ctx, repository.LoginEvent{UserNameLower: "", Kind: kind, Result: "failure", Reason: "ブロック中", IP: client.IP, UserAgent: client.UserAgent})
+	return apperror.Forbidden("この接続元からは、ログインも登録もできません")
 }
