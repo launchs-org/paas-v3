@@ -3158,6 +3158,1684 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs":
+    get:
+      summary: "ジョブの一覧(いちばん新しい実行つき)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/JobList"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    post:
+      summary: "ジョブを作る"
+      description: "予定から次の時刻を決めて保存する。時刻は日本時間。ワークロードの Spec は、実行のたびに今のものを写す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/JobInput"
+      responses:
+        "201":
+          description: "作った"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Job"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "同じ名前がある(name_taken)、ジョブが 50 個ある(job_limit)、プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs/{job_id}":
+    get:
+      summary: "ジョブ 1 つ"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Job"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    put:
+      summary: "ジョブを置き換える(名前、ワークロード、コマンド、予定)"
+      description: "一時停止の状態は変えない。予定を変えると、次の時刻を決め直す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/JobInput"
+      responses:
+        "200":
+          description: "変えた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Job"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "同じ名前がある(name_taken)、プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "ジョブと実行の記録を消す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "消した"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "動いている実行がある(job_running)、後片付けが終わっていない(job_busy)、プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs/{job_id}/pause":
+    post:
+      summary: "一時停止"
+      description: "次の時刻が無くなる。動いている回は止めない"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "止めた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Job"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs/{job_id}/resume":
+    post:
+      summary: "一時停止を解く"
+      description: "止まっていた間の分は実行せず、今より後の次の時刻から始める"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "動かし直した"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Job"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs/{job_id}/runs":
+    get:
+      summary: "ジョブの実行の記録(新しい順。20 回分を残す)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/JobRunList"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    post:
+      summary: "今すぐ実行"
+      description: "ワークロードの今の Spec を写して、コマンドだけを替え、runtime に job を作る。予定の時刻は変えない。CPU とメモリは、動いている間、利用者の上限に数える"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "202":
+          description: "動かし始めた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/JobRun"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "前の回が動いている(job_running)、上限を超える(quota_exceeded)、元のワークロードが無い(workload_missing)、秘密の値が分からない(secret_unavailable)など"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs/{job_id}/runs/{run_id}":
+    get:
+      summary: "実行 1 回"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "run_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/JobRun"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs/{job_id}/runs/{run_id}/cancel":
+    post:
+      summary: "動いている実行を止める"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "run_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "止めた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/JobRun"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "もう終わっている(run_finished)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/jobs/{job_id}/runs/{run_id}/logs":
+    get:
+      summary: "実行のログ"
+      description: "終わると、ログを上限つきで PaaS に写し、そのあと runtime の job を消す。写した後は source が saved。runtime がログを消した後も、写した分は読める"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "job_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "run_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/JobLogs"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/job-runs":
+    get:
+      summary: "プロジェクトの全部のジョブの実行の記録(新しい順)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/JobRunList"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトかジョブが無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "プロジェクトが準備中か削除中"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/overview":
+    get:
+      summary: "全体の概要"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminOverview"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users":
+    get:
+      summary: "利用者の一覧(新しい順)"
+      parameters:
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "ユーザー名の部分一致"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+          description: "1 〜 100(既定 20)"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "前のページの next_cursor"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUserPage"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users/{user_id}":
+    get:
+      summary: "利用者 1 人"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users/{user_id}/ban":
+    post:
+      summary: "利用者を停止する"
+      description: "セッションを全部消す。停止中は、ログインできない"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "停止した"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "400":
+          description: "自分自身は停止できない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "すでに停止中(already_done)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users/{user_id}/unban":
+    post:
+      summary: "停止を解く"
+      description: "消したセッションは戻らない(ログインし直す)"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "解いた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "停止中でない(already_done)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users/{user_id}/unlock":
+    post:
+      summary: "ログインのロックを解く"
+      description: "ログインの失敗の回数とロック(5 回で 15 分)を消す。IP ごとの制限は解かない"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "解いた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users/{user_id}/role":
+    put:
+      summary: "管理者の付け外し"
+      description: "最初の管理者は、サーバーのコマンド(admin create)で作る"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                role:
+                  type: "string"
+                  enum:
+                    - "user"
+                    - "admin"
+              required:
+                - "role"
+              additionalProperties: false
+      responses:
+        "200":
+          description: "変えた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUser"
+        "400":
+          description: "自分自身の役割は変えられない、role が正しくない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "最後の管理者は外せない(last_admin)、すでにその役割(already_done)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users/{user_id}/password-reset":
+    post:
+      summary: "一時のパスワードを発行する"
+      description: "応答でだけ分かる。本人が変えるまで、他の操作はできない。そのユーザーのセッションは全部消え、ロックも解ける。管理者のパスワードは、API では変えられない(403。自分自身も)"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "発行した。Cache-Control: no-store"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminTemporaryPassword"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/users/{user_id}/quota":
+    get:
+      summary: "利用者の上限と使用量と上書き"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUserQuota"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    put:
+      summary: "利用者の上限の上書きを、一式で置き換える"
+      description: "ボディに無い項目、null の項目は、全体の既定に戻る。すでにある使用量が超えても、消さない(新しく作れなくなるだけ)"
+      parameters:
+        - name: "user_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AdminQuotaValues"
+      responses:
+        "200":
+          description: "変えた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUserQuota"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/quota-defaults":
+    get:
+      summary: "全体の既定の上限"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminQuotaDefaults"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    put:
+      summary: "全体の既定の上限を置き換える"
+      description: "すべての項目が要る(0 〜 1000000)"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AdminQuotaDefaults"
+      responses:
+        "200":
+          description: "変えた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminQuotaDefaults"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/invitations":
+    get:
+      summary: "招待の一覧(新しい順。コードは含まない)"
+      parameters:
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+          description: "1 〜 100(既定 20)"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "前のページの next_cursor"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminInvitationPage"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    post:
+      summary: "招待を作る"
+      description: "コードは、この応答でだけ分かる(DB にはハッシュだけを残す)。1 回だけ使える。本文は省ける"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                expires_in_hours:
+                  type: "integer"
+                  description: "1 〜 720(既定 168)"
+                note:
+                  type: "string"
+                  description: "200 バイトまで"
+              required: []
+              additionalProperties: false
+      responses:
+        "201":
+          description: "作った。Cache-Control: no-store"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminNewInvitation"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/invitations/{invitation_id}":
+    delete:
+      summary: "招待を取り消す"
+      parameters:
+        - name: "invitation_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "取り消した"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "有効でない(使用済み、期限切れ、取り消し済み。invitation_not_active)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/login-events":
+    get:
+      summary: "ログイン履歴(全員。新しい順)"
+      description: "存在しないユーザー名への試行も出る(user_id は null)"
+      parameters:
+        - name: "result"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "success"
+              - "failure"
+        - name: "user_name"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "ユーザー名の部分一致"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+          description: "1 〜 100(既定 20)"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "前のページの next_cursor"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminLoginEventPage"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/workloads":
+    get:
+      summary: "全員のワークロード(新しい順)"
+      parameters:
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "ワークロード、プロジェクト、ユーザーの名前の部分一致"
+        - name: "user_id"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+          description: "1 〜 100(既定 20)"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "前のページの next_cursor"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminWorkloadPage"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/security/suspicious-ips":
+    get:
+      summary: "失敗の多い IP"
+      description: "失敗の多い順に、最大 100 件"
+      parameters:
+        - name: "hours"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 720
+          description: "期間(既定 24)"
+        - name: "min_failures"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 10000
+          description: "失敗の回数の下限(既定 5)"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminSuspiciousList"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/security/blocked-ips":
+    get:
+      summary: "ブロックの一覧(期限内のもの)"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminBlockList"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    post:
+      summary: "IP をブロックする"
+      description: "効くのは、ログインと登録だけ(403 ip_blocked)。公開しているアプリには効かない"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                network:
+                  type: "string"
+                  description: "IP か CIDR。ホスト部は落とす"
+                reason:
+                  type: "string"
+                  description: "200 バイトまで"
+                expires_in_hours:
+                  type: "integer"
+                  description: "0 〜 8760(0 か省くと、解くまで)"
+              required:
+                - "network"
+              additionalProperties: false
+      responses:
+        "201":
+          description: "ブロックした"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminBlock"
+        "400":
+          description: "IP か範囲の形が正しくない、操作している自分の接続元を含む"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/security/blocked-ips/{block_id}":
+    delete:
+      summary: "ブロックを解く"
+      parameters:
+        - name: "block_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "解いた"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/admin/security/audit-logs":
+    get:
+      summary: "監査ログ(新しい順。読むだけ)"
+      description: "変更は、すべて残る。秘密の値は含まない"
+      parameters:
+        - name: "action"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+          description: "1 〜 100(既定 20)"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "前のページの next_cursor"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminAuditLogPage"
+        "400":
+          description: "入力の誤り(invalid_request。details に項目ごとの理由)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "管理者でない(forbidden)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
 components:
   securitySchemes:
     cookieAuth:
@@ -5012,4 +6690,958 @@ components:
           type: "boolean"
       required:
         - "auto_update"
+      additionalProperties: false
+    JobRun:
+      type: "object"
+      description: "ジョブの実行 1 回。時刻はすべて日本時間(+09:00)の RFC 3339"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        job_id:
+          type: "string"
+          format: "uuid"
+        job_name:
+          type: "string"
+          description: "実行の時点の名前"
+        workload_name:
+          type: "string"
+          description: "実行の時点のワークロードの名前"
+        command:
+          type: "string"
+          description: "実行の時点のコマンド"
+        trigger:
+          type: "string"
+          description: "manual は「今すぐ実行」、schedule は予定の時刻"
+          enum:
+            - "manual"
+            - "schedule"
+        scheduled_for:
+          type: "string"
+          description: "予定の時刻(trigger が schedule のとき)"
+          format: "date-time"
+          nullable: true
+        state:
+          type: "string"
+          description: "queued は記録だけ、starting は上限を確保して runtime に作る前後、running、succeeded、failed、skipped は飛ばした回(前の回が動いていた、backend が止まっていた間の分)、cancelled は利用者が止めた"
+          enum:
+            - "queued"
+            - "starting"
+            - "running"
+            - "succeeded"
+            - "failed"
+            - "skipped"
+            - "cancelled"
+        reason:
+          type: "string"
+          description: "失敗した理由や、飛ばした理由(無ければ空)"
+        exit_code:
+          type: "integer"
+          description: "終了コード(終わるまで null)"
+          nullable: true
+        cpu:
+          type: "number"
+          description: "確保した CPU(コア)。動かしている間だけ、上限に数える"
+        memory_mb:
+          type: "integer"
+          description: "確保したメモリ(MB)"
+        created_at:
+          type: "string"
+          format: "date-time"
+        started_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        finished_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        logs_saved:
+          type: "boolean"
+          description: "ログを PaaS に写し終えたか(写し終えると、runtime の job は消える)"
+      required:
+        - "id"
+        - "job_id"
+        - "job_name"
+        - "workload_name"
+        - "command"
+        - "trigger"
+        - "scheduled_for"
+        - "state"
+        - "reason"
+        - "exit_code"
+        - "cpu"
+        - "memory_mb"
+        - "created_at"
+        - "started_at"
+        - "finished_at"
+        - "logs_saved"
+      additionalProperties: false
+    JobLastRun:
+      type: "object"
+      description: "いちばん新しい実行(まだ無ければ null)"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        job_id:
+          type: "string"
+          format: "uuid"
+        job_name:
+          type: "string"
+          description: "実行の時点の名前"
+        workload_name:
+          type: "string"
+          description: "実行の時点のワークロードの名前"
+        command:
+          type: "string"
+          description: "実行の時点のコマンド"
+        trigger:
+          type: "string"
+          description: "manual は「今すぐ実行」、schedule は予定の時刻"
+          enum:
+            - "manual"
+            - "schedule"
+        scheduled_for:
+          type: "string"
+          description: "予定の時刻(trigger が schedule のとき)"
+          format: "date-time"
+          nullable: true
+        state:
+          type: "string"
+          description: "queued は記録だけ、starting は上限を確保して runtime に作る前後、running、succeeded、failed、skipped は飛ばした回(前の回が動いていた、backend が止まっていた間の分)、cancelled は利用者が止めた"
+          enum:
+            - "queued"
+            - "starting"
+            - "running"
+            - "succeeded"
+            - "failed"
+            - "skipped"
+            - "cancelled"
+        reason:
+          type: "string"
+          description: "失敗した理由や、飛ばした理由(無ければ空)"
+        exit_code:
+          type: "integer"
+          description: "終了コード(終わるまで null)"
+          nullable: true
+        cpu:
+          type: "number"
+          description: "確保した CPU(コア)。動かしている間だけ、上限に数える"
+        memory_mb:
+          type: "integer"
+          description: "確保したメモリ(MB)"
+        created_at:
+          type: "string"
+          format: "date-time"
+        started_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        finished_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        logs_saved:
+          type: "boolean"
+          description: "ログを PaaS に写し終えたか(写し終えると、runtime の job は消える)"
+      required:
+        - "id"
+        - "job_id"
+        - "job_name"
+        - "workload_name"
+        - "command"
+        - "trigger"
+        - "scheduled_for"
+        - "state"
+        - "reason"
+        - "exit_code"
+        - "cpu"
+        - "memory_mb"
+        - "created_at"
+        - "started_at"
+        - "finished_at"
+        - "logs_saved"
+      additionalProperties: false
+      nullable: true
+    JobSchedule:
+      type: "object"
+      description: "予定。時刻は日本時間"
+      properties:
+        kind:
+          type: "string"
+          description: "manual は押したときだけ、once は決めた日時に 1 回、hourly は毎時 N 分、daily は毎日、weekly は毎週、cron は cron の書き方"
+          enum:
+            - "manual"
+            - "once"
+            - "hourly"
+            - "daily"
+            - "weekly"
+            - "cron"
+        at:
+          type: "string"
+          description: "once の日時"
+          format: "date-time"
+          nullable: true
+        minute:
+          type: "integer"
+          description: "hourly の分(0 〜 59)"
+          nullable: true
+        time:
+          type: "string"
+          description: "daily と weekly の時刻(日本時間の 07:00)"
+          nullable: true
+        weekday:
+          type: "string"
+          description: "weekly の曜日"
+          enum:
+            - "sun"
+            - "mon"
+            - "tue"
+            - "wed"
+            - "thu"
+            - "fri"
+            - "sat"
+          nullable: true
+        cron:
+          type: "string"
+          description: "cron の書き方(分 時 日 月 曜日)"
+          nullable: true
+        text:
+          type: "string"
+          description: "画面に出す説明(日本語)"
+      required:
+        - "kind"
+        - "at"
+        - "minute"
+        - "time"
+        - "weekday"
+        - "cron"
+        - "text"
+      additionalProperties: false
+    Job:
+      type: "object"
+      description: "ジョブ(予定)"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        workload_id:
+          type: "string"
+          format: "uuid"
+        workload_name:
+          type: "string"
+        workload_exists:
+          type: "boolean"
+          description: "写す元のワークロードが今もあるか"
+        command:
+          type: "string"
+          description: "コマンド(シェルは通さない)"
+        schedule:
+          "$ref": "#/components/schemas/JobSchedule"
+        enabled:
+          type: "boolean"
+          description: "false なら一時停止"
+        next_run_at:
+          type: "string"
+          description: "次の実行の時刻(手で動かすだけ、一時停止、1 回が済んだときは null)"
+          format: "date-time"
+          nullable: true
+        last_run:
+          "$ref": "#/components/schemas/JobLastRun"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "name"
+        - "workload_id"
+        - "workload_name"
+        - "workload_exists"
+        - "command"
+        - "schedule"
+        - "enabled"
+        - "next_run_at"
+        - "last_run"
+        - "created_at"
+      additionalProperties: false
+    JobList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Job"
+      required:
+        - "items"
+      additionalProperties: false
+    JobRunList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/JobRun"
+      required:
+        - "items"
+      additionalProperties: false
+    JobInput:
+      type: "object"
+      description: "ジョブを作る、変えるときの入力"
+      properties:
+        name:
+          type: "string"
+          description: "1 〜 50 文字"
+        workload_id:
+          type: "string"
+          description: "写す元のワークロード(同じプロジェクトの)"
+          format: "uuid"
+        command:
+          type: "string"
+          description: "コマンド。空白で区切り、'…' と \"…\" で囲める。シェルは通さない(パイプや変数が要るときは sh -c '…')"
+        schedule:
+          type: "object"
+          description: "kind に合う項目だけを入れる。他は省く"
+          properties:
+            kind:
+              type: "string"
+              enum:
+                - "manual"
+                - "once"
+                - "hourly"
+                - "daily"
+                - "weekly"
+                - "cron"
+            at:
+              type: "string"
+              description: "once の日時(2026-12-25T07:00 は日本時間。RFC 3339 も可)"
+            minute:
+              type: "integer"
+              description: "hourly の分(0 〜 59)"
+            time:
+              type: "string"
+              description: "daily と weekly の時刻(07:00)"
+            weekday:
+              type: "string"
+              description: "weekly の曜日"
+              enum:
+                - "sun"
+                - "mon"
+                - "tue"
+                - "wed"
+                - "thu"
+                - "fri"
+                - "sat"
+            cron:
+              type: "string"
+              description: "cron の書き方。くり返しは 5 分以上あける"
+          required:
+            - "kind"
+          additionalProperties: false
+      required:
+        - "name"
+        - "workload_id"
+        - "command"
+        - "schedule"
+      additionalProperties: false
+    JobLogs:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              time:
+                type: "string"
+                format: "date-time"
+              stream:
+                type: "string"
+                enum:
+                  - "stdout"
+                  - "stderr"
+              message:
+                type: "string"
+            required:
+              - "time"
+              - "stream"
+              - "message"
+            additionalProperties: false
+        truncated:
+          type: "boolean"
+          description: "上限(新しい 2000 行か 256 KiB)で、古い方を削ったか"
+        source:
+          type: "string"
+          description: "saved は PaaS に写したもの、live は runtime から今読んだもの"
+          enum:
+            - "saved"
+            - "live"
+      required:
+        - "items"
+        - "truncated"
+        - "source"
+      additionalProperties: false
+    AdminUser:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        user_name:
+          type: "string"
+        role:
+          type: "string"
+          enum:
+            - "user"
+            - "admin"
+        status:
+          type: "string"
+          enum:
+            - "active"
+            - "banned"
+        locked:
+          type: "boolean"
+          description: "ログインの失敗(5 回)でロック中か。BAN とは別"
+        locked_until:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        must_change_password:
+          type: "boolean"
+          description: "一時のパスワードで、本人が変えるまで他の操作ができない"
+        projects:
+          type: "integer"
+        workloads:
+          type: "integer"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "user_name"
+        - "role"
+        - "status"
+        - "locked"
+        - "locked_until"
+        - "must_change_password"
+        - "projects"
+        - "workloads"
+        - "created_at"
+      additionalProperties: false
+    AdminUserPage:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminUser"
+        next_cursor:
+          type: "string"
+          description: "次のページを読む印(最後なら null)。そのまま cursor に渡す"
+          nullable: true
+      required:
+        - "items"
+        - "next_cursor"
+      additionalProperties: false
+    AdminQuotaValues:
+      type: "object"
+      description: "上限の値。上書きでは、null の項目は全体の既定に戻る"
+      properties:
+        projects:
+          type: "integer"
+          nullable: true
+        workloads:
+          type: "integer"
+          nullable: true
+        volumes:
+          type: "integer"
+          nullable: true
+        volume_total_mb:
+          type: "integer"
+          nullable: true
+        volume_mb:
+          type: "integer"
+          nullable: true
+        cpu_millis:
+          type: "integer"
+          nullable: true
+        memory_mb:
+          type: "integer"
+          nullable: true
+      required:
+        - "projects"
+        - "workloads"
+        - "volumes"
+        - "volume_total_mb"
+        - "volume_mb"
+        - "cpu_millis"
+        - "memory_mb"
+      additionalProperties: false
+    AdminQuotaDefaults:
+      type: "object"
+      description: "全体の既定の上限。すべての項目が要る(0 〜 1000000)"
+      properties:
+        projects:
+          type: "integer"
+        workloads:
+          type: "integer"
+        volumes:
+          type: "integer"
+        volume_total_mb:
+          type: "integer"
+        volume_mb:
+          type: "integer"
+        cpu_millis:
+          type: "integer"
+        memory_mb:
+          type: "integer"
+      required:
+        - "projects"
+        - "workloads"
+        - "volumes"
+        - "volume_total_mb"
+        - "volume_mb"
+        - "cpu_millis"
+        - "memory_mb"
+      additionalProperties: false
+    AdminUserQuota:
+      type: "object"
+      properties:
+        limits:
+          type: "object"
+          description: "効いている上限"
+          properties:
+            projects:
+              type: "integer"
+            workloads:
+              type: "integer"
+            volumes:
+              type: "integer"
+            volume_total_mb:
+              type: "integer"
+            volume_mb:
+              type: "integer"
+            cpu_millis:
+              type: "integer"
+            memory_mb:
+              type: "integer"
+          required:
+            - "projects"
+            - "workloads"
+            - "volumes"
+            - "volume_total_mb"
+            - "volume_mb"
+            - "cpu_millis"
+            - "memory_mb"
+          additionalProperties: false
+        usage:
+          type: "object"
+          description: "今の使用量(動いているジョブの分を含む)"
+          properties:
+            projects:
+              type: "integer"
+            workloads:
+              type: "integer"
+            volumes:
+              type: "integer"
+            volume_total_mb:
+              type: "integer"
+            cpu_millis:
+              type: "integer"
+            memory_mb:
+              type: "integer"
+          required:
+            - "projects"
+            - "workloads"
+            - "volumes"
+            - "volume_total_mb"
+            - "cpu_millis"
+            - "memory_mb"
+          additionalProperties: false
+        overrides:
+          "$ref": "#/components/schemas/AdminQuotaValues"
+      required:
+        - "limits"
+        - "usage"
+        - "overrides"
+      additionalProperties: false
+    AdminTemporaryPassword:
+      type: "object"
+      properties:
+        password:
+          type: "string"
+          description: "一時のパスワード。この応答でだけ分かる(Cache-Control: no-store)"
+      required:
+        - "password"
+      additionalProperties: false
+    AdminInvitation:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        note:
+          type: "string"
+        status:
+          type: "string"
+          enum:
+            - "active"
+            - "used"
+            - "expired"
+            - "revoked"
+        created_by:
+          type: "string"
+          nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+        expires_at:
+          type: "string"
+          format: "date-time"
+        used_by:
+          type: "string"
+          nullable: true
+        used_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        revoked_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+      required:
+        - "id"
+        - "note"
+        - "status"
+        - "created_by"
+        - "created_at"
+        - "expires_at"
+        - "used_by"
+        - "used_at"
+        - "revoked_at"
+      additionalProperties: false
+    AdminInvitationPage:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminInvitation"
+        next_cursor:
+          type: "string"
+          description: "次のページを読む印(最後なら null)。そのまま cursor に渡す"
+          nullable: true
+      required:
+        - "items"
+        - "next_cursor"
+      additionalProperties: false
+    AdminNewInvitation:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        code:
+          type: "string"
+          description: "登録のときに使うコード。この応答でだけ分かる(Cache-Control: no-store)"
+        expires_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "code"
+        - "expires_at"
+      additionalProperties: false
+    AdminLoginEvent:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+        user_id:
+          type: "string"
+          nullable: true
+        user_name:
+          type: "string"
+          description: "試した名前(小文字)"
+        kind:
+          type: "string"
+          enum:
+            - "signup"
+            - "login"
+        result:
+          type: "string"
+          enum:
+            - "success"
+            - "failure"
+        reason:
+          type: "string"
+          description: "失敗の理由"
+          nullable: true
+        ip:
+          type: "string"
+        user_agent:
+          type: "string"
+        occurred_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "user_id"
+        - "user_name"
+        - "kind"
+        - "result"
+        - "reason"
+        - "ip"
+        - "user_agent"
+        - "occurred_at"
+      additionalProperties: false
+    AdminLoginEventPage:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminLoginEvent"
+        next_cursor:
+          type: "string"
+          description: "次のページを読む印(最後なら null)。そのまま cursor に渡す"
+          nullable: true
+      required:
+        - "items"
+        - "next_cursor"
+      additionalProperties: false
+    AdminWorkload:
+      type: "object"
+      description: "台帳の値。状態は持ち主のプロジェクトで見る"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+        project_id:
+          type: "string"
+        project_name:
+          type: "string"
+        user_id:
+          type: "string"
+        user_name:
+          type: "string"
+        cpu:
+          type: "number"
+          description: "1 台分(コア)"
+        memory_mb:
+          type: "integer"
+          description: "1 台分"
+        count:
+          type: "integer"
+          description: "台数"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "name"
+        - "project_id"
+        - "project_name"
+        - "user_id"
+        - "user_name"
+        - "cpu"
+        - "memory_mb"
+        - "count"
+        - "created_at"
+      additionalProperties: false
+    AdminWorkloadPage:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminWorkload"
+        next_cursor:
+          type: "string"
+          description: "次のページを読む印(最後なら null)。そのまま cursor に渡す"
+          nullable: true
+      required:
+        - "items"
+        - "next_cursor"
+      additionalProperties: false
+    AdminSuspiciousIP:
+      type: "object"
+      properties:
+        ip:
+          type: "string"
+        failures:
+          type: "integer"
+        successes:
+          type: "integer"
+        user_names:
+          type: "integer"
+          description: "試したユーザー名の数"
+        last_seen:
+          type: "string"
+          format: "date-time"
+        blocked:
+          type: "boolean"
+      required:
+        - "ip"
+        - "failures"
+        - "successes"
+        - "user_names"
+        - "last_seen"
+        - "blocked"
+      additionalProperties: false
+    AdminSuspiciousList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminSuspiciousIP"
+      required:
+        - "items"
+      additionalProperties: false
+    AdminBlock:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        network:
+          type: "string"
+          description: "範囲。1 つの IP は /32 か /128"
+        reason:
+          type: "string"
+        created_by:
+          type: "string"
+        created_by_name:
+          type: "string"
+        created_at:
+          type: "string"
+          format: "date-time"
+        expires_at:
+          type: "string"
+          description: "無ければ、解くまで"
+          format: "date-time"
+          nullable: true
+      required:
+        - "id"
+        - "network"
+        - "reason"
+        - "created_by"
+        - "created_by_name"
+        - "created_at"
+        - "expires_at"
+      additionalProperties: false
+    AdminBlockList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminBlock"
+      required:
+        - "items"
+      additionalProperties: false
+    AdminAuditLog:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+        time:
+          type: "string"
+          format: "date-time"
+        actor_id:
+          type: "string"
+        actor_name:
+          type: "string"
+        action:
+          type: "string"
+          enum:
+            - "user_ban"
+            - "user_unban"
+            - "user_unlock"
+            - "password_reset"
+            - "role_change"
+            - "invitation_create"
+            - "invitation_revoke"
+            - "ip_block"
+            - "ip_unblock"
+            - "quota_defaults_update"
+            - "quota_user_update"
+        target:
+          type: "string"
+        detail:
+          type: "string"
+          description: "補足。秘密の値は含まない"
+        ip:
+          type: "string"
+      required:
+        - "id"
+        - "time"
+        - "actor_id"
+        - "actor_name"
+        - "action"
+        - "target"
+        - "detail"
+        - "ip"
+      additionalProperties: false
+    AdminAuditLogPage:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AdminAuditLog"
+        next_cursor:
+          type: "string"
+          description: "次のページを読む印(最後なら null)。そのまま cursor に渡す"
+          nullable: true
+      required:
+        - "items"
+        - "next_cursor"
+      additionalProperties: false
+    AdminOverview:
+      type: "object"
+      properties:
+        users:
+          type: "integer"
+        active_users:
+          type: "integer"
+        banned_users:
+          type: "integer"
+        admins:
+          type: "integer"
+        projects:
+          type: "object"
+          additionalProperties:
+            type: "integer"
+          description: "状態(creating、active、deleting)ごとのプロジェクトの数"
+        workloads:
+          type: "integer"
+        volumes:
+          type: "integer"
+        volume_total_mb:
+          type: "integer"
+        job_runs_24h:
+          type: "object"
+          additionalProperties:
+            type: "integer"
+          description: "直近 24 時間のジョブの実行を、状態ごとに数えたもの"
+        active_invitations:
+          type: "integer"
+        blocked_ips:
+          type: "integer"
+      required:
+        - "users"
+        - "active_users"
+        - "banned_users"
+        - "admins"
+        - "projects"
+        - "workloads"
+        - "volumes"
+        - "volume_total_mb"
+        - "job_runs_24h"
+        - "active_invitations"
+        - "blocked_ips"
       additionalProperties: false

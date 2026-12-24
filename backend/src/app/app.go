@@ -8,12 +8,18 @@ import (
 
 	"gorm.io/gorm"
 
+	admincontroller "github.com/launchs-org/paas-v3/src/admin/controller"
+	adminrepository "github.com/launchs-org/paas-v3/src/admin/repository"
+	adminservice "github.com/launchs-org/paas-v3/src/admin/service"
 	authcontroller "github.com/launchs-org/paas-v3/src/auth/controller"
 	authrepository "github.com/launchs-org/paas-v3/src/auth/repository"
 	authservice "github.com/launchs-org/paas-v3/src/auth/service"
 	"github.com/launchs-org/paas-v3/src/base/secretbox"
 	"github.com/launchs-org/paas-v3/src/config"
 	githubwire "github.com/launchs-org/paas-v3/src/github"
+	jobcontroller "github.com/launchs-org/paas-v3/src/job/controller"
+	jobrepository "github.com/launchs-org/paas-v3/src/job/repository"
+	jobservice "github.com/launchs-org/paas-v3/src/job/service"
 	logscontroller "github.com/launchs-org/paas-v3/src/logs/controller"
 	logsservice "github.com/launchs-org/paas-v3/src/logs/service"
 	portcontroller "github.com/launchs-org/paas-v3/src/portsvc/controller"
@@ -52,6 +58,8 @@ type App struct {
 	Projects *projectservice.ProjectService
 	// Quotas は、利用者の上限を引く repository。
 	Quotas *quotarepository.LedgerRepository
+	// Jobs は、予定の見回りを持つジョブの service。
+	Jobs *jobservice.JobService
 	// Applies は、適用の記録(起動のときに、途中のものを終わらせる)。
 	Applies *templaterepository.ApplyRepository
 	// GitHub は、GitHub 連携の見回りを持つ。
@@ -76,7 +84,8 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	if authError != nil {
 		return nil, authError
 	}
-	authController := authcontroller.NewAuthController(authService, settings.SecureCookie(), authcontroller.NewClientIP(settings.TrustedProxies),
+	clientIP := authcontroller.NewClientIP(settings.TrustedProxies)
+	authController := authcontroller.NewAuthController(authService, settings.SecureCookie(), clientIP,
 		authcontroller.PublicURL{AppDomain: settings.AppDomain, Scheme: settings.URLScheme})
 
 	projectStore := projectrepository.NewProjectRepository(database, clock)
@@ -92,6 +101,9 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Volumes: volumes, Routes: routes, Limits: ledger})
+	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Workloads: workloadStore, Projects: projects, Lookup: projectStore, Gate: ledger, Box: box}, clock)
+
+	admins := adminservice.NewAdminService(adminrepository.NewAdminRepository(database, clock), authService, ledger, clock)
 
 	handler := server.New(authcontroller.OriginGuard(settings.PublicOrigin), authController.RequireUser, server.NewDependencyHealth(database, client),
 		authController,
@@ -104,6 +116,8 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		logscontroller.NewLogController(logs),
 		templatecontroller.NewTemplateController(templateService),
 		github.Connection, github.Links, github.Hooks,
+		jobcontroller.NewJobController(jobs),
+		admincontroller.NewAdminController(admins, clientIP),
 	)
-	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Applies: applies, GitHub: github}, nil
+	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Applies: applies, GitHub: github}, nil
 }

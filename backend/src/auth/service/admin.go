@@ -95,3 +95,25 @@ func (svc *AuthService) ResetPassword(ctx context.Context, userName string) (str
 	}
 	return temporary, nil
 }
+
+// NewTemporaryPassword は、一時のパスワードを作り、そのハッシュと一緒に返す(管理者が、監査ログと同じトランザクションで置き換えるため。平文は呼んだ側が 1 回だけ見せる)。
+func (svc *AuthService) NewTemporaryPassword(ctx context.Context) (string, string, error) {
+	temporary, codeError := newInvitationCode()
+	if codeError != nil {
+		return "", "", apperror.Internal(codeError)
+	}
+	hashed, hashError := svc.hash(ctx, temporary)
+	if hashError != nil {
+		return "", "", hashError
+	}
+	return temporary, hashed, nil
+}
+
+// NewInvitationCode は、推測できない招待コードを作る(管理者の招待の発行が使う)。
+func (svc *AuthService) NewInvitationCode() (string, error) {
+	code, codeError := newInvitationCode()
+	if codeError != nil {
+		return "", apperror.Internal(codeError)
+	}
+	return code, nil
+}

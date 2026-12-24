@@ -15,6 +15,9 @@ import (
 // 順序: IP の回数の制限 → 入力の検査 → ハッシュ → 保存(招待の使用済みと同じトランザクション)。
 func (svc *AuthService) Signup(ctx context.Context, credentials Credentials, client Client) (LoggedIn, error) {
 	now := svc.clock()
+	if blockedError := svc.rejectBlocked(ctx, "signup", client); blockedError != nil {
+		return LoggedIn{}, blockedError
+	}
 	allowed, limitError := svc.store.AllowAndRecord(ctx, repository.RateRule{Kind: "signup", IP: client.IP, Limit: signupIPLimit, Window: signupIPWindow}, now)
 	if limitError != nil {
 		return LoggedIn{}, apperror.Internal(limitError)

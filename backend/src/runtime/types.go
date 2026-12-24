@@ -103,6 +103,10 @@ type SpecInput struct {
 	HealthCheck *HealthCheck `json:"health_check,omitempty"`
 	// Mounts は、ボリュームのマウント。
 	Mounts []Mount `json:"mounts,omitempty"`
+	// Retries と TimeoutSeconds は、job だけの項目(long_running で送ると 400)。失敗したときにやり直す回数と、実行時間の上限(秒)。
+	// 0 回を送るため、ポインターにしている(省くと runtime の既定の 3 回になる)。
+	Retries        *int `json:"retries,omitempty"`
+	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
 }
 
 // EnvVarInput は、環境変数 1 つ(送る形)。

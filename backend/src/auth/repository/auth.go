@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"time"
 
 	"gorm.io/gorm"
@@ -44,7 +45,7 @@ func (repo *AuthRepository) CreateUser(ctx context.Context, user model.User, inv
 	return repo.database.WithContext(ctx).Transaction(func(transaction *gorm.DB) error {
 		if invitationHash != "" {
 			result := transaction.Model(&invitationRow{}).
-				Where("code_hash = ? AND used_at IS NULL AND expires_at > ?", invitationHash, now).
+				Where("code_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?", invitationHash, now).
 				Updates(map[string]any{"used_by": user.ID, "used_at": now})
 			if result.Error != nil {
 				return fmt.Errorf("招待を使用済みにできません: %w", result.Error)
@@ -337,4 +338,18 @@ func (repo *AuthRepository) CountAdmins(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("管理者を数えられません: %w", countError)
 	}
 	return count, nil
+}
+
+// IsBlocked は、接続元の IP が、管理者のブロック(期限内のもの)に含まれるかを返す。ログインと登録だけが使う。IP の形が正しくなければ、ブロックされていないとみなす。
+func (repo *AuthRepository) IsBlocked(ctx context.Context, ip string, now time.Time) (bool, error) {
+	address, parseError := netip.ParseAddr(ip)
+	if parseError != nil {
+		return false, nil //nolint:nilerr // 読めない IP は、ブロックの範囲に入らない
+	}
+	var blocked bool
+	statement := "SELECT EXISTS (SELECT 1 FROM blocked_ips WHERE network >>= ?::inet AND (expires_at IS NULL OR expires_at > ?))"
+	if scanError := repo.database.WithContext(ctx).Raw(statement, address.Unmap().String(), now).Row().Scan(&blocked); scanError != nil {
+		return false, fmt.Errorf("ブロックを確かめられません: %w", scanError)
+	}
+	return blocked, nil
 }
