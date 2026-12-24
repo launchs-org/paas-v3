@@ -86,3 +86,10 @@ export function workloadNameOk(value: string): boolean {
 export function hostNameOk(value: string): boolean {
   return /^[a-z0-9]([a-z0-9-]{0,57}[a-z0-9])?$/.test(value)
 }
+
+/** ワークロードの「中身」(どこから来たか)を文にする。イメージの名前から推測せず、作ったときの記録で決まる */
+export function originText(workload: { image: string; origin: { kind: string; repository: string; template_name: string } }): string {
+  if (workload.origin.kind === "github") return "GitHub " + workload.origin.repository
+  if (workload.origin.kind === "template") return "テンプレート " + workload.origin.template_name
+  return workload.image
+}

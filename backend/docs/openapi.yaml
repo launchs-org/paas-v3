@@ -6140,6 +6140,11 @@ components:
           items:
             type: "string"
           description: "設定ファイルの場所だけ"
+        ports:
+          type: "array"
+          description: "サービス(同じプロジェクトの中から届くポート)"
+          items:
+            "$ref": "#/components/schemas/Port"
         database:
           type: "boolean"
           description: "テンプレートの定義でデータベースとされたワークロードか"
@@ -6149,6 +6154,7 @@ components:
         - "memory_mb"
         - "env_names"
         - "file_paths"
+        - "ports"
         - "database"
       additionalProperties: false
     TemplateVolume:

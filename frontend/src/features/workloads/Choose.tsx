@@ -10,6 +10,7 @@ import { errorText } from "@/lib/api"
 import { useApi } from "@/lib/hooks"
 import { useProjectId } from "@/lib/project"
 import type { TemplateItem } from "@/lib/types"
+import useSWR from "swr"
 import { githubApi } from "@/features/github/api"
 
 /** テンプレートの分類(見本の並び)と、backend の分類との対応 */
@@ -32,6 +33,7 @@ export function Choose() {
   const projectId = useProjectId()
   const base = "/projects/" + projectId
   const { data, error, mutate } = useApi<{ items: TemplateItem[] }>("/templates", { refreshInterval: 0 })
+  const { data: github } = useSWR("github-status", () => githubApi.status(), { refreshInterval: 0 })
   const [category, setCategory] = useState("すべて")
   const [query, setQuery] = useState("")
   const selected = CATEGORIES.find((item) => item.label === category)
@@ -54,16 +56,18 @@ export function Choose() {
           <div style={{ flex: "1 1 320px" }}>
             <h2>自分のコード</h2>
             <p className="sub">GitHub のリポジトリを選んで、質問に答えながら公開します。</p>
-            {!githubApi.available && <p className="sub">GitHub との連携は準備中です。</p>}
+            {github && !github.available && (
+              <p className="sub">この PaaS には GitHub との連携が設定されていないため、いまは使えません。イメージの名前かテンプレートから追加してください。</p>
+            )}
           </div>
-          {githubApi.available ? (
+          {github && !github.available ? (
+            <button className="btn primary" disabled>
+              リポジトリを選ぶ(使えません)
+            </button>
+          ) : (
             <Link className="btn primary" href={base + "/add/code"}>
               リポジトリを選ぶ
             </Link>
-          ) : (
-            <button className="btn primary" disabled>
-              リポジトリを選ぶ(準備中)
-            </button>
           )}
         </div>
       </section>

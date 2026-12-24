@@ -35,8 +35,18 @@ type DetailWorkload struct {
 	// EnvNames と FilePaths は、環境変数の名前と、設定ファイルの場所。
 	EnvNames  []string `json:"env_names"`
 	FilePaths []string `json:"file_paths"`
+	// Ports は、サービス(同じプロジェクトの中から届くポート)。
+	Ports []DetailPort `json:"ports"`
 	// Database は、データベースのワークロードか。
 	Database bool `json:"database"`
+}
+
+// DetailPort は、ワークロードのポート 1 つ。
+type DetailPort struct {
+	// Name は、ポートの名前。Port は、番号。Protocol は、http、tcp、udp。
+	Name     string `json:"name"`
+	Port     int    `json:"port"`
+	Protocol string `json:"protocol"`
 }
 
 // DetailVolume は、テンプレートが作るボリューム 1 つ。
@@ -97,12 +107,15 @@ func (svc *TemplateService) Detail(_ context.Context, id string) (Detail, error)
 		databases[deploy.Name] = deploy.Database
 	}
 	for _, workload := range plan.Workloads {
-		item := DetailWorkload{Name: workload.Name, CPU: float64(workload.CPUMillis) / 1000, MemoryMB: workload.MemoryMB, EnvNames: []string{}, FilePaths: []string{}, Database: databases[workload.Name]}
+		item := DetailWorkload{Name: workload.Name, CPU: float64(workload.CPUMillis) / 1000, MemoryMB: workload.MemoryMB, EnvNames: []string{}, FilePaths: []string{}, Ports: []DetailPort{}, Database: databases[workload.Name]}
 		for _, env := range workload.Env {
 			item.EnvNames = append(item.EnvNames, env.Name)
 		}
 		for _, file := range workload.Files {
 			item.FilePaths = append(item.FilePaths, file.Path)
+		}
+		for _, port := range workload.Ports {
+			item.Ports = append(item.Ports, DetailPort(port))
 		}
 		detail.Workloads = append(detail.Workloads, item)
 	}
