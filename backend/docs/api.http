@@ -33,6 +33,13 @@ Content-Type: application/json
 
 @applyId = {{apply.response.body.id}}
 
+### 詳しい設定つきで入れる(ワークロードごと、ボリュームごと。名前はテンプレートの中の名前)
+POST {{base}}/api/v1/projects/{{projectId}}/template-applies
+Origin: {{origin}}
+Content-Type: application/json
+
+{"template_id": "wordpress", "name": "blog2", "overrides": {"workloads": {"web": {"cpu": 1, "memory_mb": 1024, "env": [{"name": "EXTRA", "value": "1"}]}}, "volumes": {"content": {"size_mb": 2048}}}}
+
 ### 進み具合
 GET {{base}}/api/v1/projects/{{projectId}}/template-applies/{{applyId}}
 

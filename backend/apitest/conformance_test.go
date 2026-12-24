@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 
 	"gopkg.in/yaml.v3"
 )
@@ -21,26 +20,20 @@ type openAPIDocument struct {
 	schemas map[string]any
 }
 
-var (
-	loadedDocument *openAPIDocument
-	documentOnce   sync.Once
-)
-
-// document は、文書を 1 度だけ読む。
-func document() *openAPIDocument {
-	documentOnce.Do(func() {
-		content, readError := os.ReadFile(filepath.Join("..", "docs", "openapi.yaml"))
-		if readError != nil {
-			panic(readError)
-		}
-		var root map[string]any
-		if parseError := yaml.Unmarshal(content, &root); parseError != nil {
-			panic(parseError)
-		}
-		components, _ := root["components"].(map[string]any)
-		loadedDocument = &openAPIDocument{paths: root["paths"].(map[string]any), schemas: components["schemas"].(map[string]any)}
-	})
-	return loadedDocument
+// loadDocument は、文書を読む。ハーネスが 1 度だけ呼んで持つ。
+func loadDocument() (*openAPIDocument, error) {
+	content, readError := os.ReadFile(filepath.Join("..", "docs", "openapi.yaml"))
+	if readError != nil {
+		return nil, readError
+	}
+	var root map[string]any
+	if parseError := yaml.Unmarshal(content, &root); parseError != nil {
+		return nil, parseError
+	}
+	components, _ := root["components"].(map[string]any)
+	paths, _ := root["paths"].(map[string]any)
+	schemas, _ := components["schemas"].(map[string]any)
+	return &openAPIDocument{paths: paths, schemas: schemas}, nil
 }
 
 // resolve は、$ref をたどって、スキーマを返す。
@@ -107,23 +100,26 @@ func (doc *openAPIDocument) check(schema map[string]any, value any, where string
 			problems = append(problems, doc.check(itemSchema, item, fmt.Sprintf("%s[%d]", where, index))...)
 		}
 		return problems
+	}
+	return checkScalar(schema, value, where)
+}
+
+// checkScalar は、文字列、数、真偽の型を確かめる。
+func checkScalar(schema map[string]any, value any, where string) []string {
+	valid := true
+	switch schema["type"] {
 	case "string":
-		if _, ok := value.(string); !ok {
-			return []string{where + ": 文字列ではありません"}
-		}
+		_, valid = value.(string)
 	case "integer":
 		number, ok := value.(float64)
-		if !ok || number != math.Trunc(number) {
-			return []string{where + ": 整数ではありません"}
-		}
+		valid = ok && number == math.Trunc(number)
 	case "number":
-		if _, ok := value.(float64); !ok {
-			return []string{where + ": 数ではありません"}
-		}
+		_, valid = value.(float64)
 	case "boolean":
-		if _, ok := value.(bool); !ok {
-			return []string{where + ": 真偽ではありません"}
-		}
+		_, valid = value.(bool)
+	}
+	if !valid {
+		return []string{fmt.Sprintf("%s: 型が %v ではありません", where, schema["type"])}
 	}
 	return nil
 }
@@ -167,12 +163,12 @@ func contains(allowed []any, value any) bool {
 }
 
 // verifyResponse は、応答が文書どおりかを確かめ、食い違いを返す。
-func verifyResponse(method string, path string, status int, payload []byte) []string {
+func (doc *openAPIDocument) verifyResponse(method string, path string, status int, payload []byte) []string {
 	bare := strings.SplitN(path, "?", 2)[0]
 	if !strings.HasPrefix(bare, "/api/v1/") {
 		return nil
 	}
-	schema, documented, template := document().responseSchema(method, bare, status)
+	schema, documented, template := doc.responseSchema(method, bare, status)
 	if template == "" {
 		return []string{fmt.Sprintf("%s %s は、文書にありません", method, bare)}
 	}
@@ -186,6 +182,6 @@ func verifyResponse(method string, path string, status int, payload []byte) []st
 	if parseError := json.Unmarshal(payload, &value); parseError != nil {
 		return []string{fmt.Sprintf("%s %s: JSON ではありません", method, template)}
 	}
-	problems := document().check(schema, value, method+" "+template+" "+fmt.Sprint(status))
+	problems := doc.check(schema, value, method+" "+template+" "+fmt.Sprint(status))
 	return problems
 }
