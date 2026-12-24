@@ -2568,6 +2568,531 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/v1/github/connection":
+    get:
+      summary: "GitHub の接続の状態。設定が無いときは available が false(この API は 200 で答える)"
+      responses:
+        "200":
+          description: "状態"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubStatus"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "GitHub の接続を解除する。GitHub の側の許可も取り消す(失敗しても進める)。結び付けとワークロードは残る"
+      responses:
+        "204":
+          description: "解除した"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない、名前の重なり(name_taken)、上限の超過(quota_exceeded)、GitHub につないでいない(github_not_connected)、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "GitHub 連携がこの PaaS に設定されていない(github_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/github/connection/authorize":
+    post:
+      summary: "GitHub の許可の画面の URL を作る。画面は、返った URL へ移動する。state は 1 回だけ使え、この利用者のこのセッションだけが使える"
+      responses:
+        "200":
+          description: "許可の画面の URL"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubAuthorize"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "GitHub 連携がこの PaaS に設定されていない(github_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/github/callback":
+    get:
+      summary: "GitHub から戻る入口(ブラウザの移動)。成功は /?github=connected、失敗は /?github=error、許可しなかったときは /?github=denied へ、画面の origin で 302"
+      parameters:
+        - name: "code"
+          in: "query"
+          required: false
+          description: "認可コード"
+          schema:
+            type: "string"
+        - name: "state"
+          in: "query"
+          required: false
+          description: "state"
+          schema:
+            type: "string"
+        - name: "error"
+          in: "query"
+          required: false
+          description: "GitHub が付ける、許可しなかった印"
+          schema:
+            type: "string"
+      responses:
+        "302":
+          description: "画面へ戻す"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "GitHub 連携がこの PaaS に設定されていない(github_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/github/repositories":
+    get:
+      summary: "書き込める公開リポジトリの一覧(利用者と、所属する organization のもの)"
+      responses:
+        "200":
+          description: "一覧"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubRepositoryList"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない、名前の重なり(name_taken)、上限の超過(quota_exceeded)、GitHub につないでいない(github_not_connected)、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "GitHub の操作に失敗した(github_error)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "GitHub 連携がこの PaaS に設定されていない(github_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/github/repositories/source":
+    get:
+      summary: "リポジトリの構成(フォルダー、Dockerfile、EXPOSE から推測したポート、ブランチ)。画面の質問 2、3、6 の選択肢と初期値に使う"
+      parameters:
+        - name: "repository"
+          in: "query"
+          required: true
+          description: "「所有者/名前」"
+          schema:
+            type: "string"
+        - name: "branch"
+          in: "query"
+          required: false
+          description: "読むブランチ(省くと既定のブランチ)"
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "構成"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubSource"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない、名前の重なり(name_taken)、上限の超過(quota_exceeded)、GitHub につないでいない(github_not_connected)、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "GitHub の操作に失敗した(github_error)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "GitHub 連携がこの PaaS に設定されていない(github_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/github/hooks/build":
+    post:
+      summary: "workflow からの「ビルドが終わった」知らせ。認証は、Authorization: Bearer に付けた GitHub Actions の OIDC token だけ(Cookie も Origin も要らない)。署名、発行元、audience、期限、リポジトリ、workflow のパス、ブランチを確かめる。受け付けたら、結び付けをすぐ見回る対象にするだけで、状態は書き換えない。token が認められない、結び付けが無い、は区別せず 401"
+      responses:
+        "202":
+          description: "受け付けた"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security: []
+  "/api/v1/projects/{project_id}/github/links":
+    post:
+      summary: "GitHub のリポジトリから公開する(画面の 9 つの質問の答えを 1 回で受ける)。何も作る前に、入力、リポジトリの構成、名前の重なり、公開名、上限を確かめ、workflow を選んだブランチに commit する(これでビルドが始まる)。ワークロード(と、選ばれたらボリュームとルート)は、最初のビルドが終わってから作る。環境変数と設定ファイルの値は GitHub に送らず、commit しない"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          description: "プロジェクトの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CreateGitHubLinkRequest"
+      responses:
+        "201":
+          description: "作った(ビルドを待っている)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubLink"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない、名前の重なり(name_taken)、上限の超過(quota_exceeded)、GitHub につないでいない(github_not_connected)、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "GitHub の操作に失敗した(github_error)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "GitHub 連携がこの PaaS に設定されていない(github_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    get:
+      summary: "プロジェクトの結び付けの一覧(新しい順)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          description: "プロジェクトの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "一覧"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubLinkList"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/github/links/{link_id}":
+    get:
+      summary: "結び付け 1 つ。status(building、deploying、live、failed)、ビルドの状態と工程、失敗した工程の名前を読む"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          description: "プロジェクトの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "link_id"
+          in: "path"
+          required: true
+          description: "結び付けの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "結び付け"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubLink"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    patch:
+      summary: "push のたびに自動でイメージを入れ替えるかを切り替える"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          description: "プロジェクトの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "link_id"
+          in: "path"
+          required: true
+          description: "結び付けの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/UpdateGitHubLinkRequest"
+      responses:
+        "200":
+          description: "変えた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubLink"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "GitHub との結び付けを解除する。ワークロードと、リポジトリの workflow は残る(これからの push は反映されなくなる)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          description: "プロジェクトの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "link_id"
+          in: "path"
+          required: true
+          description: "結び付けの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "解除した"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/github/links/{link_id}/retry":
+    post:
+      summary: "失敗した結び付けをやり直す。ビルドの失敗は workflow を入れ直して、もう一度ビルドする。作る段階の失敗は、ビルドをやり直さず、続きから作る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          description: "プロジェクトの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "link_id"
+          in: "path"
+          required: true
+          description: "結び付けの ID"
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "やり直しを始めた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GitHubLink"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない、名前の重なり(name_taken)、上限の超過(quota_exceeded)、GitHub につないでいない(github_not_connected)、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "GitHub の操作に失敗した(github_error)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "GitHub 連携がこの PaaS に設定されていない(github_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
 components:
   securitySchemes:
     cookieAuth:
@@ -3946,4 +4471,358 @@ components:
       required:
         - "values"
         - "notes"
+      additionalProperties: false
+    GitHubStatus:
+      type: "object"
+      properties:
+        available:
+          type: "boolean"
+          description: "この PaaS に GitHub 連携の設定があるか(false なら画面は「使えません」と出す)"
+        connected:
+          type: "boolean"
+          description: "この利用者が GitHub につないでいるか"
+        login:
+          type: "string"
+          description: "つないだ GitHub のアカウント名"
+        permissions_url:
+          type: "string"
+          description: "organization の許可を与える GitHub の画面(つないでいるときだけ)"
+      required:
+        - "available"
+        - "connected"
+        - "login"
+        - "permissions_url"
+      additionalProperties: false
+    GitHubAuthorize:
+      type: "object"
+      properties:
+        authorize_url:
+          type: "string"
+          description: "GitHub の許可の画面の URL"
+      required:
+        - "authorize_url"
+      additionalProperties: false
+    GitHubRepository:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          description: "GitHub の中の番号"
+        full_name:
+          type: "string"
+          description: "「所有者/名前」"
+        default_branch:
+          type: "string"
+        private:
+          type: "boolean"
+        archived:
+          type: "boolean"
+        permissions:
+          type: "object"
+          properties:
+            push:
+              type: "boolean"
+          additionalProperties: false
+      required:
+        - "id"
+        - "full_name"
+        - "default_branch"
+        - "private"
+        - "archived"
+      additionalProperties: false
+    GitHubRepositoryList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/GitHubRepository"
+      required:
+        - "items"
+      additionalProperties: false
+    GitHubSource:
+      type: "object"
+      properties:
+        folders:
+          type: "array"
+          description: "選べるフォルダー(直下 \".\" が先頭)。kinds は、見つかった種類(Node.js、Dockerfile など)"
+          items:
+            type: "object"
+            properties:
+              path:
+                type: "string"
+              kinds:
+                type: "array"
+                items:
+                  type: "string"
+            required:
+              - "path"
+              - "kinds"
+            additionalProperties: false
+        dockerfiles:
+          type: "array"
+          items:
+            type: "string"
+        image:
+          type: "string"
+          description: "ビルドしたイメージの公開先(タグを除く)"
+        ports:
+          type: "object"
+          description: "Dockerfile のパスごとの、EXPOSE から推測したポート(分かるものだけ)"
+          additionalProperties:
+            type: "integer"
+        branch:
+          type: "string"
+          description: "中身を読んだブランチ"
+        default_branch:
+          type: "string"
+        branches:
+          type: "array"
+          items:
+            type: "string"
+      required:
+        - "folders"
+        - "dockerfiles"
+        - "image"
+        - "ports"
+        - "branch"
+        - "default_branch"
+        - "branches"
+      additionalProperties: false
+    GitHubBuildStep:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "workflow の工程の名前(checkout、login、build、push)"
+        status:
+          type: "string"
+        conclusion:
+          type: "string"
+          description: "success、failure など(まだ終わっていなければ空)"
+      required:
+        - "name"
+        - "status"
+        - "conclusion"
+      additionalProperties: false
+    GitHubLink:
+      type: "object"
+      description: "GitHub のリポジトリと、ワークロードの結び付け。環境変数と設定ファイルの値は含めない"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        project_id:
+          type: "string"
+          format: "uuid"
+        repository:
+          type: "string"
+        branch:
+          type: "string"
+        folder:
+          type: "string"
+        method:
+          type: "string"
+          enum:
+            - "dockerfile"
+            - "railpack"
+        dockerfile:
+          type: "string"
+        workload_name:
+          type: "string"
+        workload_id:
+          type: "string"
+          nullable: true
+          description: "ワークロードを作り終えたら入る"
+        auto_update:
+          type: "boolean"
+        status:
+          type: "string"
+          enum:
+            - "building"
+            - "deploying"
+            - "live"
+            - "failed"
+          description: "building: 最初のビルドを待っている / deploying: ワークロードなどを作っている / live: 作り終えた(以降は push のたびに入れ替える) / failed: 失敗"
+        failed_stage:
+          type: "string"
+          enum:
+            - ""
+            - "build"
+            - "deploy"
+        message:
+          type: "string"
+          description: "利用者に見せる文(失敗の理由、新しい版のビルドの失敗など)"
+        build_status:
+          type: "string"
+          enum:
+            - ""
+            - "running"
+            - "success"
+            - "failure"
+        build_url:
+          type: "string"
+          description: "GitHub の実行の画面"
+        build_steps:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/GitHubBuildStep"
+        failed_step:
+          type: "string"
+          description: "失敗した工程の名前(無ければ空)"
+        commit:
+          type: "string"
+          description: "反映した(反映中の) commit"
+        created_at:
+          type: "string"
+      required:
+        - "id"
+        - "project_id"
+        - "repository"
+        - "branch"
+        - "folder"
+        - "method"
+        - "dockerfile"
+        - "workload_name"
+        - "workload_id"
+        - "auto_update"
+        - "status"
+        - "failed_stage"
+        - "message"
+        - "build_status"
+        - "build_url"
+        - "build_steps"
+        - "failed_step"
+        - "commit"
+        - "created_at"
+      additionalProperties: false
+    GitHubLinkList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/GitHubLink"
+      required:
+        - "items"
+      additionalProperties: false
+    CreateGitHubLinkRequest:
+      type: "object"
+      description: "画面の 9 つの質問の答え。環境変数と設定ファイルの値は、GitHub に送らず、ワークロードを作るときに秘密として runtime に送る"
+      properties:
+        repository:
+          type: "string"
+          description: "質問 1: 「所有者/名前」(GET /api/v1/github/repositories にあるもの)"
+        branch:
+          type: "string"
+          description: "ビルドするブランチ(省くと既定のブランチ)"
+        name:
+          type: "string"
+          description: "ワークロードの名前(英小文字で始まる、英小文字・数字・- だけの 63 文字以内)"
+        folder:
+          type: "string"
+          description: "質問 2: ビルドするフォルダー(直下は \".\"。省くと直下)"
+        method:
+          type: "string"
+          enum:
+            - "dockerfile"
+            - "railpack"
+          description: "質問 3: 組み立て方"
+        dockerfile:
+          type: "string"
+          description: "method が dockerfile のときの、Dockerfile のパス"
+        env:
+          type: "array"
+          description: "質問 4: .env"
+          items:
+            type: "object"
+            properties:
+              name:
+                type: "string"
+              value:
+                type: "string"
+            required:
+              - "name"
+              - "value"
+            additionalProperties: false
+        files:
+          type: "array"
+          description: "質問 5: 設定ファイル"
+          items:
+            type: "object"
+            properties:
+              path:
+                type: "string"
+                description: "コンテナの中の絶対パス"
+              content:
+                type: "string"
+            required:
+              - "path"
+              - "content"
+            additionalProperties: false
+        public:
+          type: "object"
+          nullable: true
+          description: "質問 6: 外への公開(公開しないなら省くか null)"
+          properties:
+            port:
+              type: "integer"
+            host:
+              type: "string"
+              description: "公開 URL の名前(<名前>-run.<ドメイン>)。省くとワークロードの名前"
+          required:
+            - "port"
+          additionalProperties: false
+        internal:
+          type: "object"
+          nullable: true
+          description: "質問 7: 同じプロジェクトのほかのワークロードからの通信(要らなければ省くか null)"
+          properties:
+            port:
+              type: "integer"
+            protocol:
+              type: "string"
+              enum:
+                - "tcp"
+                - "udp"
+          required:
+            - "port"
+            - "protocol"
+          additionalProperties: false
+        data:
+          type: "array"
+          description: "質問 8: 残すデータの置き場所。volume_id があれば既存のボリュームにつなぎ、無ければ size_mb(1024 の倍数)の新しいボリュームを作る"
+          items:
+            type: "object"
+            properties:
+              path:
+                type: "string"
+              volume_id:
+                type: "string"
+              size_mb:
+                type: "integer"
+            required:
+              - "path"
+            additionalProperties: false
+        cpu:
+          type: "number"
+          description: "質問 9: CPU(コア。0.05 〜 4。省くと 0.25)"
+        memory_mb:
+          type: "integer"
+          description: "メモリ(MB。64 〜 8192。省くと 256)"
+        auto_update:
+          type: "boolean"
+          description: "push のたびに自動でイメージを入れ替えるか(省くと true)"
+      required:
+        - "repository"
+        - "name"
+        - "method"
+      additionalProperties: false
+    UpdateGitHubLinkRequest:
+      type: "object"
+      properties:
+        auto_update:
+          type: "boolean"
+      required:
+        - "auto_update"
       additionalProperties: false
