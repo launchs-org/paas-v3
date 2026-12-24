@@ -9,6 +9,8 @@ vars:
   TOOLS_BIN: "{{.ROOT_DIR}}/.tools/bin"
   GOLANGCI_LINT_VERSION: v2.16.0
   # ホストから使う DB(compose.yaml の postgres)
+  # 画面の道具を動かす docker run(ホストの利用者の権限で、frontend/ を /app に置く)
+  NODE_RUN: 'docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e COREPACK_HOME=/tmp/corepack -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 -e NEXT_TELEMETRY_DISABLED=1 -v "{{.ROOT_DIR}}/frontend:/app" -w /app'
   LOCAL_DATABASE_URL: postgres://paas:{{.POSTGRES_PASSWORD | default "paas-local-development"}}@127.0.0.1:15440/paas?sslmode=disable
 
 tasks:
@@ -18,11 +20,12 @@ tasks:
       - task --list
 
   up:
-    desc: postgres、migrate、backend をビルドして起動(backend は 127.0.0.1:18190)
+    desc: postgres、migrate、backend、画面をビルドして起動(backend は 127.0.0.1:18190、画面は 127.0.0.1:13000)
     cmds:
       - docker compose build backend
       - docker compose up -d backend
       - docker compose logs migrate backend
+      - task: frontend:up
 
   down:
     desc: 停止(データは残る)
@@ -116,3 +119,55 @@ tasks:
     desc: "最初の管理者を作る: task admin:create -- 名前(パスワードは標準入力)"
     cmds:
       - docker compose run --rm -T migrate admin create {{.CLI_ARGS}}
+
+  # 画面(frontend/)。ホストに node が無いので、Docker の node で動かす。
+  frontend:install:
+    desc: 画面の依存を入れる(frontend/node_modules)
+    cmds:
+      - '{{.NODE_RUN}} node:22 corepack pnpm install --frozen-lockfile'
+
+  frontend:typecheck:
+    desc: 画面の型の検査
+    deps: [frontend:install]
+    cmds:
+      - '{{.NODE_RUN}} node:22 corepack pnpm typecheck'
+
+  frontend:lint:
+    desc: 画面の lint(ESLint)
+    deps: [frontend:install]
+    cmds:
+      - '{{.NODE_RUN}} node:22 corepack pnpm lint'
+
+  frontend:build:
+    desc: 画面の本番のビルド
+    deps: [frontend:install]
+    cmds:
+      - '{{.NODE_RUN}} node:22 corepack pnpm build'
+
+  frontend:check:
+    desc: 画面の型の検査、lint、本番のビルド(コミットの前に通す)
+    cmds:
+      - task: frontend:typecheck
+      - task: frontend:lint
+      - task: frontend:build
+
+  frontend:up:
+    desc: 画面をビルドして起動(127.0.0.1:13000。backend は先に起動しておく)
+    cmds:
+      - docker compose build frontend
+      - docker compose up -d frontend
+
+  frontend:down:
+    desc: 画面だけを停止
+    cmds:
+      - docker compose stop frontend
+
+  frontend:e2e:
+    desc: 画面の Playwright(コンテナの中)。画面と backend を起動してから動かす(task up)
+    deps: [frontend:install]
+    cmds:
+      - >-
+        docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/tmp
+        -e E2E_BASE_URL=http://127.0.0.1:13000 -e E2E_PUBLIC_URL=http://127.0.0.1:18084
+        -v "{{.ROOT_DIR}}/frontend:/app" -w /app mcr.microsoft.com/playwright:v1.54.2-noble
+        npx playwright test {{.CLI_ARGS}}

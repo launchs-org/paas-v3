@@ -13,3 +13,4 @@ runtime(github.com/launchs-org/runtime)の上で動く PaaS。計画は `dev-doc
 - main に直接 commit、push しない。ブランチは `サービス名/機能名`。`--no-verify` は使わない。
 - `.env`、kubeconfig、鍵を commit しない。
 - 公開するポートは `127.0.0.1` だけ。
+- 画面は `frontend/`(Next.js)。GitHub、ジョブ、管理者の API を呼ぶ所は、`frontend/src/features/{github,jobs,admin}/api.ts` だけ。確認は `task frontend:check`、`task frontend:e2e`。

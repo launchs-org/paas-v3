@@ -55,6 +55,21 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # 画面(Next.js)。/api は backend へ中継するので、ブラウザからは同じ origin(127.0.0.1:13000)に見える
+  frontend:
+    build:
+      context: frontend
+      target: run
+    environment:
+      BACKEND_URL: http://backend:8080
+      APP_DOMAIN: ${APP_DOMAIN:-localtest.me}
+      APP_URL_SCHEME: ${APP_URL_SCHEME:-http}
+    ports:
+      - "127.0.0.1:13000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
 networks:
   runtime:
     name: ${RUNTIME_NETWORK:-launchs-k3s_default}
