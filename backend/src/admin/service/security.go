@@ -43,7 +43,7 @@ func (svc *AdminService) ListLoginEvents(ctx context.Context, result string, use
 	if !ok {
 		return Page[LoginEventView]{}, invalidCursor()
 	}
-	rows, listError := svc.store.LoginEvents(ctx, result, userName, size+1, cursorID, after)
+	rows, listError := svc.store.LoginEvents(ctx, repository.LoginFilter{Result: result, UserName: userName}, size+1, cursorID, after)
 	if listError != nil {
 		return Page[LoginEventView]{}, convert(listError)
 	}

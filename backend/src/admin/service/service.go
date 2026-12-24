@@ -17,16 +17,16 @@ import (
 
 // AdminStore は、管理者の機能の保存先(repository が満たす)。
 type AdminStore interface {
-	Users(ctx context.Context, query string, limit int, cursorTime time.Time, cursorID string, after bool) ([]repository.UserRow, error)
+	Users(ctx context.Context, query string, page repository.PageQuery) ([]repository.UserRow, error)
 	User(ctx context.Context, userID string) (repository.UserRow, error)
 	SetStatus(ctx context.Context, userID string, status string, entry model.AuditEntry) error
 	SetRole(ctx context.Context, userID string, role string, entry model.AuditEntry) error
 	Unlock(ctx context.Context, userName string, entry model.AuditEntry) error
 	ReplacePassword(ctx context.Context, userID string, userName string, hash string, entry model.AuditEntry) error
 	CreateInvitation(ctx context.Context, codeHash string, note string, expiresAt time.Time, entry model.AuditEntry) (string, error)
-	Invitations(ctx context.Context, limit int, cursorTime time.Time, cursorID string, after bool) ([]repository.InvitationRow, error)
+	Invitations(ctx context.Context, page repository.PageQuery) ([]repository.InvitationRow, error)
 	RevokeInvitation(ctx context.Context, invitationID string, entry model.AuditEntry) error
-	LoginEvents(ctx context.Context, result string, userName string, limit int, cursorID int64, after bool) ([]repository.LoginEventRow, error)
+	LoginEvents(ctx context.Context, filter repository.LoginFilter, limit int, cursorID int64, after bool) ([]repository.LoginEventRow, error)
 	Suspicious(ctx context.Context, since time.Time, minFailures int) ([]repository.SuspiciousRow, error)
 	Blocks(ctx context.Context) ([]repository.BlockRow, error)
 	AddBlock(ctx context.Context, network netip.Prefix, reason string, expiresAt *time.Time, entry model.AuditEntry) (string, error)
@@ -39,7 +39,7 @@ type AdminStore interface {
 	Overview(ctx context.Context) (repository.OverviewRow, error)
 	ProjectCounts(ctx context.Context) ([]repository.StateCount, error)
 	RunCounts(ctx context.Context, since time.Time) ([]repository.StateCount, error)
-	Workloads(ctx context.Context, query string, userID string, limit int, cursorTime time.Time, cursorID string, after bool) ([]repository.WorkloadRow, error)
+	Workloads(ctx context.Context, filter repository.WorkloadFilter, page repository.PageQuery) ([]repository.WorkloadRow, error)
 }
 
 // CredentialMaker は、一時のパスワードと招待コードを作る(auth の service が満たす)。

@@ -6,21 +6,22 @@ import (
 	"net/netip"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/launchs-org/paas-v3/src/admin/model"
 	"github.com/launchs-org/paas-v3/src/base/ids"
-	"gorm.io/gorm"
 )
 
 // LoginEvents は、全員のログイン履歴を新しい順に返す。result(success か failure)と、ユーザー名の部分一致で絞れる(空なら絞らない)。
-func (repo *AdminRepository) LoginEvents(ctx context.Context, result string, userName string, limit int, cursorID int64, after bool) ([]LoginEventRow, error) {
+func (repo *AdminRepository) LoginEvents(ctx context.Context, filter LoginFilter, limit int, cursorID int64, after bool) ([]LoginEventRow, error) {
 	pattern := ""
-	if userName != "" {
-		pattern = likePattern(userName)
+	if filter.UserName != "" {
+		pattern = likePattern(filter.UserName)
 	}
 	statement := `SELECT e.id, e.user_id, e.user_name_lower AS user_name, e.kind, e.result, e.reason, e.ip, e.user_agent, e.occurred_at FROM login_events e
 		WHERE (? = '' OR e.result = ?) AND (? = '' OR e.user_name_lower LIKE ?) AND (NOT ? OR e.id < ?) ORDER BY e.id DESC LIMIT ?`
 	var rows []LoginEventRow
-	scanError := repo.database.WithContext(ctx).Raw(statement, result, result, pattern, pattern, after, cursorID, limit).Scan(&rows).Error
+	scanError := repo.database.WithContext(ctx).Raw(statement, filter.Result, filter.Result, pattern, pattern, after, cursorID, limit).Scan(&rows).Error
 	if scanError != nil {
 		return nil, fmt.Errorf("ログイン履歴を読めません: %w", scanError)
 	}

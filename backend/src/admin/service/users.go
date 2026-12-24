@@ -52,7 +52,7 @@ func (svc *AdminService) ListUsers(ctx context.Context, query string, limit int,
 	if !ok {
 		return Page[UserView]{}, invalidCursor()
 	}
-	rows, listError := svc.store.Users(ctx, query, size+1, cursorTime, cursorID, after)
+	rows, listError := svc.store.Users(ctx, query, repository.PageQuery{Limit: size + 1, After: after, CursorTime: cursorTime, CursorID: cursorID})
 	if listError != nil {
 		return Page[UserView]{}, convert(listError)
 	}

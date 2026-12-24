@@ -3,6 +3,30 @@ package repository
 
 import "time"
 
+// PageQuery は、時刻と ID で並べた一覧の、ページの指定。
+type PageQuery struct {
+	// Limit は、読む件数(続きがあるか調べるため、呼ぶ側が 1 件多く頼む)。
+	Limit int
+	// After が true なら、(CursorTime, CursorID) より古いものを読む。
+	After      bool
+	CursorTime time.Time
+	CursorID   string
+}
+
+// LoginFilter は、ログイン履歴の絞り込み(空なら絞らない)。
+type LoginFilter struct {
+	// Result は、success か failure。UserName は、ユーザー名の部分一致。
+	Result   string
+	UserName string
+}
+
+// WorkloadFilter は、ワークロードの一覧の絞り込み(空なら絞らない)。
+type WorkloadFilter struct {
+	// Query は、ワークロード、プロジェクト、ユーザーの名前の部分一致。UserID は、持ち主。
+	Query  string
+	UserID string
+}
+
 // UserRow は、利用者の一覧の 1 件。パスワードのハッシュは読まない。
 type UserRow struct {
 	ID                 string

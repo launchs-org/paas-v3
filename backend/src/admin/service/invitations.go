@@ -92,7 +92,7 @@ func (svc *AdminService) ListInvitations(ctx context.Context, limit int, cursor 
 	if !ok {
 		return Page[InvitationView]{}, invalidCursor()
 	}
-	rows, listError := svc.store.Invitations(ctx, size+1, cursorTime, cursorID, after)
+	rows, listError := svc.store.Invitations(ctx, repository.PageQuery{Limit: size + 1, After: after, CursorTime: cursorTime, CursorID: cursorID})
 	if listError != nil {
 		return Page[InvitationView]{}, convert(listError)
 	}

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/launchs-org/paas-v3/src/admin/model"
+	"github.com/launchs-org/paas-v3/src/admin/repository"
 )
 
 // OverviewView は、全体の概要の応答の形。
@@ -78,7 +79,7 @@ func (svc *AdminService) ListWorkloads(ctx context.Context, query string, userID
 	if !ok {
 		return Page[WorkloadView]{}, invalidCursor()
 	}
-	rows, listError := svc.store.Workloads(ctx, query, userID, size+1, cursorTime, cursorID, after)
+	rows, listError := svc.store.Workloads(ctx, repository.WorkloadFilter{Query: query, UserID: userID}, repository.PageQuery{Limit: size + 1, After: after, CursorTime: cursorTime, CursorID: cursorID})
 	if listError != nil {
 		return Page[WorkloadView]{}, convert(listError)
 	}

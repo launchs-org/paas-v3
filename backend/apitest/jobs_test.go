@@ -118,13 +118,7 @@ func TestJobs_今すぐ実行して成功を記録しログを残して片付け
 	if len(jobs) != 1 {
 		test.Fatalf("runtime に job が 1 つできるはずです: %d", len(jobs))
 	}
-	spec := harness.fake.jobSpec(jobs[0].ID)
-	if jobs[0].Type != "job" || jobs[0].Count != nil || spec.Image != "python:3" || strings.Join(spec.Command, "|") != "python|send_digest.py|--to|a b" {
-		test.Fatalf("job の中身が違います: %+v %+v", jobs[0], spec)
-	}
-	if len(spec.Ports) != 0 || spec.HealthCheck != nil || spec.Retries == nil || *spec.Retries != 0 || spec.TimeoutSeconds == nil || len(spec.Env) != 2 || !spec.Env[0].Secret || spec.Env[0].Value != "s3cret-value-for-test" {
-		test.Fatalf("ワークロードの Spec を写せていません(ポートとヘルスチェックは外し、環境変数は秘密のまま写す): %+v", spec)
-	}
+	checkJobSpec(test, jobs[0], harness.fake.jobSpec(jobs[0].ID))
 	if after := scope.usageCPU(); after != before+250 {
 		test.Fatalf("動いている間、ジョブの CPU が上限に数えられていません: %d → %d", before, after)
 	}
@@ -151,11 +145,7 @@ func TestJobs_今すぐ実行して成功を記録しログを残して片付け
 	if len(harness.fake.jobs()) != 0 {
 		test.Fatalf("写し終えたのに、runtime の job が残っています: %d", len(harness.fake.jobs()))
 	}
-	logs := scope.user.must(http.StatusOK, "GET", scope.base+"/jobs/"+jobID+"/runs/"+runID+"/logs", nil)
-	lines := items(logs)
-	if text(logs, "source") != "saved" || len(lines) != 2 || text(lines[0], "message") != "sent 3 mails" {
-		test.Fatalf("ログを PaaS に写せていません: %v", logs)
-	}
+	checkSavedLogs(test, scope, jobID, runID)
 	if strings.Contains(harness.logs.String(), "s3cret-value-for-test") {
 		test.Fatal("秘密の値がログに出ています")
 	}
@@ -600,4 +590,25 @@ func TestJobs_他人のジョブはどのAPIでも404(test *testing.T) {
 	body := owner.jobBody("steal", map[string]any{"kind": "manual"})
 	other.must(http.StatusBadRequest, "POST", "/api/v1/projects/"+mine+"/jobs", body) // 他人のワークロードは、自分のプロジェクトには無い
 	owner.user.must(http.StatusOK, "GET", jobPath, nil)
+}
+
+// checkJobSpec は、runtime に作られた job が、ワークロードの Spec を写したものであることを確かめる。
+func checkJobSpec(test *testing.T, job runtime.Workload, spec runtime.SpecInput) {
+	test.Helper()
+	if job.Type != "job" || job.Count != nil || spec.Image != "python:3" || strings.Join(spec.Command, "|") != "python|send_digest.py|--to|a b" {
+		test.Fatalf("job の中身が違います: %+v %+v", job, spec)
+	}
+	if len(spec.Ports) != 0 || spec.HealthCheck != nil || spec.Retries == nil || *spec.Retries != 0 || spec.TimeoutSeconds == nil || len(spec.Env) != 2 || !spec.Env[0].Secret || spec.Env[0].Value != "s3cret-value-for-test" {
+		test.Fatalf("ワークロードの Spec を写せていません(ポートとヘルスチェックは外し、環境変数は秘密のまま写す): %+v", spec)
+	}
+}
+
+// checkSavedLogs は、終わった実行のログが、PaaS に写されて読めることを確かめる。
+func checkSavedLogs(test *testing.T, scope *jobScope, jobID string, runID string) {
+	test.Helper()
+	logs := scope.user.must(http.StatusOK, "GET", scope.base+"/jobs/"+jobID+"/runs/"+runID+"/logs", nil)
+	lines := items(logs)
+	if text(logs, "source") != "saved" || len(lines) != 2 || text(lines[0], "message") != "sent 3 mails" {
+		test.Fatalf("ログを PaaS に写せていません: %v", logs)
+	}
 }

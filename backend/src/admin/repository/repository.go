@@ -65,7 +65,7 @@ func likePattern(text string) string {
 }
 
 // Users は、利用者を新しい順に、limit 件(続きがあるか調べるため、呼ぶ側が 1 件多く頼む)返す。after が true なら、(cursorTime, cursorID) より古いもの。
-func (repo *AdminRepository) Users(ctx context.Context, query string, limit int, cursorTime time.Time, cursorID string, after bool) ([]UserRow, error) {
+func (repo *AdminRepository) Users(ctx context.Context, query string, page PageQuery) ([]UserRow, error) {
 	statement := `SELECT u.id, u.user_name, u.role, u.status, u.must_change_password, u.created_at, f.locked_until,
 		(SELECT count(*) FROM projects p WHERE p.user_id = u.id) AS projects, (SELECT count(*) FROM workloads w WHERE w.user_id = u.id) AS workloads
 		FROM users u LEFT JOIN login_failures f ON f.user_name_lower = u.user_name_lower AND f.locked_until > ?
@@ -76,7 +76,7 @@ func (repo *AdminRepository) Users(ctx context.Context, query string, limit int,
 	if strings.TrimSpace(query) != "" {
 		pattern = likePattern(query)
 	}
-	scanError := repo.database.WithContext(ctx).Raw(statement, repo.clock(), pattern, pattern, after, cursorTime, cursorID, limit).Scan(&rows).Error
+	scanError := repo.database.WithContext(ctx).Raw(statement, repo.clock(), pattern, pattern, page.After, page.CursorTime, page.CursorID, page.Limit).Scan(&rows).Error
 	if scanError != nil {
 		return nil, fmt.Errorf("利用者の一覧を読めません: %w", scanError)
 	}
@@ -199,11 +199,11 @@ func (repo *AdminRepository) CreateInvitation(ctx context.Context, codeHash stri
 }
 
 // Invitations は、招待を新しい順に返す。
-func (repo *AdminRepository) Invitations(ctx context.Context, limit int, cursorTime time.Time, cursorID string, after bool) ([]InvitationRow, error) {
+func (repo *AdminRepository) Invitations(ctx context.Context, page PageQuery) ([]InvitationRow, error) {
 	statement := `SELECT id, note, created_by, created_at, expires_at, used_by, used_at, revoked_at FROM invitations
 		WHERE (NOT ? OR (created_at, id) < (?, ?::uuid)) ORDER BY created_at DESC, id DESC LIMIT ?`
 	var rows []InvitationRow
-	if scanError := repo.database.WithContext(ctx).Raw(statement, after, cursorTime, nonEmptyUUID(cursorID), limit).Scan(&rows).Error; scanError != nil {
+	if scanError := repo.database.WithContext(ctx).Raw(statement, page.After, page.CursorTime, nonEmptyUUID(page.CursorID), page.Limit).Scan(&rows).Error; scanError != nil {
 		return nil, fmt.Errorf("招待の一覧を読めません: %w", scanError)
 	}
 	return rows, nil

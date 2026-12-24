@@ -155,11 +155,11 @@ func (svc *JobService) observe(ctx context.Context, run model.Run) error {
 	}
 	switch workload.Status {
 	case "succeeded":
-		return svc.finish(ctx, run, resultOf(workload, model.RunSucceeded, ""))
+		return svc.finish(ctx, run, resultOf(workload, model.RunSucceeded, "", svc.clock()))
 	case "failed":
-		return svc.finish(ctx, run, resultOf(workload, model.RunFailed, failureReason(workload)))
+		return svc.finish(ctx, run, resultOf(workload, model.RunFailed, failureReason(workload), svc.clock()))
 	case "deleting":
-		return svc.finish(ctx, run, resultOf(workload, model.RunFailed, "実行の途中で、job が消されました"))
+		return svc.finish(ctx, run, resultOf(workload, model.RunFailed, "実行の途中で、job が消されました", svc.clock()))
 	default:
 		return nil
 	}
@@ -174,8 +174,8 @@ func (svc *JobService) finish(ctx context.Context, run model.Run, result reposit
 }
 
 // resultOf は、runtime の job の結果を、記録する形にする。
-func resultOf(workload runtime.Workload, state string, reason string) repository.Result {
-	finished := time.Now().UTC()
+func resultOf(workload runtime.Workload, state string, reason string, now time.Time) repository.Result {
+	finished := now.UTC()
 	if workload.FinishedAt != nil {
 		finished = workload.FinishedAt.UTC()
 	}

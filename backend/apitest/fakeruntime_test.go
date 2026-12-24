@@ -447,16 +447,6 @@ func (fake *fakeRuntime) finishJob(workloadID string, exitCode int, lines ...str
 	}
 }
 
-// createDirect は、PaaS を通さず、runtime に job を作る(PaaS が作った後に落ちたときの、迷子を作る)。
-func (fake *fakeRuntime) createDirect(tenantID string, name string, spec runtime.SpecInput) string {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
-	workload := &runtime.Workload{ID: fake.nextID(), TenantID: tenantID, Name: name, Type: "job", SpecVersion: 1, Status: "running", CreatedAt: time.Now()}
-	fake.workloads[workload.ID] = workload
-	fake.specs[workload.ID] = []runtime.SpecInput{spec}
-	return workload.ID
-}
-
 // tenantOf は、プロジェクトの Tenant の ID を返す(Tenant は、プロジェクトの ID を名前にして作られる)。
 func (fake *fakeRuntime) tenantOf(projectID string) string {
 	fake.mutex.Lock()

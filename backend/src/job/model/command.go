@@ -41,15 +41,8 @@ func SplitCommand(text string) ([]string, error) {
 				current.Reset()
 				inWord = false
 			}
-		case character == '\'':
-			end := indexOf(runes, index+1, '\'')
-			if end < 0 {
-				return nil, ErrQuote
-			}
-			current.WriteString(string(runes[index+1 : end]))
-			index, inWord = end, true
-		case character == '"':
-			end, quoted, quoteError := readDoubleQuoted(runes, index+1)
+		case character == '\'' || character == '"':
+			end, quoted, quoteError := readQuoted(runes, index, character)
 			if quoteError != nil {
 				return nil, quoteError
 			}
@@ -81,6 +74,18 @@ func indexOf(runes []rune, start int, target rune) int {
 		}
 	}
 	return -1
+}
+
+// readQuoted は、引用符で囲まれた部分(位置 open が開く引用符)を読み、閉じる引用符の位置と中身を返す。
+func readQuoted(runes []rune, open int, quote rune) (int, string, error) {
+	if quote == '"' {
+		return readDoubleQuoted(runes, open+1)
+	}
+	end := indexOf(runes, open+1, '\'')
+	if end < 0 {
+		return 0, "", ErrQuote
+	}
+	return end, string(runes[open+1 : end]), nil
 }
 
 // readDoubleQuoted は、"…" の中身を読み、閉じる引用符の位置と中身を返す。

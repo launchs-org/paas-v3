@@ -108,7 +108,7 @@ func TestAdmin_BANとロック解除と一時のパスワード(test *testing.T)
 	admin.must(http.StatusOK, "POST", base+"/users/"+victimID+"/unban", nil)
 	harness.newClient().must(http.StatusOK, "POST", "/api/v1/auth/login", map[string]string{"user_name": "victim", "password": "correct-horse-battery-9X"})
 
-	request, _ := http.NewRequestWithContext(context.Background(), "POST", harness.url+base+"/users/"+victimID+"/password-reset", nil)
+	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, harness.url+base+"/users/"+victimID+"/password-reset", nil)
 	request.Header.Set("Origin", publicOrigin)
 	request.Header.Set("X-Forwarded-For", admin.ip)
 	for _, cookie := range admin.http.Jar.Cookies(request.URL) {
@@ -228,21 +228,48 @@ func TestAdmin_上限の変更と一覧と概要(test *testing.T) {
 	user.must(http.StatusConflict, "POST", "/api/v1/projects/"+projectID+"/workloads", workloadBody("two"))
 	defaults := admin.must(http.StatusOK, "GET", base+"/quota-defaults", nil)
 	admin.must(http.StatusOK, "PUT", base+"/quota-defaults", defaults)
+}
 
+// TestAdmin_一覧と概要と監査ログ は、利用者とワークロードの一覧、検索、ページ送り、ログイン履歴、概要、監査ログが読めることを確かめる。
+func TestAdmin_一覧と概要と監査ログ(test *testing.T) {
+	harness := newHarness(test, "open")
+	admin := harness.signup("boss")
+	harness.makeAdmin(admin, "boss")
+	user := harness.signup("limited")
+	userID := harness.userIDOf("limited")
+	projectID := user.newProject("p")
+	const base = "/api/v1/admin"
+	user.must(http.StatusAccepted, "POST", "/api/v1/projects/"+projectID+"/workloads", workloadBody("one"))
+	admin.must(http.StatusOK, "PUT", base+"/users/"+userID+"/quota", map[string]any{"workloads": 5})
 	if page := admin.must(http.StatusOK, "GET", base+"/users?q=limi&limit=1", nil); len(items(page)) != 1 || text(items(page)[0], "user_name") != "limited" {
 		test.Fatalf("利用者の検索が違います: %v", page)
 	}
-	first := admin.must(http.StatusOK, "GET", base+"/users?limit=1", nil)
-	cursor := text(first, "next_cursor")
-	second := admin.must(http.StatusOK, "GET", base+"/users?limit=1&cursor="+cursor, nil)
-	if cursor == "" || len(items(second)) != 1 || text(items(second)[0], "id") == text(items(first)[0], "id") {
-		test.Fatalf("次のページが読めません: %v %v", first, second)
-	}
+	checkPaging(test, admin)
 	admin.must(http.StatusBadRequest, "GET", base+"/users?cursor=%21%21", nil)
 	workloads := items(admin.must(http.StatusOK, "GET", base+"/workloads?q=limited", nil))
 	if len(workloads) != 1 || text(workloads[0], "name") != "one" || text(workloads[0], "user_name") != "limited" {
 		test.Fatalf("ワークロードの一覧が違います: %v", workloads)
 	}
+	checkLoginEvents(test, harness, admin)
+	overview := admin.must(http.StatusOK, "GET", base+"/overview", nil)
+	if overview["users"] != float64(2) || overview["workloads"] != float64(1) || overview["admins"] != float64(1) {
+		test.Fatalf("概要が違います: %v", overview)
+	}
+	admin.must(http.StatusOK, "GET", base+"/security/suspicious-ips?min_failures=1", nil)
+	logs := items(admin.must(http.StatusOK, "GET", base+"/security/audit-logs", nil))
+	if len(logs) != 1 || text(logs[0], "action") != "quota_user_update" || text(logs[0], "actor_name") != "boss" {
+		test.Fatalf("監査ログが違います: %v", logs)
+	}
+	// 監査ログは、書き換えも消去もできない。
+	if _, execError := harness.testDB.ExecContext(context.Background(), "DELETE FROM admin_audit_logs"); execError == nil {
+		test.Fatal("監査ログを消せました")
+	}
+}
+
+// checkLoginEvents は、存在しないユーザー名への失敗が、ログイン履歴に出ることを確かめる。
+func checkLoginEvents(test *testing.T, harness *harness, admin *client) {
+	test.Helper()
+	const base = "/api/v1/admin"
 	for range 6 {
 		harness.newClient().call("POST", "/api/v1/auth/login", map[string]string{"user_name": "nobody-here", "password": "wrong-password-12345"})
 	}
@@ -250,17 +277,16 @@ func TestAdmin_上限の変更と一覧と概要(test *testing.T) {
 	if len(events) == 0 || text(events[0], "user_name") != "nobody-here" {
 		test.Fatalf("ログイン履歴に、失敗が出ていません: %v", events)
 	}
-	overview := admin.must(http.StatusOK, "GET", base+"/overview", nil)
-	if overview["users"] != float64(2) || overview["workloads"] != float64(1) || overview["admins"] != float64(1) {
-		test.Fatalf("概要が違います: %v", overview)
-	}
-	admin.must(http.StatusOK, "GET", base+"/security/suspicious-ips?min_failures=1", nil)
-	logs := items(admin.must(http.StatusOK, "GET", base+"/security/audit-logs", nil))
-	if len(logs) != 2 || text(logs[0], "action") != "quota_defaults_update" || text(logs[0], "actor_name") != "boss" {
-		test.Fatalf("監査ログが違います: %v", logs)
-	}
-	// 監査ログは、書き換えも消去もできない。
-	if _, execError := harness.testDB.ExecContext(context.Background(), "DELETE FROM admin_audit_logs"); execError == nil {
-		test.Fatal("監査ログを消せました")
+}
+
+// checkPaging は、利用者の一覧が、続きの印で次のページへ進めることを確かめる。
+func checkPaging(test *testing.T, admin *client) {
+	test.Helper()
+	const base = "/api/v1/admin"
+	first := admin.must(http.StatusOK, "GET", base+"/users?limit=1", nil)
+	cursor := text(first, "next_cursor")
+	second := admin.must(http.StatusOK, "GET", base+"/users?limit=1&cursor="+cursor, nil)
+	if cursor == "" || len(items(second)) != 1 || text(items(second)[0], "id") == text(items(first)[0], "id") {
+		test.Fatalf("次のページが読めません: %v %v", first, second)
 	}
 }
