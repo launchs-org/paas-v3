@@ -70,6 +70,12 @@ type harness struct {
 // newHarness は、使い捨ての DB を作って migrate し、偽の runtime と backend を起動する。終わったら、全部を片付ける。
 func newHarness(test *testing.T, signupMode string) *harness {
 	test.Helper()
+	return newHarnessWith(test, signupMode, nil)
+}
+
+// newHarnessWith は、newHarness に、追加の環境変数(GitHub 連携の設定など)を足せるようにしたもの。
+func newHarnessWith(test *testing.T, signupMode string, extra map[string]string) *harness {
+	test.Helper()
 	adminURL := os.Getenv("TEST_DATABASE_URL")
 	if adminURL == "" {
 		test.Skip("TEST_DATABASE_URL が無いので、API のテストは動かしません(task test:api で動かします)")
@@ -96,6 +102,9 @@ func newHarness(test *testing.T, signupMode string) *harness {
 		test.Fatal(upError)
 	}
 	settings, configError := config.Load(func(key string) string {
+		if value, found := extra[key]; found {
+			return value
+		}
 		//nolint:gosec // 検証用の使い捨ての鍵
 		return map[string]string{"DATABASE_URL": testURL, "RUNTIME_URL": fake.server.URL, "RUNTIME_API_KEY": "test-key", "APP_DOMAIN": "apps.test",
 			"PUBLIC_ORIGIN": publicOrigin, "APP_URL_SCHEME": "http", "SIGNUP_MODE": signupMode, "TRUSTED_PROXY_CIDRS": "127.0.0.0/8",

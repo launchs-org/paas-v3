@@ -51,3 +51,49 @@ GET {{base}}/api/v1/projects/{{projectId}}/workloads
 
 ### 上限と使用量
 GET {{base}}/api/v1/quota
+
+### GitHub: つなぐ状態(available が false なら、この PaaS に設定が無い)
+GET {{base}}/api/v1/github/connection
+
+### GitHub: 許可の画面の URL を作る(返った authorize_url をブラウザで開く)
+POST {{base}}/api/v1/github/connection/authorize
+Origin: {{origin}}
+
+### GitHub: 書き込める公開リポジトリの一覧
+GET {{base}}/api/v1/github/repositories
+
+### GitHub: リポジトリの構成(フォルダー、Dockerfile、ポート、ブランチ)
+GET {{base}}/api/v1/github/repositories/source?repository=owner/name
+
+### GitHub: リポジトリから公開する(画面の 9 つの質問の答え)
+# @name link
+POST {{base}}/api/v1/projects/{{projectId}}/github/links
+Origin: {{origin}}
+Content-Type: application/json
+
+{"repository": "owner/name", "name": "diary", "folder": ".", "method": "dockerfile", "dockerfile": "Dockerfile",
+ "env": [{"name": "SECRET_KEY", "value": "change-me"}], "public": {"port": 8000}, "cpu": 0.25, "memory_mb": 256}
+
+@linkId = {{link.response.body.id}}
+
+### GitHub: 進み具合
+GET {{base}}/api/v1/projects/{{projectId}}/github/links/{{linkId}}
+
+### GitHub: 自動更新を切り替える
+PATCH {{base}}/api/v1/projects/{{projectId}}/github/links/{{linkId}}
+Origin: {{origin}}
+Content-Type: application/json
+
+{"auto_update": false}
+
+### GitHub: 失敗をやり直す
+POST {{base}}/api/v1/projects/{{projectId}}/github/links/{{linkId}}/retry
+Origin: {{origin}}
+
+### GitHub: 結び付けを解除する
+DELETE {{base}}/api/v1/projects/{{projectId}}/github/links/{{linkId}}
+Origin: {{origin}}
+
+### GitHub: 接続を解除する
+DELETE {{base}}/api/v1/github/connection
+Origin: {{origin}}
