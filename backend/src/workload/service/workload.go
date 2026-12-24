@@ -1,0 +1,65 @@
+// Package service は、ワークロードの作成、変更、台数、削除、版、状態の読み出しを組み立てる。
+package service
+
+import (
+	"context"
+
+	"github.com/launchs-org/paas-v3/src/base/secretbox"
+	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
+	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
+	"github.com/launchs-org/paas-v3/src/runtime"
+	"github.com/launchs-org/paas-v3/src/workload/repository"
+)
+
+// WorkloadStore は、台帳の読み出しと Spec の保存(repository が満たす)。
+type WorkloadStore interface {
+	Find(ctx context.Context, projectID string, workloadID string) (repository.Entry, error)
+	FindByName(ctx context.Context, projectID string, name string) (repository.Entry, error)
+	List(ctx context.Context, projectID string) ([]repository.Entry, error)
+	SaveSpec(ctx context.Context, workloadID string, version int, ciphertext []byte) error
+	LoadSpec(ctx context.Context, workloadID string, version int) ([]byte, error)
+}
+
+// WorkloadAPI は、ワークロードが使う runtime の API(runtime.Client が満たす)。
+type WorkloadAPI interface {
+	CreateWorkload(ctx context.Context, tenantID string, request runtime.CreateWorkloadRequest) (runtime.Workload, error)
+	ListWorkloads(ctx context.Context, tenantID string) ([]runtime.Workload, error)
+	GetWorkload(ctx context.Context, workloadID string) (runtime.Workload, error)
+	ScaleWorkload(ctx context.Context, workloadID string, count int) (runtime.Workload, error)
+	DeleteWorkload(ctx context.Context, workloadID string) error
+	RestartWorkload(ctx context.Context, workloadID string) (runtime.Workload, error)
+	RollbackWorkload(ctx context.Context, workloadID string, version int) (runtime.Workload, error)
+	CreateSpec(ctx context.Context, workloadID string, spec runtime.SpecInput) (runtime.Workload, error)
+	ListSpecs(ctx context.Context, workloadID string) ([]runtime.Spec, error)
+	GetSpec(ctx context.Context, workloadID string, version int) (runtime.Spec, error)
+	ListInstances(ctx context.Context, workloadID string) ([]runtime.Instance, error)
+	ListEvents(ctx context.Context, workloadID string, limit int) ([]runtime.WorkloadEvent, error)
+	ListInstanceExits(ctx context.Context, workloadID string, limit int) ([]runtime.InstanceExit, error)
+	ListRoutes(ctx context.Context, tenantID string) ([]runtime.Route, error)
+}
+
+// ProjectGuard は、プロジェクトが自分のもので使える状態かの確認(project の service が満たす)。
+type ProjectGuard interface {
+	Require(ctx context.Context, userID string, projectID string) (projectmodel.Project, error)
+}
+
+// WorkloadService は、ワークロードの手順を持つ。
+type WorkloadService struct {
+	// projects は、プロジェクトの確認。
+	projects ProjectGuard
+	// runtime は、runtime の API。
+	runtime WorkloadAPI
+	// store は、台帳と Spec の保存先。
+	store WorkloadStore
+	// gate は、上限の行のロック。
+	gate quotamodel.Gate
+	// box は、Spec の暗号化。
+	box *secretbox.Box
+	// urlScheme と appDomain は、公開 URL の組み立てに使う。
+	urlScheme string
+}
+
+// NewWorkloadService は、サービスを作る。
+func NewWorkloadService(projects ProjectGuard, api WorkloadAPI, store WorkloadStore, gate quotamodel.Gate, box *secretbox.Box, urlScheme string) *WorkloadService {
+	return &WorkloadService{projects: projects, runtime: api, store: store, gate: gate, box: box, urlScheme: urlScheme}
+}
