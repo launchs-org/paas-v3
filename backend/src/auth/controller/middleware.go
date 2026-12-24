@@ -64,6 +64,11 @@ func OriginGuard(publicOrigin string) func(http.Handler) http.Handler {
 				return
 			default:
 			}
+			// GitHub Actions の workflow からの知らせは、ブラウザではないので Origin を持たない(認証は OIDC の token)。
+			if strings.HasPrefix(request.URL.Path, "/api/v1/github/hooks/") {
+				next.ServeHTTP(writer, request)
+				return
+			}
 			if request.Header.Get("Origin") != publicOrigin {
 				httpx.WriteError(request.Context(), writer, apperror.Forbidden("この操作は、画面からだけできます"))
 				return

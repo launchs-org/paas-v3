@@ -94,6 +94,7 @@ func serve(ctx context.Context, clock func() time.Time) error {
 	}
 	go app.Projects.Run(ctx, patrolInterval, limitsFor)
 	go runCleanup(ctx, app)
+	go app.GitHub.Patrol.Run(ctx)
 	go runApplyPatrol(ctx, app)
 	httpServer := &http.Server{Addr: settings.ListenAddress, Handler: app.Handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {

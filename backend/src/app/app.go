@@ -13,6 +13,7 @@ import (
 	authservice "github.com/launchs-org/paas-v3/src/auth/service"
 	"github.com/launchs-org/paas-v3/src/base/secretbox"
 	"github.com/launchs-org/paas-v3/src/config"
+	githubwire "github.com/launchs-org/paas-v3/src/github"
 	logscontroller "github.com/launchs-org/paas-v3/src/logs/controller"
 	logsservice "github.com/launchs-org/paas-v3/src/logs/service"
 	portcontroller "github.com/launchs-org/paas-v3/src/portsvc/controller"
@@ -53,6 +54,8 @@ type App struct {
 	Quotas *quotarepository.LedgerRepository
 	// Applies は、適用の記録(起動のときに、途中のものを終わらせる)。
 	Applies *templaterepository.ApplyRepository
+	// GitHub は、GitHub 連携の見回りを持つ。
+	GitHub *githubwire.Module
 }
 
 // Wire は、部品を作ってつなぐ(手で組み立てる DI)。background は、サーバーが止まるまで有効な context。
@@ -86,6 +89,9 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	applies := templaterepository.NewApplyRepository(database, clock)
 	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Limits: ledger, Box: box})
 
+	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
+		Projects: projects, Workloads: workloads, Volumes: volumes, Routes: routes, Limits: ledger})
+
 	handler := server.New(authcontroller.OriginGuard(settings.PublicOrigin), authController.RequireUser, server.NewDependencyHealth(database, client),
 		authController,
 		quotacontroller.NewQuotaController(quotaservice.NewQuotaService(ledger)),
@@ -96,6 +102,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		routecontroller.NewRouteController(routes),
 		logscontroller.NewLogController(logs),
 		templatecontroller.NewTemplateController(templateService),
+		github.Connection, github.Links, github.Hooks,
 	)
-	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Applies: applies}, nil
+	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Applies: applies, GitHub: github}, nil
 }
