@@ -1,51 +1,79 @@
 "use client"
 
-// ジョブの画面(見本の job)。API ができるまでは「準備中」と書いて、押せなくする
+// ジョブの画面(見本の job): ジョブの一覧と操作、実行の記録とログ
 
 import { useState } from "react"
 import useSWR from "swr"
 import { Dialog, Terms, useDialogs } from "@/components/Dialog"
-import { Chips, ComingSoon, ErrorLine } from "@/components/ui"
-import { errorText } from "@/lib/api"
+import { Chips, ErrorLine, Loading } from "@/components/ui"
 import { useProjectId, useWorkloads } from "@/lib/project"
-import { jobsApi, type JobDef, type JobInput, type JobTrigger } from "./api"
+import { ago } from "@/lib/format"
+import { jobErrorText, jobsApi, runActive, type JobDef, type JobInput, type JobRun, type RunState, type Weekday } from "./api"
 
-const DAYS = ["月", "火", "水", "木", "金", "土", "日"]
+const DAYS: { value: Weekday; label: string }[] = [
+  { value: "mon", label: "月" },
+  { value: "tue", label: "火" },
+  { value: "wed", label: "水" },
+  { value: "thu", label: "木" },
+  { value: "fri", label: "金" },
+  { value: "sat", label: "土" },
+  { value: "sun", label: "日" },
+]
 
-/** きっかけを、画面に出す文にする */
-export function triggerText(trigger: JobTrigger): string {
-  if (trigger.kind === "manual") return "「今すぐ動かす」を押したとき"
-  if (trigger.kind === "once") return trigger.at.replace("T", " ") + " に 1 回"
-  if (trigger.every === "hour") return "毎時 " + trigger.minute + " 分"
-  if (trigger.every === "day") return "毎日 " + trigger.time
-  if (trigger.every === "week") return "毎週" + trigger.day + "曜 " + trigger.time
-  return "cron " + trigger.cron
+/** 実行の状態を、画面に出す文と色にする */
+export function runStateText(state: RunState): { text: string; className: string } {
+  switch (state) {
+    case "queued":
+      return { text: "待っています", className: "" }
+    case "starting":
+      return { text: "起動しています", className: "" }
+    case "running":
+      return { text: "実行中", className: "" }
+    case "succeeded":
+      return { text: "✓ 成功しました", className: "st-running" }
+    case "failed":
+      return { text: "▲ 失敗しました", className: "st-degraded" }
+    case "skipped":
+      return { text: "飛ばしました", className: "" }
+    default:
+      return { text: "止めました", className: "" }
+  }
+}
+
+/** 実行の結果の補足(理由と終了コード) */
+function runDetail(run: { reason: string; exit_code: number | null }): string {
+  const parts: string[] = []
+  if (run.reason) parts.push(run.reason)
+  if (run.exit_code !== null) parts.push("終了コード " + run.exit_code)
+  return parts.join("・")
 }
 
 /** ジョブを作る、変える窓 */
 function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: string; name: string }[]; initial: JobDef | null; onSave: (input: JobInput) => Promise<void>; onClose: () => void }) {
-  const first = initial?.trigger
+  const schedule = initial?.schedule
   const [name, setName] = useState(initial?.name ?? "")
-  const [workloadId, setWorkloadId] = useState(initial?.workloadId ?? workloads[0]?.id ?? "")
+  const [workloadId, setWorkloadId] = useState(initial?.workload_id ?? workloads[0]?.id ?? "")
   const [command, setCommand] = useState(initial?.command ?? "")
-  const [when, setWhen] = useState<"manual" | "once" | "repeat">(first?.kind ?? "manual")
-  const [at, setAt] = useState(first?.kind === "once" ? first.at : "")
-  const [every, setEvery] = useState<"hour" | "day" | "week" | "cron">(first?.kind === "repeat" ? first.every : "day")
-  const [day, setDay] = useState(first?.kind === "repeat" && first.every === "week" ? first.day : "月")
-  const [time, setTime] = useState(first?.kind === "repeat" && (first.every === "day" || first.every === "week") ? first.time : "07:00")
-  const [minute, setMinute] = useState(first?.kind === "repeat" && first.every === "hour" ? String(first.minute) : "0")
-  const [cron, setCron] = useState(first?.kind === "repeat" && first.every === "cron" ? first.cron : "")
+  const [when, setWhen] = useState<"manual" | "once" | "repeat">(schedule ? (schedule.kind === "manual" ? "manual" : schedule.kind === "once" ? "once" : "repeat") : "manual")
+  const [at, setAt] = useState(schedule?.kind === "once" && schedule.at ? schedule.at.slice(0, 16) : "")
+  const [every, setEvery] = useState<"hourly" | "daily" | "weekly" | "cron">(schedule && (schedule.kind === "hourly" || schedule.kind === "daily" || schedule.kind === "weekly" || schedule.kind === "cron") ? schedule.kind : "daily")
+  const [day, setDay] = useState<Weekday>(schedule?.weekday ?? "mon")
+  const [time, setTime] = useState(schedule?.time ?? "07:00")
+  const [minute, setMinute] = useState(schedule?.minute !== null && schedule?.minute !== undefined ? String(schedule.minute) : "0")
+  const [cron, setCron] = useState(schedule?.cron ?? "")
   const [failure, setFailure] = useState("")
+  const [busy, setBusy] = useState(false)
   const minuteBad = !/^[0-9]{1,2}$/.test(minute) || Number(minute) > 59
   const cronBad = !/^[0-9*,/-]+( [0-9*,/-]+){4}$/.test(cron.trim())
-  const bad = !name.trim() || !workloadId || (when === "once" && !at) || (when === "repeat" && ((every === "hour" && minuteBad) || (every === "cron" && cronBad)))
-  const build = (): JobTrigger => {
+  const nameBad = !name.trim() || name.trim().length > 50
+  const bad = nameBad || !workloadId || !command.trim() || (when === "once" && !at) || (when === "repeat" && ((every === "hourly" && minuteBad) || (every === "cron" && cronBad)))
+  const build = (): JobInput["schedule"] => {
     if (when === "manual") return { kind: "manual" }
     if (when === "once") return { kind: "once", at }
-    if (every === "hour") return { kind: "repeat", every, minute: Number(minute) }
-    if (every === "day") return { kind: "repeat", every, time }
-    if (every === "week") return { kind: "repeat", every, day, time }
-    return { kind: "repeat", every, cron: cron.trim() }
+    if (every === "hourly") return { kind: "hourly", minute: Number(minute) }
+    if (every === "daily") return { kind: "daily", time }
+    if (every === "weekly") return { kind: "weekly", weekday: day, time }
+    return { kind: "cron", cron: cron.trim() }
   }
   const title = initial ? "ジョブを変える" : "新しいジョブ"
   return (
@@ -53,17 +81,23 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
       <h2>{title}</h2>
       <label>
         名前
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="朝のまとめメール" />
+        <input value={name} maxLength={50} onChange={(event) => setName(event.target.value)} placeholder="朝のまとめメール" />
       </label>
       <div>
         <div className="lbl">動かすワークロード</div>
-        <Chips value={workloadId} onPick={setWorkloadId} options={workloads.map((item) => ({ value: item.id, label: item.name }))} />
+        {workloads.length === 0 ? (
+          <p className="sub">このプロジェクトには、まだワークロードがありません。先にワークロードを追加してください。</p>
+        ) : (
+          <Chips value={workloadId} onPick={setWorkloadId} options={workloads.map((item) => ({ value: item.id, label: item.name }))} />
+        )}
       </div>
       <label>
         実行するコマンド
         <input className="mono" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="python send_digest.py" />
       </label>
-      <p className="sub">選んだワークロードと同じ中身と環境変数で、別に 1 つ起動して動かします。空のままなら、いつもの起動のコマンドを使います。</p>
+      <p className="sub">
+        選んだワークロードと同じ中身と環境変数で、別に 1 つ起動して動かします。空白で区切って書きます(シェルは通らないので、「&&」や「|」は使えません)。専有のボリュームは、ジョブにはつながりません(共有のボリュームはつながります)。
+      </p>
       <div>
         <div className="lbl">いつ動かしますか?</div>
         <Chips
@@ -78,7 +112,7 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
       </div>
       {when === "once" && (
         <label>
-          日時
+          日時(日本時間)
           <input type="datetime-local" value={at} onChange={(event) => setAt(event.target.value)} style={{ maxWidth: 260 }} />
         </label>
       )}
@@ -90,26 +124,26 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
               value={every}
               onPick={setEvery}
               options={[
-                { value: "hour", label: "1 時間ごと" },
-                { value: "day", label: "毎日" },
-                { value: "week", label: "毎週" },
+                { value: "hourly", label: "1 時間ごと" },
+                { value: "daily", label: "毎日" },
+                { value: "weekly", label: "毎週" },
                 { value: "cron", label: "自分で書く(cron)" },
               ]}
             />
           </div>
-          {every === "week" && (
+          {every === "weekly" && (
             <div>
               <div className="lbl">曜日</div>
-              <Chips value={day} onPick={setDay} options={DAYS.map((item) => ({ value: item, label: item }))} />
+              <Chips value={day} onPick={setDay} options={DAYS} />
             </div>
           )}
-          {(every === "day" || every === "week") && (
+          {(every === "daily" || every === "weekly") && (
             <label>
               時刻(日本時間)
               <input type="time" value={time} onChange={(event) => setTime(event.target.value)} style={{ maxWidth: 160 }} />
             </label>
           )}
-          {every === "hour" && (
+          {every === "hourly" && (
             <>
               <label>
                 毎時 何分
@@ -122,9 +156,9 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
             <>
               <label>
                 cron の書き方
-                <input className="mono" value={cron} onChange={(event) => setCron(event.target.value)} placeholder="0 7 * * 1-5" />
+                <input className="mono" value={cron} onChange={(event) => setCron(event.target.value)} placeholder="*/5 * * * *" />
               </label>
-              <p className="sub">分、時、日、月、曜日の順に、空白で区切ります。</p>
+              <p className="sub">分、時、日、月、曜日の順に、空白で区切ります。間隔は 5 分以上にしてください。</p>
               {cron && cronBad && <ErrorLine>5 つに区切って入れてください。</ErrorLine>}
             </>
           )}
@@ -138,17 +172,44 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
         </button>
         <button
           className="btn primary"
-          disabled={bad}
+          disabled={bad || busy}
           onClick={async () => {
+            setBusy(true)
             try {
-              await onSave({ id: initial?.id, name: name.trim(), workloadId, command: command.trim(), trigger: build(), enabled: initial?.enabled })
+              await onSave({ name: name.trim(), workload_id: workloadId, command: command.trim(), schedule: build() })
               onClose()
             } catch (caught) {
-              setFailure(errorText(caught))
+              setFailure(jobErrorText(caught))
+              setBusy(false)
             }
           }}
         >
           {initial ? "保存する" : "作る"}
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
+/** 実行のログを読む窓(動いている間は読み直す) */
+function LogsDialog({ projectId, run, onClose }: { projectId: string; run: JobRun; onClose: () => void }) {
+  const { data, error } = useSWR(["job-logs", run.id], () => jobsApi.logs(projectId, run.job_id, run.id), { refreshInterval: runActive(run.state) ? 2000 : 0 })
+  return (
+    <Dialog label={run.job_name + " のログ"} onClose={onClose}>
+      <h2>{run.job_name + " のログ"}</h2>
+      <p className="sub">{runStateText(run.state).text + (runDetail(run) ? "・" + runDetail(run) : "")}</p>
+      {!data && !error && <Loading />}
+      {error && <ErrorLine>{jobErrorText(error)}</ErrorLine>}
+      {data && data.items.length === 0 && <p className="sub">{runActive(run.state) ? "まだ出力がありません。" : "出力はありませんでした。"}</p>}
+      {data && data.items.length > 0 && (
+        <pre className="logbox" aria-label="ログ" style={{ maxHeight: 360, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {data.items.map((line) => (line.stream === "stderr" ? "[エラー出力] " : "") + line.message).join("\n")}
+        </pre>
+      )}
+      {data?.truncated && <p className="sub">長いので、最後の部分だけを出しています。</p>}
+      <div className="actions" style={{ justifyContent: "flex-end" }}>
+        <button className="btn" onClick={onClose}>
+          閉じる
         </button>
       </div>
     </Dialog>
@@ -160,17 +221,18 @@ export function JobList() {
   const projectId = useProjectId()
   const dialogs = useDialogs()
   const { data: workloads } = useWorkloads()
-  const ready = jobsApi.available
-  const { data: defs, mutate: reloadDefs } = useSWR(ready ? ["jobs", projectId] : null, () => jobsApi.list(projectId), { refreshInterval: 4000 })
-  const { data: runs, mutate: reloadRuns } = useSWR(ready ? ["job-runs", projectId] : null, () => jobsApi.runs(projectId), { refreshInterval: 4000 })
+  const { data: defs, error: defsError, mutate: reloadDefs } = useSWR(["jobs", projectId], () => jobsApi.list(projectId), { refreshInterval: 4000 })
+  const { data: runs, mutate: reloadRuns } = useSWR(["job-runs", projectId], () => jobsApi.runs(projectId), { refreshInterval: 3000 })
   const [editing, setEditing] = useState<JobDef | "new" | null>(null)
+  const [reading, setReading] = useState<JobRun | null>(null)
   const reload = () => Promise.all([reloadDefs(), reloadRuns()])
-  const attempt = async (title: string, work: () => Promise<void>) => {
+  const attempt = async (title: string, work: () => Promise<unknown>) => {
     try {
       await work()
       await reload()
     } catch (caught) {
-      await dialogs.alert(title, errorText(caught))
+      await dialogs.alert(title, jobErrorText(caught))
+      await reload()
     }
   }
   return (
@@ -178,97 +240,117 @@ export function JobList() {
       <div className="titlerow">
         <h1>ジョブ</h1>
         <span style={{ flex: 1 }} />
-        <button className="btn primary" disabled={!ready} onClick={() => setEditing("new")}>
-          {ready ? "＋ ジョブを作る" : "＋ ジョブを作る(準備中)"}
+        <button className="btn primary" onClick={() => setEditing("new")}>
+          ＋ ジョブを作る
         </button>
       </div>
       <div>
         <Terms items={[{ term: "job" }]} />
-        <p className="sub">ワークロードを、押したときや決まった時間に 1 回動かして、終わったら止めます。</p>
+        <p className="sub">ワークロードを、押したときや決まった時間に 1 回動かして、終わったら止めます。専有のボリュームは、ジョブにはつなげません(共有のボリュームはつなげます)。</p>
       </div>
-      {!ready && (
-        <ComingSoon title="ジョブ">
-          使えるようになるまで、少し待ってください。専有のボリュームは、ジョブにはつなげません(共有のボリュームはつなげます)。
-        </ComingSoon>
-      )}
+      {defsError && <ErrorLine>{jobErrorText(defsError)}</ErrorLine>}
       {editing && (
         <JobDialog
           workloads={workloads?.items ?? []}
           initial={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
           onSave={async (input) => {
-            await jobsApi.save(projectId, input)
+            if (editing === "new") await jobsApi.create(projectId, input)
+            else await jobsApi.replace(projectId, editing.id, input)
             await reload()
           }}
         />
       )}
-      {ready && defs && defs.length === 0 && (
+      {reading && <LogsDialog projectId={projectId} run={reading} onClose={() => setReading(null)} />}
+      {defs && defs.length === 0 && (
         <section className="card pad">
           <p className="sub">ジョブはまだありません。</p>
         </section>
       )}
-      {(defs ?? []).map((job) => (
-        <section className="card" key={job.id}>
-          <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <h2 style={{ flex: "1 1 200px" }}>{job.name}</h2>
-            <span className="pill">{job.trigger.kind === "manual" ? "手で動かす" : job.enabled ? "予定どおり動きます" : "休み中"}</span>
-          </div>
-          <div className="cardbody">
-            <dl className="addr" style={{ margin: "-16px -16px 0" }}>
-              <div>
-                <dt>いつ</dt>
-                <dd>{triggerText(job.trigger)}</dd>
-              </div>
-              <div>
-                <dt>ワークロード</dt>
-                <dd>{job.workloadName}</dd>
-              </div>
-              <div>
-                <dt>コマンド</dt>
-                <dd>
-                  <code>{job.command || "いつもの起動のコマンド"}</code>
-                </dd>
-              </div>
-            </dl>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <button
-                className="btn"
-                aria-label={job.name + " を今すぐ動かす"}
-                onClick={async () => {
-                  const ok = await dialogs.confirm({ title: job.name + " を今すぐ動かしますか?", body: job.workloadName + " と同じ中身で 1 回動かします。予定はそのままです。", label: "動かす" })
-                  if (ok) await attempt("動かせませんでした", () => jobsApi.run(projectId, job.id))
-                }}
-              >
-                今すぐ動かす
-              </button>
-              {job.trigger.kind !== "manual" && (
-                <button className="btn" aria-label={job.name + " の予定を" + (job.enabled ? "休む" : "再開する")} onClick={() => attempt("変えられませんでした", () => jobsApi.setEnabled(projectId, job.id, !job.enabled))}>
-                  {job.enabled ? "予定を休む" : "予定を再開する"}
-                </button>
-              )}
-              <button className="btn" aria-label={job.name + " を変える"} onClick={() => setEditing(job)}>
-                変える
-              </button>
-              <button
-                className="btn danger"
-                aria-label={job.name + " を削除"}
-                onClick={async () => {
-                  const ok = await dialogs.confirm({ title: job.name + " を削除しますか?", body: "これからは動かなくなります。実行の記録は残ります。", label: "削除する" })
-                  if (ok) await attempt("削除できませんでした", () => jobsApi.remove(projectId, job.id))
-                }}
-              >
-                削除
-              </button>
+      {(defs ?? []).map((job) => {
+        const last = job.last_run
+        const lastState = last ? runStateText(last.state) : null
+        return (
+          <section className="card" key={job.id}>
+            <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <h2 style={{ flex: "1 1 200px" }}>{job.name}</h2>
+              <span className="pill">{job.schedule.kind === "manual" ? "手で動かす" : job.enabled ? "予定どおり動きます" : "休み中"}</span>
             </div>
-          </div>
-        </section>
-      ))}
+            <div className="cardbody">
+              <dl className="addr" style={{ margin: "-16px -16px 0" }}>
+                <div>
+                  <dt>いつ</dt>
+                  <dd>{job.schedule.text}</dd>
+                </div>
+                {job.enabled && job.next_run_at && (
+                  <div>
+                    <dt>次の回</dt>
+                    <dd>{new Date(job.next_run_at).toLocaleString("ja-JP")}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>ワークロード</dt>
+                  <dd>{job.workload_exists ? job.workload_name : job.workload_name + "(もうありません)"}</dd>
+                </div>
+                <div>
+                  <dt>コマンド</dt>
+                  <dd>
+                    <code>{job.command}</code>
+                  </dd>
+                </div>
+                {last && lastState && (
+                  <div>
+                    <dt>前の回</dt>
+                    <dd className={lastState.className}>{lastState.text + (runDetail(last) ? "・" + runDetail(last) : "") + "(" + ago(last.created_at) + ")"}</dd>
+                  </div>
+                )}
+              </dl>
+              {!job.workload_exists && <ErrorLine>元のワークロードが無いので、動かせません。「変える」から、別のワークロードを選んでください。</ErrorLine>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <button
+                  className="btn"
+                  aria-label={job.name + " を今すぐ動かす"}
+                  disabled={!job.workload_exists}
+                  onClick={async () => {
+                    const ok = await dialogs.confirm({ title: job.name + " を今すぐ動かしますか?", body: job.workload_name + " と同じ中身で 1 回動かします。予定はそのままです。", label: "動かす" })
+                    if (ok) await attempt("動かせませんでした", () => jobsApi.run(projectId, job.id))
+                  }}
+                >
+                  今すぐ動かす
+                </button>
+                {job.schedule.kind !== "manual" && (
+                  <button
+                    className="btn"
+                    aria-label={job.name + " の予定を" + (job.enabled ? "休む" : "再開する")}
+                    onClick={() => attempt("変えられませんでした", () => (job.enabled ? jobsApi.pause(projectId, job.id) : jobsApi.resume(projectId, job.id)))}
+                  >
+                    {job.enabled ? "予定を休む" : "予定を再開する"}
+                  </button>
+                )}
+                <button className="btn" aria-label={job.name + " を変える"} onClick={() => setEditing(job)}>
+                  変える
+                </button>
+                <button
+                  className="btn danger"
+                  aria-label={job.name + " を削除"}
+                  onClick={async () => {
+                    const ok = await dialogs.confirm({ title: job.name + " を削除しますか?", body: "これからは動かなくなります。実行の記録は残ります。動いている回があるときは、止めてから削除してください。", label: "削除する" })
+                    if (ok) await attempt("削除できませんでした", () => jobsApi.remove(projectId, job.id))
+                  }}
+                >
+                  削除
+                </button>
+              </div>
+            </div>
+          </section>
+        )
+      })}
       <section className="card">
         <div className="cardhead">
           <h2>実行の記録</h2>
         </div>
         <div className="cardbody">
-          {(!runs || runs.length === 0) && <p className="sub">{ready ? "まだありません。" : "準備ができると、ここに並びます。"}</p>}
+          {(!runs || runs.length === 0) && <p className="sub">{runs ? "まだありません。" : "読み込んでいます..."}</p>}
           {runs && runs.length > 0 && (
             <div style={{ overflowX: "auto" }}>
               <table className="wide">
@@ -279,18 +361,37 @@ export function JobList() {
                     <th scope="col">ワークロード</th>
                     <th scope="col">きっかけ</th>
                     <th scope="col">結果</th>
+                    <th scope="col">操作</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {runs.map((run) => (
-                    <tr key={run.id}>
-                      <td>{new Date(run.startedAt).toLocaleString("ja-JP")}</td>
-                      <td>{run.jobName}</td>
-                      <td>{run.workloadName}</td>
-                      <td>{run.how === "manual" ? "手で" : "予定"}</td>
-                      <td className={run.ok ? "st-running" : "st-degraded"}>{run.ok ? "✓ 終わりました" : "▲ 失敗しました"}</td>
-                    </tr>
-                  ))}
+                  {runs.map((run) => {
+                    const state = runStateText(run.state)
+                    return (
+                      <tr key={run.id}>
+                        <td>{new Date(run.created_at).toLocaleString("ja-JP")}</td>
+                        <td>{run.job_name}</td>
+                        <td>{run.workload_name}</td>
+                        <td>{run.trigger === "manual" ? "手で" : "予定"}</td>
+                        <td className={state.className} style={{ overflowWrap: "anywhere" }}>
+                          {state.text}
+                          {runDetail(run) && <span className="sub">{"(" + runDetail(run) + ")"}</span>}
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            <button className="btn" aria-label={run.job_name + " のログを見る"} onClick={() => setReading(run)}>
+                              ログ
+                            </button>
+                            {runActive(run.state) && (
+                              <button className="btn danger" aria-label={run.job_name + " の実行を止める"} onClick={() => attempt("止められませんでした", () => jobsApi.cancel(projectId, run.job_id, run.id))}>
+                                止める
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
