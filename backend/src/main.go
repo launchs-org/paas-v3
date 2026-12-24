@@ -22,6 +22,9 @@ import (
 // patrolInterval は、作りかけと消しかけのプロジェクトの見回りの間隔。
 const patrolInterval = 10 * time.Second
 
+// jobPatrolInterval は、ジョブの予定と実行の見回りの間隔(短いジョブの結果を、早く記録するため)。
+const jobPatrolInterval = 5 * time.Second
+
 func main() {
 	command := ""
 	if len(os.Args) > 1 {
@@ -93,6 +96,7 @@ func serve(ctx context.Context, clock func() time.Time) error {
 		return limits, readError
 	}
 	go app.Projects.Run(ctx, patrolInterval, limitsFor)
+	go app.Jobs.Run(ctx, jobPatrolInterval)
 	go runCleanup(ctx, app)
 	go runApplyPatrol(ctx, app)
 	httpServer := &http.Server{Addr: settings.ListenAddress, Handler: app.Handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
