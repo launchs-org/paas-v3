@@ -91,7 +91,7 @@ func (gh *githubHarness) callback(user *client, code string, state string) strin
 	}
 	defer func() { _ = response.Body.Close() }()
 	payload, _ := io.ReadAll(response.Body)
-	for _, problem := range verifyResponse(http.MethodGet, "/api/v1/github/callback", response.StatusCode, payload) {
+	for _, problem := range gh.doc.verifyResponse(http.MethodGet, "/api/v1/github/callback", response.StatusCode, payload) {
 		gh.test.Errorf("文書と違います: %s", problem)
 	}
 	if response.StatusCode != http.StatusFound {
@@ -113,7 +113,7 @@ func (gh *githubHarness) hook(authorization string) int {
 	}
 	defer func() { _ = response.Body.Close() }()
 	payload, _ := io.ReadAll(response.Body)
-	for _, problem := range verifyResponse(http.MethodPost, "/api/v1/github/hooks/build", response.StatusCode, payload) {
+	for _, problem := range gh.doc.verifyResponse(http.MethodPost, "/api/v1/github/hooks/build", response.StatusCode, payload) {
 		gh.test.Errorf("文書と違います: %s", problem)
 	}
 	return response.StatusCode

@@ -68,6 +68,7 @@ func startGitHubStack(test *testing.T) *githubStack {
 	if upError := migration.Up(context.Background(), connection); upError != nil {
 		test.Fatal(upError)
 	}
+	//nolint:gosec // 検証用の使い捨ての値
 	values := map[string]string{"DATABASE_URL": testURL, "RUNTIME_URL": runtimeURL, "RUNTIME_API_KEY": runtimeKey, "APP_DOMAIN": "localtest.me", "PUBLIC_ORIGIN": origin,
 		"APP_URL_SCHEME": "http", "SIGNUP_MODE": "open", "SECRET_ENCRYPTION_KEY": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
 		"GITHUB_CLIENT_ID": "e2e-client-id", "GITHUB_CLIENT_SECRET": "e2e-client-secret", "GITHUB_REDIRECT_URL": origin + "/api/v1/github/callback",
