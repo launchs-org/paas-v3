@@ -39,6 +39,13 @@ type WorkloadStore interface {
 	List(ctx context.Context, projectID string) ([]workloadrepo.Entry, error)
 }
 
+// HostStore は、公開 URL の名前の控え(repository が満たす)。
+type HostStore interface {
+	Claim(ctx context.Context, host string, projectID string) (bool, error)
+	Taken(ctx context.Context, host string) (bool, error)
+	Release(ctx context.Context, host string) error
+}
+
 // RouteService は、ルートの手順を持つ。
 type RouteService struct {
 	// projects は、プロジェクトの確認。
@@ -47,14 +54,32 @@ type RouteService struct {
 	runtime RouteAPI
 	// workloads は、届け先のワークロードの確認。
 	workloads WorkloadStore
+	// hosts は、公開 URL の名前の控え。
+	hosts HostStore
 	// appDomain と urlScheme は、公開 URL の組み立てに使う。
 	appDomain string
 	urlScheme string
 }
 
+// Settings は、公開 URL の組み立てに使う設定。
+type Settings struct {
+	// AppDomain は、host の後ろのドメイン。URLScheme は、http か https。
+	AppDomain string
+	URLScheme string
+}
+
+// HostTaken は、公開 URL の名前を、どこかのプロジェクトが使っているかを返す(テンプレートの適用の前の確認に使う)。
+func (svc *RouteService) HostTaken(ctx context.Context, name string) (bool, error) {
+	taken, takenError := svc.hosts.Taken(ctx, svc.hostOf(name))
+	if takenError != nil {
+		return false, apperror.Internal(takenError)
+	}
+	return taken, nil
+}
+
 // NewRouteService は、サービスを作る。
-func NewRouteService(projects ProjectGuard, api RouteAPI, workloads WorkloadStore, appDomain string, urlScheme string) *RouteService {
-	return &RouteService{projects: projects, runtime: api, workloads: workloads, appDomain: appDomain, urlScheme: urlScheme}
+func NewRouteService(projects ProjectGuard, api RouteAPI, workloads WorkloadStore, hosts HostStore, settings Settings) *RouteService {
+	return &RouteService{projects: projects, runtime: api, workloads: workloads, hosts: hosts, appDomain: settings.AppDomain, urlScheme: settings.URLScheme}
 }
 
 // Target は、公開 URL の path 1 件と、その届け先。

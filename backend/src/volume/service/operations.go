@@ -72,6 +72,11 @@ func (svc *VolumeService) List(ctx context.Context, userID string, projectID str
 	for _, entry := range entries {
 		if volume, found := byID[entry.ID]; found {
 			views = append(views, toView(volume, entry.SizeMB, workloads))
+		} else if _, getError := svc.runtime.GetVolume(ctx, entry.ID); runtime.IsStatus(getError, 404) {
+			// runtime が無いとはっきり答えたものだけ台帳から消す(消えたものが上限を使い続けないように)。通信の失敗では消さない。
+			_ = svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error { // 失敗は、次の読み込みでやり直す
+				return ledger.DeleteVolume(ctx, entry.ID)
+			})
 		}
 	}
 	return views, nil
@@ -102,12 +107,17 @@ func (svc *VolumeService) Resize(ctx context.Context, userID string, projectID s
 	if sizeError := ValidateSizeMB(sizeMB); sizeError != nil {
 		return View{}, sizeError
 	}
-	if sizeMB <= entry.SizeMB {
-		return View{}, apperror.InvalidRequest("容量は今より大きくしてください(減らせません)")
-	}
 	var resized runtime.Volume
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
-		if limitError := ledger.Limits().CheckResize(ledger.Usage(), entry.SizeMB, sizeMB); limitError != nil {
+		// ロックの前に読んだ容量は古いことがあるので、ここで読み直して比べる。
+		current, currentError := ledger.Volume(ctx, entry.ID)
+		if currentError != nil {
+			return apperror.NotFound()
+		}
+		if sizeMB <= current.SizeMB {
+			return apperror.InvalidRequest("容量は今より大きくしてください(減らせません)")
+		}
+		if limitError := ledger.Limits().CheckResize(ledger.Usage(), current.SizeMB, sizeMB); limitError != nil {
 			return limitError
 		}
 		volume, resizeError := svc.runtime.ResizeVolume(ctx, entry.ID, sizeMB/mbPerGiB)

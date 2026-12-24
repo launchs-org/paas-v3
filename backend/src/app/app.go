@@ -1,4 +1,5 @@
-package main
+// Package app は、部品を作って、手で組み立てる(DI)。
+package app
 
 import (
 	"context"
@@ -23,6 +24,7 @@ import (
 	quotarepository "github.com/launchs-org/paas-v3/src/quota/repository"
 	quotaservice "github.com/launchs-org/paas-v3/src/quota/service"
 	routecontroller "github.com/launchs-org/paas-v3/src/route/controller"
+	routerepository "github.com/launchs-org/paas-v3/src/route/repository"
 	routeservice "github.com/launchs-org/paas-v3/src/route/service"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	"github.com/launchs-org/paas-v3/src/server"
@@ -78,11 +80,11 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
 	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme})
 	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
-	routes := routeservice.NewRouteService(projects, client, workloadStore, settings.AppDomain, settings.URLScheme)
+	routes := routeservice.NewRouteService(projects, client, workloadStore, routerepository.NewHostRepository(database, clock), routeservice.Settings{AppDomain: settings.AppDomain, URLScheme: settings.URLScheme})
 	ports := portservice.NewPortService(projects, client, workloads)
 	logs := logsservice.NewLogService(projects, client, workloadStore)
 	applies := templaterepository.NewApplyRepository(database, clock)
-	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Box: box})
+	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Limits: ledger, Box: box})
 
 	handler := server.New(authcontroller.OriginGuard(settings.PublicOrigin), authController.RequireUser, server.NewDependencyHealth(database, client),
 		authController,

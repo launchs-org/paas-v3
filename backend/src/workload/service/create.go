@@ -38,6 +38,11 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 		if limitError := ledger.Limits().CheckWorkload(ledger.Usage(), quotamodel.Footprint{CPUMillis: shape.CPUMillis, MemoryMB: shape.MemoryMB, Count: shape.Count}); limitError != nil {
 			return limitError
 		}
+		forceSecret(&input.Spec)
+		sealed, sealError := svc.sealSpec(input.Spec)
+		if sealError != nil {
+			return sealError
+		}
 		count := shape.Count
 		workload, createError := svc.runtime.CreateWorkload(ctx, project.TenantID, runtime.CreateWorkloadRequest{Name: input.Name, Type: "long_running", Count: &count, Spec: input.Spec})
 		if createError != nil {
@@ -45,17 +50,19 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 		}
 		created = workload
 		entry := quotamodel.WorkloadEntry{ID: workload.ID, ProjectID: project.ID, UserID: userID, Name: input.Name, CPUMillis: shape.CPUMillis, MemoryMB: shape.MemoryMB, Count: shape.Count}
-		if addError := ledger.AddWorkload(ctx, entry); addError != nil {
+		// 台帳と Spec の控えを、同じトランザクションで書く。どちらかが失敗したら、作ったものを取り消す(控えが無い版を残さない)。
+		saveError := ledger.AddWorkload(ctx, entry)
+		if saveError == nil {
+			saveError = ledger.SaveSpec(ctx, workload.ID, workload.SpecVersion, sealed)
+		}
+		if saveError != nil {
 			svc.undoCreate(ctx, workload.ID)
-			return addError
+			return saveError
 		}
 		return nil
 	})
 	if lockError != nil {
 		return View{}, svc.convert(lockError)
-	}
-	if saveError := svc.saveSpec(ctx, created.ID, created.SpecVersion, input.Spec); saveError != nil {
-		return View{}, saveError
 	}
 	return svc.view(ctx, project, created)
 }

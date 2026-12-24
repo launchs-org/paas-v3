@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/launchs-org/paas-v3/migration"
+	appwire "github.com/launchs-org/paas-v3/src/app"
 	"github.com/launchs-org/paas-v3/src/base/database"
 	"github.com/launchs-org/paas-v3/src/config"
 	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
@@ -83,12 +84,9 @@ func serve(ctx context.Context, clock func() time.Time) error {
 	if openError != nil {
 		return openError
 	}
-	app, wireError := Wire(ctx, settings, connection, clock)
+	app, wireError := appwire.Wire(ctx, settings, connection, clock)
 	if wireError != nil {
 		return wireError
-	}
-	if failError := app.Applies.FailRunning(ctx); failError != nil {
-		return failError
 	}
 	limitsFor := func(ctx context.Context, userID string) (quotamodel.Limits, error) {
 		limits, _, readError := app.Quotas.Read(ctx, userID)
@@ -96,6 +94,7 @@ func serve(ctx context.Context, clock func() time.Time) error {
 	}
 	go app.Projects.Run(ctx, patrolInterval, limitsFor)
 	go runCleanup(ctx, app)
+	go runApplyPatrol(ctx, app)
 	httpServer := &http.Server{Addr: settings.ListenAddress, Handler: app.Handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -111,7 +110,7 @@ func serve(ctx context.Context, clock func() time.Time) error {
 }
 
 // runCleanup は、期限切れのセッションなどを、1 時間ごとに消す。
-func runCleanup(ctx context.Context, app *App) {
+func runCleanup(ctx context.Context, app *appwire.App) {
 	timer := time.NewTimer(time.Minute)
 	defer timer.Stop()
 	for {
@@ -142,4 +141,25 @@ func healthcheck(ctx context.Context) error {
 		return fmt.Errorf("healthz が %d を返しました", response.StatusCode)
 	}
 	return nil
+}
+
+// applyStaleAfter は、適用の記録が、これだけ更新されなければ、止まったものとみなす時間。
+const applyStaleAfter = 3 * time.Minute
+
+// runApplyPatrol は、起動のときと、その後 10 秒ごとに、止まった適用の記録を見つけて、中断として終わらせる。
+func runApplyPatrol(ctx context.Context, app *appwire.App) {
+	ticker := time.NewTicker(patrolInterval)
+	defer ticker.Stop()
+	for {
+		if failed, failError := app.Applies.FailStale(ctx, applyStaleAfter); failError != nil {
+			slog.WarnContext(ctx, "止まった適用を終わらせられませんでした", "error", failError.Error())
+		} else if failed > 0 {
+			slog.InfoContext(ctx, "止まった適用を中断として終わらせました", "count", failed)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }

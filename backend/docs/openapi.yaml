@@ -1,578 +1,3949 @@
-openapi: 3.0.3
+openapi: "3.0.3"
 info:
-  title: launchs PaaS backend
-  version: 1.0.0
-  description: |
-    画面(frontend)が使う API。認証は Cookie(launchs_session)。変更の要求は Origin が PUBLIC_ORIGIN と一致している必要がある。
-    エラーは {"error": {"code", "message", "details"}}。他人の持ち物は、有無によらず 404。
-    秘密の値(env と files の secret)は、一覧と詳細に出ない。出るのは /values 系の API だけ(Cache-Control: no-store)。
+  title: "launchs PaaS backend"
+  version: "1.0.0"
+  description: "画面(frontend)が使う API。\n\n認証: ログインかサインアップで Cookie `launchs_session`(HttpOnly、SameSite=Lax、90 日)が付く。以後の要求に付ける。\nCSRF: POST、PUT、PATCH、DELETE は、Origin ヘッダーが PUBLIC_ORIGIN と一致しないと 403。\nエラー: `{\"error\": {\"code\", \"message\", \"details\"}}`。他の利用者のものは、有無によらず 404。\n秘密の値: 環境変数と設定ファイルの値は、一覧と詳細に出ない(名前だけ)。`/values` 系の API だけが返す(no-store)。\n非同期: 作成と変更は 202 で、反映は後から。ワークロードは `reflected`、プロジェクトは `status`、テンプレートは適用の `status` で読む。\n容量はすべて MB で、1024 の倍数。"
 servers:
-  - url: http://127.0.0.1:18190
+  - url: "http://127.0.0.1:18190"
 paths:
-  /api/v1/auth/config:
+  "/api/v1/auth/config":
     get:
-      summary: "登録の方式(open か invite)を返す"
+      summary: "登録の方式"
       responses:
         "200":
-          description: 成功
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/auth/signup:
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  signup_mode:
+                    type: "string"
+                    enum:
+                      - "open"
+                      - "invite"
+                required:
+                  - "signup_mode"
+                additionalProperties: false
+  "/api/v1/auth/signup":
     post:
-      summary: "登録してログインする(Cookie を返す)"
+      summary: "登録して、そのままログインする(Cookie launchs_session を設定する)"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: user_name, password, invitation_code(invite のとき)"
-              type: object
+              "$ref": "#/components/schemas/Credentials"
       responses:
         "201":
-          description: 成功
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/auth/login:
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/User"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "ユーザー名が使われている(user_name_taken)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "同じ IP からの登録が多すぎる"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/auth/login":
     post:
-      summary: "ログインする(Cookie を返す)。失敗は理由によらず同じ 401"
+      summary: "ログインする。失敗は、理由によらず同じ 401(ユーザーが無い、パスワード違い、ロック中、停止中)"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: user_name, password"
-              type: object
+              "$ref": "#/components/schemas/Credentials"
       responses:
         "200":
-          description: 成功
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/auth/logout:
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/User"
+        "401":
+          description: "ユーザー名かパスワードが違う(ロック中、停止中も同じ)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "429":
+          description: "同じ IP からの試行が多すぎる"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/auth/logout":
     post:
       summary: "ログアウトする"
       responses:
         "204":
-          description: 成功(本文なし)
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/auth/me:
+          description: "成功(本文なし)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/auth/me":
     get:
       summary: "ログイン中の利用者"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/auth/password:
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/User"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/auth/password":
     post:
-      summary: "パスワードを変える(他のセッションは切れる)"
+      summary: "パスワードを変える(他のセッションは切れる。一時のパスワードのときは、これだけが使える)"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: current_password, new_password"
-              type: object
+              "$ref": "#/components/schemas/ChangePasswordRequest"
       responses:
         "204":
-          description: 成功(本文なし)
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/auth/login-history:
+          description: "成功(本文なし)"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/auth/login-history":
     get:
-      summary: "自分のログイン履歴"
+      summary: "自分のログイン履歴(新しい順)"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/quota:
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/LoginEvent"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/quota":
     get:
       summary: "上限と使用量"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects:
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Quota"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects":
     get:
       summary: "プロジェクトの一覧"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Project"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     post:
-      summary: "プロジェクトを作る(202。status が creating から active になる)"
+      summary: "プロジェクトを作る(status は creating から active に変わる。GET で読み直す)"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: name"
-              type: object
+              "$ref": "#/components/schemas/CreateProjectRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}":
     get:
-      summary: "プロジェクトの詳細"
+      summary: "プロジェクト 1 つ"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Project"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     delete:
-      summary: "プロジェクトを消す(202)"
+      summary: "プロジェクトを、中のものごと消す(status が deleting になり、消え終わると 404)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads":
     get:
       summary: "ワークロードの一覧"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Workload"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     post:
-      summary: "ワークロードを作る(202)"
+      summary: "ワークロードを作る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: name, image, cpu, memory_mb, count, env, files, ports, mounts, command, args, health_check"
-              type: object
+              "$ref": "#/components/schemas/CreateWorkloadRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}":
     get:
-      summary: "ワークロードの詳細(status, reflected, problems, urls, internal_address)"
+      summary: "ワークロード 1 つ"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     patch:
-      summary: "設定を変えて新しい版を作る(202)。送った項目だけ変わる"
+      summary: "設定を変えて新しい版を作る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: image, cpu, memory_mb, env, files, ports, command, args, health_check"
-              type: object
+              "$ref": "#/components/schemas/UpdateWorkloadRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     delete:
-      summary: "ワークロードを消す(202)"
+      summary: "ワークロードを消す(ルートが向いていると 409)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/values:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/values":
     get:
-      summary: "環境変数と設定ファイルを値つきで返す(no-store)"
+      summary: "環境変数と設定ファイルを、値つきで返す(Cache-Control: no-store)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/count:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WorkloadValues"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/count":
     put:
-      summary: "台数を変える(0 で停止)"
+      summary: "台数を変える"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: count"
-              type: object
+              "$ref": "#/components/schemas/CountRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/stop:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/stop":
     post:
-      summary: "止める(台数 0)"
+      summary: "止める(台数 0。データは残る)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/start:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/start":
     post:
-      summary: "動かす"
-      responses:
-        "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/restart:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
-    post:
-      summary: "再起動する"
-      responses:
-        "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/versions:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
-    get:
-      summary: "版の一覧"
-      responses:
-        "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/rollback:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
-    post:
-      summary: "指定した版に戻す(新しい版ができる)"
+      summary: "動かす(本文は省ける)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: version"
-              type: object
+              "$ref": "#/components/schemas/StartRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/instances:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/restart":
+    post:
+      summary: "起動し直す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/versions":
     get:
-      summary: "インスタンスの一覧"
+      summary: "版の一覧(新しい順)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/history:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/WorkloadVersion"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/rollback":
+    post:
+      summary: "指定した版に戻す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RollbackRequest"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/instances":
     get:
-      summary: "出来事の履歴(わかりやすい文に直したもの)"
+      summary: "動いているコンテナの一覧"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/logs:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Instance"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/history":
     get:
-      summary: "ログ。follow=true で Server-Sent Events"
+      summary: "いつ落ちて、いつ直ったか"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/logs:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WorkloadHistory"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/logs":
     get:
-      summary: "プロジェクト全体のログ"
+      summary: "ワークロードのログ。follow=true だと text/event-stream で流し続ける(切れたら Last-Event-ID を付けてつなぎ直す)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "since"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "until"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "instance"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "stream"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "follow"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/volumes:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/LogPage"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/logs":
+    get:
+      summary: "プロジェクト全体のログ(workload_id で絞れる)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "since"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "until"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "instance"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "stream"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        - name: "workload_id"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/LogPage"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/volumes":
     get:
       summary: "ボリュームの一覧"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Volume"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     post:
-      summary: "ボリュームを作る。size_mb は 1024 の倍数"
+      summary: "ボリュームを作る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: name, size_mb, shared"
-              type: object
+              "$ref": "#/components/schemas/CreateVolumeRequest"
       responses:
-        "201":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/volumes/{volume_id}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: volume_id, in: path, required: true, schema: {type: string}}
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Volume"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/volumes/{volume_id}":
     patch:
-      summary: "拡大する(202)。縮小と 1024 の倍数でない値は 400"
+      summary: "拡大する(縮小は 400)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "volume_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: size_mb"
-              type: object
+              "$ref": "#/components/schemas/ResizeVolumeRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Volume"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     delete:
-      summary: "ボリュームを消す"
+      summary: "消す(データも消える。つないだままだと 409)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "volume_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/workloads/{workload_id}/mounts/{volume_name}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
-      - {name: volume_name, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/mounts/{volume_name}":
     put:
       summary: "ボリュームをつなぐ(新しい版ができる)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "volume_name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: path, read_only"
-              type: object
+              "$ref": "#/components/schemas/MountRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     delete:
-      summary: "ボリュームを外す"
+      summary: "ボリュームを外す(データは残る)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "volume_name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/services:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/services":
     get:
       summary: "サービス(ワークロードのポート)の一覧"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Service"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
     post:
-      summary: "ポートを足す"
+      summary: "ポートを足す(新しい版ができる)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              description: "項目: workload_id, name, port, protocol"
-              type: object
-      responses:
-        "201":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/services/{workload_id}/{name}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: workload_id, in: path, required: true, schema: {type: string}}
-      - {name: name, in: path, required: true, schema: {type: string}}
-    delete:
-      summary: "ポートを外す。ルートが使っていれば 409"
-      responses:
-        "204":
-          description: 成功(本文なし)
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/routes:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-    get:
-      summary: "公開 URL の一覧(ホストごと)"
-      responses:
-        "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-    post:
-      summary: "公開 URL を作る"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              description: "項目: name, path, workload_id, port"
-              type: object
-      responses:
-        "201":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/routes/{name}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: name, in: path, required: true, schema: {type: string}}
-    get:
-      summary: "公開 URL の詳細"
-      responses:
-        "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-    delete:
-      summary: "公開 URL を消す"
-      responses:
-        "204":
-          description: 成功(本文なし)
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/routes/{name}/paths:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: name, in: path, required: true, schema: {type: string}}
-    post:
-      summary: "path を足す"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              description: "項目: path, workload_id, port"
-              type: object
-      responses:
-        "201":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/routes/{name}/paths/{route_id}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: name, in: path, required: true, schema: {type: string}}
-      - {name: route_id, in: path, required: true, schema: {type: string}}
-    patch:
-      summary: "届け先を付け替える"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              description: "項目: workload_id, port"
-              type: object
-      responses:
-        "204":
-          description: 成功(本文なし)
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-    delete:
-      summary: "path を消す"
-      responses:
-        "204":
-          description: 成功(本文なし)
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/routes/{name}/access-logs:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: name, in: path, required: true, schema: {type: string}}
-    get:
-      summary: "アクセスログ(保留。501 not_available)"
-      responses:
-        "501":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/templates:
-    get:
-      summary: "使えるテンプレートの一覧"
-      responses:
-        "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/templates/{template_id}:
-    parameters:
-      - {name: template_id, in: path, required: true, schema: {type: string}}
-    get:
-      summary: "テンプレートの詳細(変数の定義、案内)"
-      responses:
-        "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/template-applies:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-    post:
-      summary: "テンプレートを適用する(202)。値は省くと既定値か自動生成"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              description: "項目: template_id, name, values"
-              type: object
+              "$ref": "#/components/schemas/AddServiceRequest"
       responses:
         "202":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/services/{workload_id}/{name}":
+    delete:
+      summary: "ポートを外す(ルートが使っていると 409 port_taken)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            description: "ポートの名前"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/routes":
     get:
-      summary: "適用の一覧"
+      summary: "公開 URL の一覧(host ごと)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/template-applies/{apply_id}:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: apply_id, in: path, required: true, schema: {type: string}}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Route"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    post:
+      summary: "公開 URL を作る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CreateRouteRequest"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Route"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/routes/{name}":
     get:
-      summary: "適用の進み具合(steps, done, total, status)。「準備中」の画面が読む"
+      summary: "公開 URL 1 つ"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
-  /api/v1/projects/{project_id}/template-applies/{apply_id}/values:
-    parameters:
-      - {name: project_id, in: path, required: true, schema: {type: string}}
-      - {name: apply_id, in: path, required: true, schema: {type: string}}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Route"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "公開 URL を、path ごと消す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/routes/{name}/paths":
+    post:
+      summary: "path を足す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AddRoutePathRequest"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Route"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/routes/{name}/paths/{route_id}":
+    patch:
+      summary: "届け先を付け替える"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "route_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RetargetRequest"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "path を消す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        - name: "route_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/routes/{name}/access-logs":
     get:
-      summary: "適用で使った値(自動生成のパスワード)と案内。no-store"
+      summary: "アクセスログ(保留。常に 501 not_available)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "501":
+          description: "まだ使えない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/templates":
+    get:
+      summary: "使えるテンプレートの一覧(runtime で動かせないものは出ない)"
       responses:
         "200":
-          description: 成功
-        "401": {description: ログインが要る}
-        "404": {description: 無いか、他人の持ち物}
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/TemplateItem"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/templates/{template_id}":
+    get:
+      summary: "テンプレートの詳細"
+      parameters:
+        - name: "template_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TemplateDetail"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "テンプレートが無い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/template-applies":
+    post:
+      summary: "テンプレートを適用する。何かを作る前に、公開名、名前の重なり、上限を確かめて、だめなら 409 で断る。作る処理は非同期(返った id で進み具合を読む)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ApplyTemplateRequest"
+      responses:
+        "202":
+          description: "受け付けた(反映は非同期。reflected や status で読む)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TemplateApply"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    get:
+      summary: "適用の一覧(新しい順、50 件まで)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/TemplateApply"
+                required:
+                  - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/template-applies/{apply_id}":
+    get:
+      summary: "適用の進み具合(「準備中」の画面が読む)。途中で止まったときは status が failed で、できたものは残る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "apply_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TemplateApply"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/template-applies/{apply_id}/values":
+    get:
+      summary: "適用で使った値(自動生成のパスワードを含む)と案内(Cache-Control: no-store)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "apply_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TemplateApplyValues"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/healthz":
+    get:
+      summary: "起動の確認(DB と runtime につながるか)"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                required:
+                  - "status"
+                additionalProperties: false
+        "503":
+          description: "DB か runtime につながらない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+components:
+  securitySchemes:
+    cookieAuth:
+      type: "apiKey"
+      in: "cookie"
+      name: "launchs_session"
+  schemas:
+    Error:
+      type: "object"
+      description: "すべてのエラーの形"
+      properties:
+        error:
+          type: "object"
+          properties:
+            code:
+              type: "string"
+              description: "変わらない文字列。画面が判断に使う"
+            message:
+              type: "string"
+              description: "利用者に見せてよい日本語の説明"
+            details:
+              type: "array"
+              items:
+                "$ref": "#/components/schemas/ErrorDetail"
+          required:
+            - "code"
+            - "message"
+          additionalProperties: false
+      required:
+        - "error"
+      additionalProperties: false
+    ErrorDetail:
+      type: "object"
+      properties:
+        field:
+          type: "string"
+          description: "誤りのある項目の場所(例: spec.mounts[0].path)"
+        message:
+          type: "string"
+          description: "理由"
+      required:
+        - "field"
+        - "message"
+      additionalProperties: false
+    User:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        user_name:
+          type: "string"
+        role:
+          type: "string"
+          enum:
+            - "user"
+            - "admin"
+        must_change_password:
+          type: "boolean"
+          description: "true の間は、パスワードを変える API 以外が 403 password_change_required"
+      required:
+        - "id"
+        - "user_name"
+        - "role"
+        - "must_change_password"
+      additionalProperties: false
+    Credentials:
+      type: "object"
+      properties:
+        user_name:
+          type: "string"
+          description: "3〜32 文字の英数字と - _"
+        password:
+          type: "string"
+          description: "12 文字以上。よくあるパスワードと、ユーザー名を含むものは 400"
+        invitation_code:
+          type: "string"
+          description: "招待の方式(signup_mode が invite)のときだけ必須"
+      required:
+        - "user_name"
+        - "password"
+      additionalProperties: false
+    ChangePasswordRequest:
+      type: "object"
+      properties:
+        current_password:
+          type: "string"
+        new_password:
+          type: "string"
+          description: "12 文字以上"
+      required:
+        - "current_password"
+        - "new_password"
+      additionalProperties: false
+    LoginEvent:
+      type: "object"
+      properties:
+        kind:
+          type: "string"
+          enum:
+            - "signup"
+            - "login"
+        result:
+          type: "string"
+          enum:
+            - "success"
+            - "failure"
+        reason:
+          type: "string"
+          description: "失敗の理由(成功なら空)"
+        ip:
+          type: "string"
+        user_agent:
+          type: "string"
+        occurred_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "kind"
+        - "result"
+        - "reason"
+        - "ip"
+        - "user_agent"
+        - "occurred_at"
+      additionalProperties: false
+    Project:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        status:
+          type: "string"
+          description: "creating の間は、中のものを作れない(409 project_preparing)"
+          enum:
+            - "creating"
+            - "active"
+            - "deleting"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "name"
+        - "status"
+        - "created_at"
+      additionalProperties: false
+    CreateProjectRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "プロジェクトの名前。同じ利用者の中で一意(大文字小文字を区別しない)"
+      required:
+        - "name"
+      additionalProperties: false
+    Limits:
+      type: "object"
+      properties:
+        projects:
+          type: "integer"
+        workloads:
+          type: "integer"
+        volumes:
+          type: "integer"
+        volume_total_mb:
+          type: "integer"
+          description: "ボリュームの合計(MB)"
+        cpu_millis:
+          type: "integer"
+          description: "CPU の合計(1000 = 1 コア)。1 台分 × 台数で数える"
+        memory_mb:
+          type: "integer"
+          description: "メモリの合計(MB)。1 台分 × 台数で数える"
+        volume_mb:
+          type: "integer"
+          description: "ボリューム 1 つの上限(MB)"
+      required:
+        - "projects"
+        - "workloads"
+        - "volumes"
+        - "volume_total_mb"
+        - "cpu_millis"
+        - "memory_mb"
+        - "volume_mb"
+      additionalProperties: false
+    Usage:
+      type: "object"
+      properties:
+        projects:
+          type: "integer"
+        workloads:
+          type: "integer"
+        volumes:
+          type: "integer"
+        volume_total_mb:
+          type: "integer"
+          description: "ボリュームの合計(MB)"
+        cpu_millis:
+          type: "integer"
+          description: "CPU の合計(1000 = 1 コア)。1 台分 × 台数で数える"
+        memory_mb:
+          type: "integer"
+          description: "メモリの合計(MB)。1 台分 × 台数で数える"
+      required:
+        - "projects"
+        - "workloads"
+        - "volumes"
+        - "volume_total_mb"
+        - "cpu_millis"
+        - "memory_mb"
+      additionalProperties: false
+    Quota:
+      type: "object"
+      properties:
+        limits:
+          "$ref": "#/components/schemas/Limits"
+        usage:
+          "$ref": "#/components/schemas/Usage"
+      required:
+        - "limits"
+        - "usage"
+      additionalProperties: false
+    Port:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "ポートの名前"
+        port:
+          type: "integer"
+          description: "1〜65535"
+        protocol:
+          type: "string"
+          enum:
+            - "http"
+            - "tcp"
+            - "udp"
+          description: "ルートに出せるのは http だけ"
+      required:
+        - "name"
+        - "port"
+        - "protocol"
+      additionalProperties: false
+    Mount:
+      type: "object"
+      properties:
+        volume:
+          type: "string"
+          description: "ボリュームの名前"
+        path:
+          type: "string"
+          description: "コンテナの中の絶対パス"
+        read_only:
+          type: "boolean"
+      required:
+        - "volume"
+        - "path"
+      additionalProperties: false
+    Probe:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "http"
+            - "tcp"
+            - "command"
+        port:
+          type: "string"
+          description: "ポートの名前(http と tcp)"
+        path:
+          type: "string"
+          description: "GET するパス(http)"
+        command:
+          type: "array"
+          items:
+            type: "string"
+        initial_delay_seconds:
+          type: "integer"
+        period_seconds:
+          type: "integer"
+        timeout_seconds:
+          type: "integer"
+        failure_threshold:
+          type: "integer"
+      required:
+        - "type"
+      additionalProperties: false
+    HealthCheck:
+      type: "object"
+      properties:
+        readiness:
+          "$ref": "#/components/schemas/Probe"
+        liveness:
+          "$ref": "#/components/schemas/Probe"
+      required: []
+      additionalProperties: false
+      nullable: true
+    EnvInput:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "環境変数の名前"
+        value:
+          type: "string"
+          description: "値。省く(null)と、同じ名前の今の値を残す"
+          nullable: true
+        secret:
+          type: "boolean"
+          description: "無視される。値はすべて秘密として扱い、応答には名前しか出さない"
+      required:
+        - "name"
+      additionalProperties: false
+    FileInput:
+      type: "object"
+      properties:
+        path:
+          type: "string"
+          description: "コンテナの中の絶対パス"
+        content:
+          type: "string"
+          description: "中身(UTF-8)。省く(null)と、今の中身を残す"
+          nullable: true
+        secret:
+          type: "boolean"
+          description: "無視される。中身はすべて秘密として扱う"
+      required:
+        - "path"
+      additionalProperties: false
+    Problem:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+          description: "runtime の理由の code"
+        title:
+          type: "string"
+          description: "何が起きたか(初心者向け)"
+        causes:
+          type: "array"
+          items:
+            type: "string"
+          description: "考えられる理由"
+        next_steps:
+          type: "array"
+          items:
+            type: "string"
+          description: "次にすること"
+      required:
+        - "code"
+        - "title"
+        - "causes"
+        - "next_steps"
+      additionalProperties: false
+    CreateWorkloadRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "小文字の英数字と -(先頭は英字)、63 文字以内。プロジェクトの中で一意"
+        image:
+          type: "string"
+        cpu:
+          type: "number"
+          description: "コア。0.05〜4。省くと 0.25"
+        memory_mb:
+          type: "integer"
+          description: "64〜8192。省くと 256"
+        count:
+          type: "integer"
+          description: "0〜5。省くと 1"
+        command:
+          type: "array"
+          items:
+            type: "string"
+        args:
+          type: "array"
+          items:
+            type: "string"
+        env:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/EnvInput"
+        files:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/FileInput"
+        ports:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Port"
+        mounts:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Mount"
+        health_check:
+          "$ref": "#/components/schemas/HealthCheck"
+      required:
+        - "name"
+        - "image"
+      additionalProperties: false
+    UpdateWorkloadRequest:
+      type: "object"
+      description: "送った項目だけが変わる。新しい版ができる。"
+      properties:
+        image:
+          type: "string"
+        cpu:
+          type: "number"
+        memory_mb:
+          type: "integer"
+        command:
+          type: "array"
+          items:
+            type: "string"
+            description: "空の配列で消す"
+        args:
+          type: "array"
+          items:
+            type: "string"
+        env:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/EnvInput"
+          description: "全体の置き換え"
+        files:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/FileInput"
+          description: "全体の置き換え"
+        ports:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Port"
+          description: "全体の置き換え"
+        health_check:
+          "$ref": "#/components/schemas/HealthCheck"
+      required: []
+      additionalProperties: false
+    Workload:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        image:
+          type: "string"
+        status:
+          type: "string"
+          description: "画面に出す状態"
+          enum:
+            - "preparing"
+            - "running"
+            - "problem"
+            - "stopped"
+            - "deleting"
+        runtime_status:
+          type: "string"
+          description: "runtime の状態"
+        count:
+          type: "integer"
+          description: "あるべき台数"
+        ready_count:
+          type: "integer"
+          description: "動いている台数"
+        spec_version:
+          type: "integer"
+          description: "今動かすべき版"
+        observed_spec_version:
+          type: "integer"
+          description: "全台に反映が済んだ版"
+          nullable: true
+        reflected:
+          type: "boolean"
+          description: "true なら、送った設定のとおりに全台が動いている(status が running で、版が一致)"
+        cpu:
+          type: "number"
+          description: "コア"
+        memory_mb:
+          type: "integer"
+        ports:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Port"
+        mounts:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Mount"
+        command:
+          type: "array"
+          items:
+            type: "string"
+        args:
+          type: "array"
+          items:
+            type: "string"
+        health_check:
+          "$ref": "#/components/schemas/HealthCheck"
+        env_names:
+          type: "array"
+          items:
+            type: "string"
+          description: "環境変数の名前だけ(値は /values だけが返す)"
+        file_paths:
+          type: "array"
+          items:
+            type: "string"
+          description: "設定ファイルの場所だけ"
+        urls:
+          type: "array"
+          items:
+            type: "string"
+          description: "このワークロードに向いた公開 URL"
+        internal_address:
+          type: "string"
+          description: "同じプロジェクトの中から届くアドレス(ポートが無ければ空)"
+        problems:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Problem"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "name"
+        - "image"
+        - "status"
+        - "runtime_status"
+        - "count"
+        - "ready_count"
+        - "spec_version"
+        - "observed_spec_version"
+        - "reflected"
+        - "cpu"
+        - "memory_mb"
+        - "ports"
+        - "mounts"
+        - "command"
+        - "args"
+        - "health_check"
+        - "env_names"
+        - "file_paths"
+        - "urls"
+        - "internal_address"
+        - "problems"
+        - "created_at"
+      additionalProperties: false
+    WorkloadValues:
+      type: "object"
+      description: "秘密の値を含む。Cache-Control: no-store"
+      properties:
+        env:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              name:
+                type: "string"
+              value:
+                type: "string"
+              secret:
+                type: "boolean"
+            required:
+              - "name"
+              - "value"
+              - "secret"
+            additionalProperties: false
+        files:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              path:
+                type: "string"
+              content:
+                type: "string"
+              secret:
+                type: "boolean"
+            required:
+              - "path"
+              - "content"
+              - "secret"
+            additionalProperties: false
+      required:
+        - "env"
+        - "files"
+      additionalProperties: false
+    CountRequest:
+      type: "object"
+      properties:
+        count:
+          type: "integer"
+          description: "0〜5(0 で止まる)"
+      required:
+        - "count"
+      additionalProperties: false
+    StartRequest:
+      type: "object"
+      properties:
+        count:
+          type: "integer"
+          description: "省くと 1"
+      required: []
+      additionalProperties: false
+    RollbackRequest:
+      type: "object"
+      properties:
+        version:
+          type: "integer"
+          description: "戻したい版(1 以上)"
+      required:
+        - "version"
+      additionalProperties: false
+    WorkloadVersion:
+      type: "object"
+      properties:
+        version:
+          type: "integer"
+        image:
+          type: "string"
+        cpu:
+          type: "number"
+        memory_mb:
+          type: "integer"
+        current:
+          type: "boolean"
+          description: "今動かすべき版か"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "version"
+        - "image"
+        - "cpu"
+        - "memory_mb"
+        - "current"
+        - "created_at"
+      additionalProperties: false
+    Instance:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: "Pod の名前"
+        spec_version:
+          type: "integer"
+        state:
+          type: "string"
+          enum:
+            - "starting"
+            - "running"
+            - "failed"
+            - "terminated"
+        restarts:
+          type: "integer"
+        started_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        last_error:
+          type: "string"
+          nullable: true
+      required:
+        - "id"
+        - "spec_version"
+        - "state"
+        - "restarts"
+        - "started_at"
+        - "last_error"
+      additionalProperties: false
+    Reason:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        message:
+          type: "string"
+      required:
+        - "code"
+        - "message"
+      additionalProperties: false
+    WorkloadEvent:
+      type: "object"
+      properties:
+        time:
+          type: "string"
+          format: "date-time"
+        previous_status:
+          type: "string"
+          nullable: true
+        status:
+          type: "string"
+        ready_count:
+          type: "integer"
+        count:
+          type: "integer"
+          nullable: true
+        spec_version:
+          type: "integer"
+        reasons:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Reason"
+      required:
+        - "time"
+        - "previous_status"
+        - "status"
+        - "ready_count"
+        - "count"
+        - "spec_version"
+        - "reasons"
+      additionalProperties: false
+    InstanceExit:
+      type: "object"
+      properties:
+        instance:
+          type: "string"
+        spec_version:
+          type: "integer"
+        started_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        finished_at:
+          type: "string"
+          format: "date-time"
+        exit_code:
+          type: "integer"
+          nullable: true
+        reason:
+          type: "string"
+          description: "oom_killed など"
+      required:
+        - "instance"
+        - "spec_version"
+        - "started_at"
+        - "finished_at"
+        - "exit_code"
+        - "reason"
+      additionalProperties: false
+    WorkloadHistory:
+      type: "object"
+      properties:
+        events:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/WorkloadEvent"
+          description: "状態の変わり目(新しい順)"
+        exits:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/InstanceExit"
+          description: "終わったコンテナ"
+      required:
+        - "events"
+        - "exits"
+      additionalProperties: false
+    LogEntry:
+      type: "object"
+      properties:
+        partial:
+          type: "boolean"
+        time:
+          type: "string"
+          format: "date-time"
+        workload_id:
+          type: "string"
+          description: "プロジェクトのログだけで返る"
+        instance:
+          type: "string"
+        spec_version:
+          type: "integer"
+        stream:
+          type: "string"
+          enum:
+            - "stdout"
+            - "stderr"
+        message:
+          type: "string"
+      required:
+        - "partial"
+        - "time"
+        - "instance"
+        - "spec_version"
+        - "stream"
+        - "message"
+      additionalProperties: false
+    LogPage:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/LogEntry"
+          description: "古い順"
+        next_cursor:
+          type: "string"
+          description: "次のページの値。最後なら null"
+          nullable: true
+      required:
+        - "items"
+        - "next_cursor"
+      additionalProperties: false
+    Mounted:
+      type: "object"
+      properties:
+        workload_id:
+          type: "string"
+          format: "uuid"
+        workload_name:
+          type: "string"
+        path:
+          type: "string"
+        read_only:
+          type: "boolean"
+      required:
+        - "workload_id"
+        - "workload_name"
+        - "path"
+        - "read_only"
+      additionalProperties: false
+    Volume:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        size_mb:
+          type: "integer"
+          description: "1024 の倍数"
+        shared:
+          type: "boolean"
+        status:
+          type: "string"
+          enum:
+            - "creating"
+            - "ready"
+            - "resizing"
+            - "deleting"
+        reason:
+          type: "string"
+        mounted_by:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Mounted"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "name"
+        - "size_mb"
+        - "shared"
+        - "status"
+        - "reason"
+        - "mounted_by"
+        - "created_at"
+      additionalProperties: false
+    CreateVolumeRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "小文字の英数字と -"
+        size_mb:
+          type: "integer"
+          description: "1024 の倍数。違うと 400"
+        shared:
+          type: "boolean"
+          description: "複数のワークロードでつなぐか。省くと false"
+      required:
+        - "name"
+        - "size_mb"
+      additionalProperties: false
+    ResizeVolumeRequest:
+      type: "object"
+      properties:
+        size_mb:
+          type: "integer"
+          description: "今より大きい 1024 の倍数。縮小は 400"
+      required:
+        - "size_mb"
+      additionalProperties: false
+    MountRequest:
+      type: "object"
+      properties:
+        path:
+          type: "string"
+          description: "コンテナの中の絶対パス"
+        read_only:
+          type: "boolean"
+      required:
+        - "path"
+      additionalProperties: false
+    RouteUse:
+      type: "object"
+      properties:
+        host:
+          type: "string"
+        path:
+          type: "string"
+      required:
+        - "host"
+        - "path"
+      additionalProperties: false
+    Service:
+      type: "object"
+      properties:
+        workload_id:
+          type: "string"
+          format: "uuid"
+        workload_name:
+          type: "string"
+        name:
+          type: "string"
+        port:
+          type: "integer"
+        protocol:
+          type: "string"
+        address:
+          type: "string"
+          description: "同じプロジェクトの中から届くアドレス"
+        used_by_routes:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/RouteUse"
+      required:
+        - "workload_id"
+        - "workload_name"
+        - "name"
+        - "port"
+        - "protocol"
+        - "address"
+        - "used_by_routes"
+      additionalProperties: false
+    AddServiceRequest:
+      type: "object"
+      properties:
+        workload_id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        port:
+          type: "integer"
+        protocol:
+          type: "string"
+          enum:
+            - "http"
+            - "tcp"
+            - "udp"
+      required:
+        - "workload_id"
+        - "name"
+        - "port"
+        - "protocol"
+      additionalProperties: false
+    RoutePath:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        path:
+          type: "string"
+        workload_id:
+          type: "string"
+          format: "uuid"
+        workload_name:
+          type: "string"
+        port:
+          type: "string"
+          description: "ポートの名前"
+        status:
+          type: "string"
+          enum:
+            - "creating"
+            - "ready"
+            - "deleting"
+        reason:
+          type: "string"
+      required:
+        - "id"
+        - "path"
+        - "workload_id"
+        - "workload_name"
+        - "port"
+        - "status"
+        - "reason"
+      additionalProperties: false
+    Route:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "公開 URL の名前"
+        host:
+          type: "string"
+          description: "<name>-run.<APP_DOMAIN>"
+        url:
+          type: "string"
+        paths:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/RoutePath"
+      required:
+        - "name"
+        - "host"
+        - "url"
+        - "paths"
+      additionalProperties: false
+    CreateRouteRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "小文字の英数字と -。全体で一意(他のプロジェクトと重なると 409 name_taken)"
+        path:
+          type: "string"
+          description: "/ で始まる"
+        workload_id:
+          type: "string"
+          format: "uuid"
+        port:
+          type: "string"
+          description: "ポートの名前(http のもの)"
+      required:
+        - "name"
+        - "path"
+        - "workload_id"
+        - "port"
+      additionalProperties: false
+    AddRoutePathRequest:
+      type: "object"
+      properties:
+        path:
+          type: "string"
+        workload_id:
+          type: "string"
+          format: "uuid"
+        port:
+          type: "string"
+      required:
+        - "path"
+        - "workload_id"
+        - "port"
+      additionalProperties: false
+    RetargetRequest:
+      type: "object"
+      description: "どちらかは必須"
+      properties:
+        workload_id:
+          type: "string"
+          format: "uuid"
+        port:
+          type: "string"
+      required: []
+      additionalProperties: false
+    Option:
+      type: "object"
+      properties:
+        value:
+          type: "string"
+        label:
+          type: "string"
+      required:
+        - "value"
+        - "label"
+      additionalProperties: false
+    TemplateVariable:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "values のキー"
+        label:
+          type: "string"
+        type:
+          type: "string"
+          enum:
+            - "string"
+            - "integer"
+            - "password"
+            - "choice"
+            - "boolean"
+        default:
+          type: "string"
+          description: "既定値(値はすべて文字列)"
+          nullable: true
+        pattern:
+          type: "string"
+        min_length:
+          type: "integer"
+        max_length:
+          type: "integer"
+        min:
+          type: "integer"
+        max:
+          type: "integer"
+        generate:
+          type: "boolean"
+          description: "true なら、入力が無いとき自動で作る"
+        length:
+          type: "integer"
+        options:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Option"
+      required:
+        - "name"
+        - "label"
+        - "type"
+        - "default"
+        - "generate"
+      additionalProperties: false
+    TemplateSummary:
+      type: "object"
+      properties:
+        workloads:
+          type: "integer"
+        volumes:
+          type: "integer"
+        routes:
+          type: "integer"
+      required:
+        - "workloads"
+        - "volumes"
+        - "routes"
+      additionalProperties: false
+    TemplateItem:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+        description:
+          type: "string"
+        icon:
+          type: "string"
+        category:
+          type: "string"
+        version:
+          type: "string"
+        summary:
+          "$ref": "#/components/schemas/TemplateSummary"
+      required:
+        - "id"
+        - "name"
+        - "description"
+        - "icon"
+        - "category"
+        - "version"
+        - "summary"
+      additionalProperties: false
+    TemplateDetail:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+        description:
+          type: "string"
+        icon:
+          type: "string"
+        category:
+          type: "string"
+        version:
+          type: "string"
+        summary:
+          "$ref": "#/components/schemas/TemplateSummary"
+        variables:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/TemplateVariable"
+        notes:
+          type: "string"
+          description: "作ったあとの案内(${変数} のまま。展開したものは適用の /values)"
+        readme:
+          type: "string"
+        needs_name:
+          type: "boolean"
+          description: "公開 URL の名前が要るか"
+      required:
+        - "id"
+        - "name"
+        - "description"
+        - "icon"
+        - "category"
+        - "version"
+        - "summary"
+        - "variables"
+        - "notes"
+        - "readme"
+        - "needs_name"
+      additionalProperties: false
+    EnvOverride:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+        value:
+          type: "string"
+      required:
+        - "name"
+        - "value"
+      additionalProperties: false
+    FileOverride:
+      type: "object"
+      properties:
+        path:
+          type: "string"
+          description: "/ で始まる"
+        content:
+          type: "string"
+      required:
+        - "path"
+        - "content"
+      additionalProperties: false
+    WorkloadOverride:
+      type: "object"
+      properties:
+        cpu:
+          type: "number"
+          description: "0.05〜4"
+        memory_mb:
+          type: "integer"
+          description: "64〜8192"
+        env:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/EnvOverride"
+          description: "足すか、同じ名前を上書き"
+        files:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/FileOverride"
+          description: "足すか、同じ場所を上書き"
+      required: []
+      additionalProperties: false
+    VolumeOverride:
+      type: "object"
+      properties:
+        size_mb:
+          type: "integer"
+          description: "1024 の倍数"
+      required: []
+      additionalProperties: false
+    TemplateOverrides:
+      type: "object"
+      description: "「詳しい設定」。テンプレートに無い名前は 400"
+      properties:
+        workloads:
+          type: "object"
+          description: "テンプレートの中のワークロードの名前 → 上書き"
+          additionalProperties:
+            "$ref": "#/components/schemas/WorkloadOverride"
+        volumes:
+          type: "object"
+          description: "テンプレートの中のボリュームの名前 → 上書き"
+          additionalProperties:
+            "$ref": "#/components/schemas/VolumeOverride"
+      required: []
+      additionalProperties: false
+    ApplyTemplateRequest:
+      type: "object"
+      properties:
+        template_id:
+          type: "string"
+        name:
+          type: "string"
+          description: "公開 URL の名前(公開するテンプレートは必須)。ワークロードかボリュームの名前が重なるときは、全部の名前の前に「<name>-」が付く"
+        values:
+          type: "object"
+          description: "変数の名前 → 値(文字列)。省くと既定値か自動生成"
+          additionalProperties:
+            type: "string"
+        overrides:
+          "$ref": "#/components/schemas/TemplateOverrides"
+      required:
+        - "template_id"
+      additionalProperties: false
+    ApplyStep:
+      type: "object"
+      properties:
+        kind:
+          type: "string"
+          enum:
+            - "volume"
+            - "workload"
+            - "route"
+        name:
+          type: "string"
+        status:
+          type: "string"
+          enum:
+            - "pending"
+            - "running"
+            - "done"
+            - "failed"
+        error:
+          type: "string"
+          description: "失敗のときだけ"
+        resource_id:
+          type: "string"
+          description: "できたものの ID"
+      required:
+        - "kind"
+        - "name"
+        - "status"
+      additionalProperties: false
+    TemplateApply:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        template_id:
+          type: "string"
+        name:
+          type: "string"
+        status:
+          type: "string"
+          enum:
+            - "running"
+            - "succeeded"
+            - "failed"
+        error:
+          type: "string"
+          description: "止まった理由(失敗のときだけ。どこで止まったかを含む)"
+        steps:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ApplyStep"
+        done:
+          type: "integer"
+          description: "終わった手順の数"
+        total:
+          type: "integer"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "id"
+        - "template_id"
+        - "name"
+        - "status"
+        - "error"
+        - "steps"
+        - "done"
+        - "total"
+        - "created_at"
+      additionalProperties: false
+    TemplateApplyValues:
+      type: "object"
+      description: "秘密の値を含む。Cache-Control: no-store"
+      properties:
+        values:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "使った値(自動で作ったパスワードを含む)"
+        notes:
+          type: "string"
+          description: "展開した案内"
+      required:
+        - "values"
+        - "notes"
+      additionalProperties: false

@@ -11,16 +11,20 @@ import (
 
 // Scale は、台数を変える(0 〜 5)。増えるときは、CPU とメモリの上限を確かめる。
 func (svc *WorkloadService) Scale(ctx context.Context, userID string, projectID string, workloadID string, count int) (View, error) {
-	project, entry, workload, loadError := svc.load(ctx, userID, projectID, workloadID)
+	project, _, workload, loadError := svc.load(ctx, userID, projectID, workloadID)
 	if loadError != nil {
 		return View{}, loadError
 	}
-	if _, shapeError := model.NewShape(entry.CPUMillis, entry.MemoryMB, count); shapeError != nil {
-		return View{}, apperror.InvalidRequest(shapeError.Error())
-	}
 	var scaled runtime.Workload
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
-		limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOf(entry), quotamodel.Footprint{CPUMillis: entry.CPUMillis, MemoryMB: entry.MemoryMB, Count: count})
+		entry, entryError := ledger.Workload(ctx, workloadID)
+		if entryError != nil {
+			return apperror.NotFound()
+		}
+		if _, shapeError := model.NewShape(entry.CPUMillis, entry.MemoryMB, count); shapeError != nil {
+			return apperror.InvalidRequest(shapeError.Error())
+		}
+		limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOfLedger(entry), quotamodel.Footprint{CPUMillis: entry.CPUMillis, MemoryMB: entry.MemoryMB, Count: count})
 		if limitError != nil {
 			return limitError
 		}

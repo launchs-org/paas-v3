@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
+	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	"github.com/launchs-org/paas-v3/src/workload/repository"
 )
@@ -23,6 +24,22 @@ func (svc *WorkloadService) sealSpec(spec runtime.SpecInput) ([]byte, error) {
 	return sealed, nil
 }
 
+// keepBeforeSend は、runtime に送る前に、暗号化した Spec の控えを、ロックのトランザクションとは別の接続で残す。
+// 送った後に保存が失敗しても、控えが残るので、以後も変更できる(控えの版は、次に付く版の見込み)。
+func (svc *WorkloadService) keepBeforeSend(ctx context.Context, workloadID string, spec runtime.SpecInput) error {
+	specs, listError := svc.runtime.ListSpecs(ctx, workloadID)
+	if listError != nil {
+		return runtime.ToAppError(listError)
+	}
+	next := 1
+	for _, item := range specs {
+		if item.Version >= next {
+			next = item.Version + 1
+		}
+	}
+	return svc.saveSpec(ctx, workloadID, next, spec)
+}
+
 // saveSpec は、送った Spec を版とともに保存する。
 func (svc *WorkloadService) saveSpec(ctx context.Context, workloadID string, version int, spec runtime.SpecInput) error {
 	sealed, sealError := svc.sealSpec(spec)
@@ -38,12 +55,34 @@ func (svc *WorkloadService) saveSpec(ctx context.Context, workloadID string, ver
 // currentSpec は、ワークロードの今の版の Spec を、秘密の値も含めて返す。
 // 保存した Spec を読み、無ければ runtime の Spec で代える。ただし runtime の Spec に秘密の項目があれば、値が分からないので 409 にする。
 func (svc *WorkloadService) currentSpec(ctx context.Context, workload runtime.Workload) (runtime.SpecInput, error) {
-	return svc.specAt(ctx, workload.ID, workload.SpecVersion)
+	return svc.specAt(ctx, workload.ID, workload.SpecVersion, svc.store.LoadSpec)
+}
+
+// currentSpecIn は、ロックの中で、同じトランザクションの控えから今の Spec を読む。
+func (svc *WorkloadService) currentSpecIn(ctx context.Context, ledger quotamodel.Ledger, workload runtime.Workload) (runtime.SpecInput, error) {
+	load := func(ctx context.Context, workloadID string, version int) ([]byte, error) {
+		sealed, loadError := ledger.LoadSpec(ctx, workloadID, version)
+		if errors.Is(loadError, quotamodel.ErrNotInLedger) {
+			return nil, repository.ErrNotFound
+		}
+		return sealed, loadError
+	}
+	return svc.specAt(ctx, workload.ID, workload.SpecVersion, load)
+}
+
+// forceSecret は、環境変数と設定ファイルを、すべて秘密として runtime に送る形にする(値は runtime が返さず、こちらが暗号化して持つ)。
+func forceSecret(spec *runtime.SpecInput) {
+	for index := range spec.Env {
+		spec.Env[index].Secret = true
+	}
+	for index := range spec.Files {
+		spec.Files[index].Secret = true
+	}
 }
 
 // specAt は、指定の版の Spec を返す(保存した Spec が先、無ければ runtime の Spec)。
-func (svc *WorkloadService) specAt(ctx context.Context, workloadID string, version int) (runtime.SpecInput, error) {
-	sealed, loadError := svc.store.LoadSpec(ctx, workloadID, version)
+func (svc *WorkloadService) specAt(ctx context.Context, workloadID string, version int, load func(context.Context, string, int) ([]byte, error)) (runtime.SpecInput, error) {
+	sealed, loadError := load(ctx, workloadID, version)
 	if loadError == nil {
 		plain, openError := svc.box.Open(sealed)
 		if openError != nil {

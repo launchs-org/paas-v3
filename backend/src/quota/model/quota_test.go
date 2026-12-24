@@ -52,3 +52,18 @@ func TestCheck(test *testing.T) {
 		})
 	}
 }
+
+// TestCheckBundle は、まとめて足すとき、1 つずつ足したものとして確かめることを確かめる。
+func TestCheckBundle(test *testing.T) {
+	limits := limitsForTest()
+	two := []model.Footprint{{CPUMillis: 250, MemoryMB: 256, Count: 1}, {CPUMillis: 250, MemoryMB: 256, Count: 1}}
+	if checkError := limits.CheckBundle(model.Usage{}, two, []int{1024, 1024}); checkError != nil {
+		test.Fatalf("収まるものを断りました: %v", checkError)
+	}
+	if checkError := limits.CheckBundle(model.Usage{Workloads: 2}, two, nil); checkError == nil {
+		test.Error("ワークロードの数の超過を断っていません")
+	}
+	if checkError := limits.CheckBundle(model.Usage{}, nil, []int{3072, 3072}); checkError == nil {
+		test.Error("ボリュームの合計の超過を断っていません")
+	}
+}

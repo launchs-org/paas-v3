@@ -12,6 +12,8 @@ import (
 	"github.com/launchs-org/paas-v3/src/base/ids"
 	"github.com/launchs-org/paas-v3/src/base/secretbox"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
+	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
+	quotaservice "github.com/launchs-org/paas-v3/src/quota/service"
 	routeservice "github.com/launchs-org/paas-v3/src/route/service"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	"github.com/launchs-org/paas-v3/src/template/model"
@@ -49,11 +51,40 @@ type ProjectGuard interface {
 	Require(ctx context.Context, userID string, projectID string) (projectmodel.Project, error)
 }
 
+// LimitReader は、利用者の上限と使用量を読む口(quota の repository が満たす)。
+type LimitReader interface {
+	Read(ctx context.Context, userID string) (quotamodel.Limits, quotamodel.Usage, error)
+}
+
+// ExistingNames は、プロジェクトにすでにあるワークロードとボリュームの名前。
+type ExistingNames struct {
+	// Workloads と Volumes は、名前の集合。
+	Workloads map[string]bool
+	Volumes   map[string]bool
+}
+
+// overlaps は、計画のワークロードかボリュームの名前が、すでにあるものと重なるかを返す。
+func (existing ExistingNames) overlaps(plan model.Plan) bool {
+	for _, workload := range plan.Workloads {
+		if existing.Workloads[workload.Name] {
+			return true
+		}
+	}
+	for _, volume := range plan.Volumes {
+		if existing.Volumes[volume.Name] {
+			return true
+		}
+	}
+	return false
+}
+
 // Creator は、ワークロードとボリュームとルートを作る口(それぞれの service が満たす)。
 type Creator interface {
 	CreateWorkload(ctx context.Context, userID string, projectID string, input workloadservice.CreateInput) (workloadservice.View, error)
 	CreateVolume(ctx context.Context, userID string, projectID string, input volumeservice.CreateInput) (volumeservice.View, error)
 	CreateRoute(ctx context.Context, userID string, projectID string, target routeservice.Target) error
+	Names(ctx context.Context, userID string, projectID string) (ExistingNames, error)
+	HostTaken(ctx context.Context, name string) (bool, error)
 }
 
 // TemplateService は、テンプレートの手順を持つ。
@@ -66,6 +97,8 @@ type TemplateService struct {
 	store ApplyStore
 	// creator は、作る口。
 	creator Creator
+	// limits は、上限の読み出し。
+	limits LimitReader
 	// box は、入力した値の暗号化。
 	box *secretbox.Box
 	// background は、適用を動かす context(リクエストが終わっても続けるため、サーバー全体のものを使う)。
@@ -79,12 +112,13 @@ type Parts struct {
 	Store    ApplyStore
 	// Creator は、作る口。Box は、入力した値の暗号化。
 	Creator Creator
+	Limits  LimitReader
 	Box     *secretbox.Box
 }
 
 // NewTemplateService は、サービスを作る。background は、サーバーが止まるまで有効な context。
 func NewTemplateService(background context.Context, registry *model.Registry, parts Parts) *TemplateService {
-	return &TemplateService{registry: registry, projects: parts.Projects, store: parts.Store, creator: parts.Creator, box: parts.Box, background: background}
+	return &TemplateService{registry: registry, projects: parts.Projects, store: parts.Store, creator: parts.Creator, limits: parts.Limits, box: parts.Box, background: background}
 }
 
 // ApplyInput は、テンプレートを適用する入力。
@@ -93,6 +127,8 @@ type ApplyInput struct {
 	TemplateID string
 	Name       string
 	Values     map[string]string
+	// Overrides は、「詳しい設定」(ワークロードごとの CPU、メモリ、環境変数、設定ファイル、ボリュームの容量)。
+	Overrides model.Overrides
 }
 
 // ApplyView は、適用の進み具合(画面の「準備中」に使う)。
@@ -154,9 +190,9 @@ func (svc *TemplateService) Apply(ctx context.Context, userID string, projectID 
 	if valuesError != nil {
 		return ApplyView{}, apperror.InvalidRequest(valuesError.Error())
 	}
-	plan, planError := template.Expand(values, project.Name)
+	plan, planError := svc.checkedPlan(ctx, userID, project, chosenTemplate{template: template, values: values, input: input})
 	if planError != nil {
-		return ApplyView{}, apperror.Internal(planError)
+		return ApplyView{}, planError
 	}
 	sealed, sealError := svc.sealValues(values)
 	if sealError != nil {
@@ -164,11 +200,6 @@ func (svc *TemplateService) Apply(ctx context.Context, userID string, projectID 
 	}
 	apply := repository.Apply{ID: ids.New(), ProjectID: project.ID, TemplateID: template.Manifest.ID, TemplateVersion: template.Version, Name: input.Name,
 		Status: applyRunning, Steps: stepsOf(plan, input.Name), ValuesCiphertext: sealed}
-	if len(plan.Routes) > 0 {
-		if nameError := routeservice.ValidateName(input.Name); nameError != nil {
-			return ApplyView{}, nameError
-		}
-	}
 	if createError := svc.store.Create(ctx, apply); createError != nil {
 		return ApplyView{}, apperror.Internal(createError)
 	}
@@ -295,7 +326,12 @@ func kindLabel(kind string) string {
 // userMessage は、エラーを、画面に出す文にする(秘密の値を含まない文だけ)。
 func userMessage(err error) string {
 	if apiError, ok := apperror.As(err); ok {
-		return apiError.Message
+		// runtime が項目ごとに返した理由(どの項目か)も伝える。項目の名前と理由だけで、値は含まれない。
+		message := apiError.Message
+		for _, detail := range apiError.Details {
+			message += "(" + detail.Field + ": " + detail.Message + ")"
+		}
+		return message
 	}
 	return "処理できませんでした"
 }
@@ -357,4 +393,71 @@ func workloadInput(workload model.PlanWorkload) workloadservice.CreateInput {
 		spec.Mounts = append(spec.Mounts, runtime.Mount{Volume: mount.Volume, Path: mount.Path})
 	}
 	return workloadservice.CreateInput{Name: workload.Name, Spec: spec, Count: workload.Count}
+}
+
+// chosenTemplate は、適用する、テンプレートと、補い終えた変数の値と、利用者の入力。
+type chosenTemplate struct {
+	template model.Template
+	values   map[string]string
+	input    ApplyInput
+}
+
+// checkedPlan は、計画を作り、何も作る前に、名前の重なり、公開名、上限を確かめる(足りなければ 409 で断る)。
+// ワークロードとボリュームの名前が、プロジェクトの中にすでにあれば、全部の名前の前に「<公開名>-」を付けて、同じテンプレートをもう一度入れられるようにする(v2 は名前に印を付けていた)。
+func (svc *TemplateService) checkedPlan(ctx context.Context, userID string, project projectmodel.Project, chosen chosenTemplate) (model.Plan, error) {
+	template, values, input := chosen.template, chosen.values, chosen.input
+	needsName := len(template.Rules) > 0
+	if needsName || input.Name != "" {
+		if nameError := routeservice.ValidateName(input.Name); nameError != nil {
+			return model.Plan{}, nameError
+		}
+	}
+	existing, existingError := svc.creator.Names(ctx, userID, project.ID)
+	if existingError != nil {
+		return model.Plan{}, existingError
+	}
+	plan, prefix := model.Plan{}, ""
+	for attempt := 0; attempt < 2; attempt++ {
+		var expandError error
+		if plan, expandError = template.Expand(values, project.Name, prefix); expandError != nil {
+			return model.Plan{}, apperror.Internal(expandError)
+		}
+		if !existing.overlaps(plan) {
+			break
+		}
+		if attempt == 1 || input.Name == "" {
+			return model.Plan{}, apperror.Conflict("name_taken", "同じ名前のワークロードかボリュームが、すでにあります。公開名を変えてください")
+		}
+		prefix = input.Name + "-"
+	}
+	if overrideError := input.Overrides.Apply(&plan, prefix); overrideError != nil {
+		return model.Plan{}, apperror.InvalidRequest(overrideError.Error())
+	}
+	if needsName {
+		taken, takenError := svc.creator.HostTaken(ctx, input.Name)
+		if takenError != nil {
+			return model.Plan{}, takenError
+		}
+		if taken {
+			return model.Plan{}, apperror.Conflict("name_taken", "この名前はすでに使われています")
+		}
+	}
+	return plan, svc.checkLimits(ctx, userID, plan)
+}
+
+// checkLimits は、計画の合計が、上限に入るかを確かめる。
+func (svc *TemplateService) checkLimits(ctx context.Context, userID string, plan model.Plan) error {
+	limits, usage, readError := svc.limits.Read(ctx, userID)
+	if readError != nil {
+		return apperror.Internal(readError)
+	}
+	workloads, volumeSizes := plan.Footprint()
+	footprints := make([]quotamodel.Footprint, 0, len(workloads))
+	for _, item := range workloads {
+		footprints = append(footprints, quotamodel.Footprint(item))
+	}
+	if checkError := limits.CheckBundle(usage, footprints, volumeSizes); checkError != nil {
+		return quotaservice.ToConflict(checkError)
+	}
+	return nil
 }

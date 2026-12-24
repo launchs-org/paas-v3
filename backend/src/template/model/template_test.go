@@ -53,7 +53,7 @@ func TestExpand_すべてのテンプレートが展開できる(test *testing.T
 			if valuesError != nil {
 				test.Skipf("必須の入力に、型の合う値が要る: %v", valuesError)
 			}
-			plan, planError := template.Expand(values, "myproject")
+			plan, planError := template.Expand(values, "myproject", "")
 			if planError != nil {
 				test.Fatalf("展開できません: %v", planError)
 			}
@@ -78,7 +78,7 @@ func TestExpand_WordPress(test *testing.T) {
 	if valuesError != nil {
 		test.Fatal(valuesError)
 	}
-	plan, planError := template.Expand(values, "blog")
+	plan, planError := template.Expand(values, "blog", "")
 	if planError != nil {
 		test.Fatal(planError)
 	}
@@ -186,11 +186,83 @@ func TestExpand_容量は切り上げる(test *testing.T) {
 		Volumes: []model.Volume{{Name: "data", SizeMB: "512"}, {Name: "big", SizeMB: "1025"}},
 		Deploys: []model.Deploy{{Name: "web", Image: "nginx", Spec: "small"}},
 	}
-	plan, planError := template.Expand(nil, "p")
+	plan, planError := template.Expand(nil, "p", "")
 	if planError != nil {
 		test.Fatal(planError)
 	}
 	if plan.Volumes[0].SizeMB != 1024 || plan.Volumes[1].SizeMB != 2048 {
 		test.Fatalf("切り上げが違います: %+v", plan.Volumes)
+	}
+}
+
+// TestExpand_前置きが名前と参照に付く は、前置きを付けると、ワークロード、ボリューム、つなぎ先、service の参照が、そろって変わることを確かめる。
+func TestExpand_前置きが名前と参照に付く(test *testing.T) {
+	template, _ := loadAll(test).Get("wordpress")
+	values, _ := template.ResolveValues(nil)
+	plan, planError := template.Expand(values, "blog", "second-")
+	if planError != nil {
+		test.Fatal(planError)
+	}
+	if plan.Workloads[0].Name != "second-web" || plan.Volumes[0].Name != "second-dbdata" || plan.Routes[0].Workload != "second-web" {
+		test.Fatalf("前置きが付いていません: %+v %+v %+v", plan.Workloads[0].Name, plan.Volumes[0].Name, plan.Routes[0])
+	}
+	found := false
+	for _, workload := range plan.Workloads {
+		for _, env := range workload.Env {
+			found = found || strings.Contains(env.Value, "second-db")
+		}
+		for _, mount := range workload.Mounts {
+			if !strings.HasPrefix(mount.Volume, "second-") {
+				test.Errorf("つなぎ先のボリュームに前置きが付いていません: %s", mount.Volume)
+			}
+		}
+	}
+	if !found {
+		test.Error("service の参照(DB の接続先)に前置きが付いていません")
+	}
+}
+
+// TestOverrides は、「詳しい設定」の上書きと、範囲の検査を確かめる。
+func TestOverrides(test *testing.T) {
+	template, _ := loadAll(test).Get("wordpress")
+	values, _ := template.ResolveValues(nil)
+	cpu, memory, size, badSize, badCPU := 1.0, 2048, 3072, 1500, 9.0
+	cases := []struct {
+		name      string
+		overrides model.Overrides
+		ok        bool
+	}{
+		{"CPU とメモリと容量", model.Overrides{Workloads: map[string]model.WorkloadOverride{"web": {CPU: &cpu, MemoryMB: &memory}}, Volumes: map[string]model.VolumeOverride{"content": {SizeMB: &size}}}, true},
+		{"環境変数と設定ファイル", model.Overrides{Workloads: map[string]model.WorkloadOverride{"web": {Env: []model.EnvOverride{{Name: "X", Value: "1"}}, Files: []model.FileOverride{{Path: "/etc/x", Content: "y"}}}}}, true},
+		{"知らないワークロード", model.Overrides{Workloads: map[string]model.WorkloadOverride{"nothing": {CPU: &cpu}}}, false},
+		{"知らないボリューム", model.Overrides{Volumes: map[string]model.VolumeOverride{"nothing": {SizeMB: &size}}}, false},
+		{"容量が 1024 の倍数でない", model.Overrides{Volumes: map[string]model.VolumeOverride{"content": {SizeMB: &badSize}}}, false},
+		{"CPU が範囲の外", model.Overrides{Workloads: map[string]model.WorkloadOverride{"web": {CPU: &badCPU}}}, false},
+		{"設定ファイルが相対パス", model.Overrides{Workloads: map[string]model.WorkloadOverride{"web": {Files: []model.FileOverride{{Path: "x", Content: "y"}}}}}, false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			plan, planError := template.Expand(values, "blog", "")
+			if planError != nil {
+				test.Fatal(planError)
+			}
+			applyError := testCase.overrides.Apply(&plan, "")
+			if (applyError == nil) != testCase.ok {
+				test.Fatalf("結果が違います: %v", applyError)
+			}
+		})
+	}
+}
+
+// TestLoad_ボリュームのつなぎ先の下にファイルを置けない は、つなぎ先の下のファイルを、読み込みのときに断ることを確かめる。
+func TestLoad_ボリュームのつなぎ先の下にファイルを置けない(test *testing.T) {
+	files := fstest.MapFS{
+		"app/manifest.yaml":      {Data: []byte("id: app\nname: App\ndescription: d\nicon: i\ncategory: c\n")},
+		"app/1.0.0/config.yaml":  {Data: []byte("variables: []\n")},
+		"app/1.0.0/volumes.yaml": {Data: []byte("volumes:\n  - name: data\n    sizeMB: \"1024\"\n")},
+		"app/1.0.0/deploy.yaml":  {Data: []byte("deploys:\n  - name: web\n    image: nginx\n    spec: small\n    mounts:\n      - volume: data\n        path: /data\n    files:\n      - path: /data/x.conf\n        content: x\n")},
+	}
+	if _, loadError := model.Load(files); loadError == nil {
+		test.Fatal("つなぎ先の下のファイルを断っていません")
 	}
 }

@@ -110,15 +110,7 @@ func (template Template) validateDeploy(deploy Deploy, volumes map[string]bool, 
 	if deploy.Image == "" {
 		return fmt.Errorf("image がありません")
 	}
-	texts := []string{deploy.Image, deploy.Command}
-	texts = append(texts, deploy.Args...)
-	for _, value := range deploy.Env {
-		texts = append(texts, value)
-	}
-	for _, file := range deploy.Files {
-		texts = append(texts, file.Content)
-	}
-	for _, text := range texts {
+	for _, text := range deploy.texts() {
 		if referenceError := checkReferences(text, variables, deploys); referenceError != nil {
 			return referenceError
 		}
@@ -132,6 +124,9 @@ func (template Template) validateDeploy(deploy Deploy, volumes map[string]bool, 
 		if _, found := template.configMapFile(mount.ConfigMap, mount.Key); !found {
 			return fmt.Errorf("configmaps の %s/%s がありません", mount.ConfigMap, mount.Key)
 		}
+	}
+	if filePathError := template.checkFilesOutsideMounts(deploy); filePathError != nil {
+		return filePathError
 	}
 	for _, configMap := range template.ConfigMaps {
 		for _, file := range configMap.Files {
@@ -178,4 +173,36 @@ func (template Template) validateRoutes() error {
 		}
 	}
 	return nil
+}
+
+// checkFilesOutsideMounts は、ファイルを、ボリュームをつなぐ場所の下に置いていないかを確かめる(runtime は、つなぎ先の下にファイルを置けない)。
+func (template Template) checkFilesOutsideMounts(deploy Deploy) error {
+	var paths []string
+	for _, file := range deploy.Files {
+		paths = append(paths, file.Path)
+	}
+	for _, mount := range deploy.ConfigMaps {
+		paths = append(paths, mount.Path)
+	}
+	for _, path := range paths {
+		for _, mount := range deploy.Mounts {
+			if strings.HasPrefix(path, strings.TrimRight(mount.Path, "/")+"/") {
+				return fmt.Errorf("ファイル %s が、ボリュームのつなぎ先 %s の下にあります(runtime は置けません)", path, mount.Path)
+			}
+		}
+	}
+	return nil
+}
+
+// texts は、ワークロードの、${...} を含みうる文字列(イメージ、コマンド、引数、環境変数、ファイルの中身)を返す。
+func (deploy Deploy) texts() []string {
+	texts := []string{deploy.Image, deploy.Command}
+	texts = append(texts, deploy.Args...)
+	for _, value := range deploy.Env {
+		texts = append(texts, value)
+	}
+	for _, file := range deploy.Files {
+		texts = append(texts, file.Content)
+	}
+	return texts
 }

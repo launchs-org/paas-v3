@@ -3,6 +3,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -192,4 +193,53 @@ func (ledger *transactional) DeleteVolume(ctx context.Context, volumeID string) 
 		return fmt.Errorf("ボリュームを台帳から消せません: %w", execError)
 	}
 	return nil
+}
+
+// Workload は、台帳のワークロード 1 件を、ロックの中で読み直す。
+func (ledger *transactional) Workload(ctx context.Context, workloadID string) (model.WorkloadEntry, error) {
+	var entry model.WorkloadEntry
+	row := ledger.transaction.WithContext(ctx).Raw("SELECT id, project_id, user_id, name, cpu_millis, memory_mb, count FROM workloads WHERE id = ?", workloadID).Row()
+	if scanError := row.Scan(&entry.ID, &entry.ProjectID, &entry.UserID, &entry.Name, &entry.CPUMillis, &entry.MemoryMB, &entry.Count); scanError != nil {
+		if errors.Is(scanError, sql.ErrNoRows) {
+			return model.WorkloadEntry{}, model.ErrNotInLedger
+		}
+		return model.WorkloadEntry{}, fmt.Errorf("ワークロードの台帳を読めません: %w", scanError)
+	}
+	return entry, nil
+}
+
+// SaveSpec は、Spec の控えを、同じ版なら上書きして保存する。
+func (ledger *transactional) SaveSpec(ctx context.Context, workloadID string, version int, ciphertext []byte) error {
+	statement := `INSERT INTO workload_specs (workload_id, version, ciphertext, created_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (workload_id, version) DO UPDATE SET ciphertext = EXCLUDED.ciphertext`
+	if execError := ledger.transaction.WithContext(ctx).Exec(statement, workloadID, version, ciphertext, ledger.now).Error; execError != nil {
+		return fmt.Errorf("Spec を保存できません: %w", execError)
+	}
+	return nil
+}
+
+// LoadSpec は、Spec の控えを読む。無ければ ErrNotInLedger。
+func (ledger *transactional) LoadSpec(ctx context.Context, workloadID string, version int) ([]byte, error) {
+	var ciphertext []byte
+	row := ledger.transaction.WithContext(ctx).Raw("SELECT ciphertext FROM workload_specs WHERE workload_id = ? AND version = ?", workloadID, version).Row()
+	if scanError := row.Scan(&ciphertext); scanError != nil {
+		if errors.Is(scanError, sql.ErrNoRows) {
+			return nil, model.ErrNotInLedger
+		}
+		return nil, fmt.Errorf("Spec を読めません: %w", scanError)
+	}
+	return ciphertext, nil
+}
+
+// Volume は、台帳のボリューム 1 件を、ロックの中で読み直す。
+func (ledger *transactional) Volume(ctx context.Context, volumeID string) (model.VolumeEntry, error) {
+	var entry model.VolumeEntry
+	row := ledger.transaction.WithContext(ctx).Raw("SELECT id, project_id, user_id, name, size_mb, shared FROM volumes WHERE id = ?", volumeID).Row()
+	if scanError := row.Scan(&entry.ID, &entry.ProjectID, &entry.UserID, &entry.Name, &entry.SizeMB, &entry.Shared); scanError != nil {
+		if errors.Is(scanError, sql.ErrNoRows) {
+			return model.VolumeEntry{}, model.ErrNotInLedger
+		}
+		return model.VolumeEntry{}, fmt.Errorf("ボリュームの台帳を読めません: %w", scanError)
+	}
+	return entry, nil
 }

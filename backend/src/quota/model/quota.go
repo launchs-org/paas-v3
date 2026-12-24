@@ -104,3 +104,24 @@ func (limits Limits) CheckResize(usage Usage, oldMB int, newMB int) error {
 	}
 	return check("ボリュームの容量の合計", limits.VolumeTotalMB, usage.VolumeTotalMB, newMB-oldMB, "MB")
 }
+
+// CheckBundle は、いくつかのワークロードとボリュームを、まとめて足せるかを確かめる(テンプレートの適用の前に、何も作らずに断るため)。
+// 1 つずつ足したものとして、順に確かめる。
+func (limits Limits) CheckBundle(usage Usage, workloads []Footprint, volumeSizes []int) error {
+	for _, footprint := range workloads {
+		if checkError := limits.CheckWorkload(usage, footprint); checkError != nil {
+			return checkError
+		}
+		usage.Workloads++
+		usage.CPUMillis += footprint.CPUMillis * footprint.Count
+		usage.MemoryMB += footprint.MemoryMB * footprint.Count
+	}
+	for _, size := range volumeSizes {
+		if checkError := limits.CheckVolume(usage, size); checkError != nil {
+			return checkError
+		}
+		usage.Volumes++
+		usage.VolumeTotalMB += size
+	}
+	return nil
+}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/project/model"
+	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	"github.com/launchs-org/paas-v3/src/workload/repository"
 )
@@ -36,6 +37,10 @@ func (svc *WorkloadService) List(ctx context.Context, userID string, projectID s
 	for _, entry := range entries {
 		workload, found := byID[entry.ID]
 		if !found {
+			// 一覧に無いものは、1 件ずつ確かめて、無いと答えられたら台帳から消す。
+			if _, getError := svc.runtime.GetWorkload(ctx, entry.ID); runtime.IsStatus(getError, 404) {
+				svc.dropMissing(ctx, userID, entry.ID)
+			}
 			continue
 		}
 		view, viewError := svc.viewOf(ctx, workload, routes)
@@ -72,6 +77,11 @@ func (svc *WorkloadService) load(ctx context.Context, userID string, projectID s
 		return model.Project{}, repository.Entry{}, runtime.Workload{}, apperror.Internal(findError)
 	}
 	workload, getError := svc.runtime.GetWorkload(ctx, entry.ID)
+	if runtime.IsStatus(getError, 404) {
+		// runtime が、無いとはっきり答えたときだけ、台帳から消す(通信の失敗では消さない。消さないと上限を使い続けるため)。
+		svc.dropMissing(ctx, userID, entry.ID)
+		return model.Project{}, repository.Entry{}, runtime.Workload{}, apperror.NotFound()
+	}
 	if getError != nil {
 		return model.Project{}, repository.Entry{}, runtime.Workload{}, runtime.ToAppError(getError)
 	}
@@ -85,4 +95,11 @@ func (svc *WorkloadService) Values(ctx context.Context, userID string, projectID
 		return runtime.SpecInput{}, loadError
 	}
 	return svc.currentSpec(ctx, workload)
+}
+
+// dropMissing は、runtime に無いと分かったワークロードを、台帳から消す。失敗しても、次に読んだときにやり直せる。
+func (svc *WorkloadService) dropMissing(ctx context.Context, userID string, workloadID string) {
+	_ = svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error { // 失敗は、次の読み込みでやり直す
+		return ledger.DeleteWorkload(ctx, workloadID)
+	})
 }

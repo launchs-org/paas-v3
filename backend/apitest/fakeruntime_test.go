@@ -1,0 +1,401 @@
+//go:build apitest
+
+// Package apitest は、偽の runtime と、使い捨ての PostgreSQL に対して、backend の API を通して確かめる。
+package apitest
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/launchs-org/paas-v3/src/runtime"
+)
+
+// fakeRuntime は、runtime の API の、テストに必要なぶんを、メモリの上で動かす偽物。
+// 作ったものは、すぐに ready と running になり、反映も済んだことにする。
+type fakeRuntime struct {
+	// mutex は、状態を守る。server は、待ち受け。
+	mutex  sync.Mutex
+	server *httptest.Server
+	// 以下は、作ったものの状態。
+	counter   int
+	tenants   map[string]*runtime.Tenant
+	workloads map[string]*runtime.Workload
+	specs     map[string][]runtime.SpecInput
+	volumes   map[string]*runtime.Volume
+	routes    map[string]*runtime.Route
+	// received は、Spec として受け取った JSON の控え(秘密の送り方を確かめる)。
+	received []string
+	// failures は、特定の問い合わせに、固定の状態を返させる(パス → 状態)。
+	failures map[string]int
+}
+
+// newFakeRuntime は、偽の runtime を起動する。
+func newFakeRuntime() *fakeRuntime {
+	fake := &fakeRuntime{tenants: map[string]*runtime.Tenant{}, workloads: map[string]*runtime.Workload{}, specs: map[string][]runtime.SpecInput{},
+		volumes: map[string]*runtime.Volume{}, routes: map[string]*runtime.Route{}, failures: map[string]int{}}
+	fake.server = httptest.NewServer(http.HandlerFunc(fake.serve))
+	return fake
+}
+
+// nextID は、新しい ID を返す(UUID の形)。
+func (fake *fakeRuntime) nextID() string {
+	fake.counter++
+	return fmt.Sprintf("00000000-0000-7000-8000-%012d", fake.counter)
+}
+
+// reply は、JSON を返す。
+func reply(writer http.ResponseWriter, status int, value any) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	if value != nil {
+		_ = json.NewEncoder(writer).Encode(value)
+	}
+}
+
+// fail は、runtime のエラーの形を返す。
+func fail(writer http.ResponseWriter, status int, code string, message string) {
+	reply(writer, status, map[string]any{"error": map[string]any{"code": code, "message": message}})
+}
+
+// list は、一覧の形で返す。
+func list[Item any](writer http.ResponseWriter, items []Item) {
+	if items == nil {
+		items = []Item{}
+	}
+	reply(writer, http.StatusOK, map[string]any{"items": items, "next_cursor": nil})
+}
+
+// serve は、要求を振り分ける。
+func (fake *fakeRuntime) serve(writer http.ResponseWriter, request *http.Request) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if status, forced := fake.failures[request.URL.Path]; forced {
+		fail(writer, status, "forced", "テスト用の失敗")
+		return
+	}
+	parts := strings.Split(strings.Trim(request.URL.Path, "/"), "/")
+	switch {
+	case request.URL.Path == "/healthz":
+		reply(writer, http.StatusOK, map[string]string{"status": "ok"})
+	case len(parts) >= 3 && parts[2] == "tenants":
+		fake.tenant(writer, request, parts[3:])
+	case len(parts) >= 3 && parts[2] == "workloads":
+		fake.workload(writer, request, parts[3:])
+	case len(parts) >= 3 && parts[2] == "volumes":
+		fake.volume(writer, request, parts[3:])
+	case len(parts) >= 3 && parts[2] == "routes":
+		fake.route(writer, request, parts[3:])
+	default:
+		fail(writer, http.StatusNotFound, "not_found", "ありません")
+	}
+}
+
+// decode は、本文を読む。
+func decode(request *http.Request, destination any) {
+	_ = json.NewDecoder(request.Body).Decode(destination)
+}
+
+// tenant は、/api/v1/tenants 以下を処理する。
+func (fake *fakeRuntime) tenant(writer http.ResponseWriter, request *http.Request, parts []string) {
+	switch {
+	case len(parts) == 0 && request.Method == http.MethodPost:
+		var body struct {
+			Name  string        `json:"name"`
+			Quota runtime.Quota `json:"quota"`
+		}
+		decode(request, &body)
+		tenant := &runtime.Tenant{ID: fake.nextID(), Name: body.Name, Status: "ready", Quota: body.Quota, CreatedAt: time.Now()}
+		fake.tenants[tenant.ID] = tenant
+		reply(writer, http.StatusAccepted, tenant)
+	case len(parts) == 0:
+		items := make([]runtime.Tenant, 0, len(fake.tenants))
+		for _, tenant := range fake.tenants {
+			items = append(items, *tenant)
+		}
+		list(writer, items)
+	case fake.tenants[parts[0]] == nil:
+		fail(writer, http.StatusNotFound, "not_found", "ありません")
+	case len(parts) == 1 && request.Method == http.MethodGet:
+		reply(writer, http.StatusOK, fake.tenants[parts[0]])
+	case len(parts) == 1 && request.Method == http.MethodPatch:
+		reply(writer, http.StatusOK, fake.tenants[parts[0]])
+	case len(parts) == 1 && request.Method == http.MethodDelete:
+		delete(fake.tenants, parts[0])
+		writer.WriteHeader(http.StatusAccepted)
+	case len(parts) == 2:
+		fake.tenantChildren(writer, request, parts[0], parts[1])
+	default:
+		fail(writer, http.StatusNotFound, "not_found", "ありません")
+	}
+}
+
+// tenantChildren は、Tenant の下の workloads、volumes、routes、logs を処理する。
+func (fake *fakeRuntime) tenantChildren(writer http.ResponseWriter, request *http.Request, tenantID string, kind string) {
+	post := request.Method == http.MethodPost
+	switch kind {
+	case "workloads":
+		if post {
+			fake.createWorkload(writer, request, tenantID)
+			return
+		}
+		var items []runtime.Workload
+		for _, workload := range fake.workloads {
+			if workload.TenantID == tenantID {
+				items = append(items, *workload)
+			}
+		}
+		list(writer, items)
+	case "volumes":
+		if post {
+			var body runtime.CreateVolumeRequest
+			decode(request, &body)
+			volume := &runtime.Volume{ID: fake.nextID(), TenantID: tenantID, Name: body.Name, SizeGiB: body.SizeGiB, Shared: body.Shared, Status: "ready", MountedBy: []string{}, CreatedAt: time.Now()}
+			fake.volumes[volume.ID] = volume
+			reply(writer, http.StatusAccepted, volume)
+			return
+		}
+		var items []runtime.Volume
+		for _, volume := range fake.volumes {
+			if volume.TenantID == tenantID {
+				items = append(items, *volume)
+			}
+		}
+		list(writer, items)
+	case "routes":
+		if post {
+			fake.createRoute(writer, request, tenantID)
+			return
+		}
+		var items []runtime.Route
+		for _, route := range fake.routes {
+			if route.TenantID == tenantID {
+				items = append(items, *route)
+			}
+		}
+		list(writer, items)
+	default:
+		list[runtime.LogEntry](writer, nil)
+	}
+}
+
+// createRoute は、Route を作る(host は、他の Tenant が使っていれば 409)。
+func (fake *fakeRuntime) createRoute(writer http.ResponseWriter, request *http.Request, tenantID string) {
+	var body runtime.CreateRouteRequest
+	decode(request, &body)
+	for _, route := range fake.routes {
+		if route.Host == body.Host && route.TenantID != tenantID {
+			fail(writer, http.StatusConflict, "host_taken", "host を他の Tenant が使っています")
+			return
+		}
+		if route.Host == body.Host && route.Path == body.Path {
+			fail(writer, http.StatusConflict, "route_conflict", "同じ host と path があります")
+			return
+		}
+	}
+	route := &runtime.Route{ID: fake.nextID(), TenantID: tenantID, Host: body.Host, Path: body.Path, WorkloadID: body.WorkloadID, Port: body.Port, Status: "ready", CreatedAt: time.Now()}
+	fake.routes[route.ID] = route
+	reply(writer, http.StatusAccepted, route)
+}
+
+// createWorkload は、Workload を作る。受け取った Spec は、JSON のまま控える。
+func (fake *fakeRuntime) createWorkload(writer http.ResponseWriter, request *http.Request, tenantID string) {
+	var body runtime.CreateWorkloadRequest
+	decode(request, &body)
+	for _, workload := range fake.workloads {
+		if workload.TenantID == tenantID && workload.Name == body.Name {
+			fail(writer, http.StatusConflict, "name_taken", "同じ名前があります")
+			return
+		}
+	}
+	workload := &runtime.Workload{ID: fake.nextID(), TenantID: tenantID, Name: body.Name, Type: body.Type, Count: body.Count, SpecVersion: 1, Status: "running", CreatedAt: time.Now()}
+	version := 1
+	workload.ObservedSpecVersion = &version
+	if body.Count != nil {
+		workload.ReadyCount = *body.Count
+	}
+	fake.workloads[workload.ID] = workload
+	fake.specs[workload.ID] = []runtime.SpecInput{body.Spec}
+	encoded, _ := json.Marshal(body.Spec)
+	fake.received = append(fake.received, string(encoded))
+	reply(writer, http.StatusAccepted, workload)
+}
+
+// workload は、/api/v1/workloads 以下を処理する。
+func (fake *fakeRuntime) workload(writer http.ResponseWriter, request *http.Request, parts []string) {
+	workload := fake.workloads[parts[0]]
+	if workload == nil {
+		fail(writer, http.StatusNotFound, "not_found", "ありません")
+		return
+	}
+	if len(parts) == 1 {
+		switch request.Method {
+		case http.MethodDelete:
+			delete(fake.workloads, workload.ID)
+			writer.WriteHeader(http.StatusAccepted)
+		case http.MethodPatch:
+			var body struct {
+				Count int `json:"count"`
+			}
+			decode(request, &body)
+			workload.Count = &body.Count
+			reply(writer, http.StatusAccepted, workload)
+		default:
+			reply(writer, http.StatusOK, workload)
+		}
+		return
+	}
+	fake.workloadChildren(writer, request, workload, parts[1:])
+}
+
+// workloadChildren は、Workload の下の specs、rollback、instances などを処理する。
+func (fake *fakeRuntime) workloadChildren(writer http.ResponseWriter, request *http.Request, workload *runtime.Workload, parts []string) {
+	switch parts[0] {
+	case "specs":
+		fake.specRequests(writer, request, workload, parts[1:])
+	case "rollback":
+		var body struct {
+			Version int `json:"version"`
+		}
+		decode(request, &body)
+		if body.Version < 1 || body.Version > len(fake.specs[workload.ID]) {
+			fail(writer, http.StatusNotFound, "not_found", "その版はありません")
+			return
+		}
+		workload.SpecVersion = body.Version
+		observed := body.Version
+		workload.ObservedSpecVersion = &observed
+		reply(writer, http.StatusAccepted, workload)
+	case "restart":
+		reply(writer, http.StatusAccepted, workload)
+	default:
+		list[map[string]any](writer, nil)
+	}
+}
+
+// specView は、Spec を、秘密の値を含めずに、返す形にする。
+func specView(version int, spec runtime.SpecInput) runtime.Spec {
+	view := runtime.Spec{Version: version, Image: spec.Image, Command: spec.Command, Args: spec.Args, Ports: spec.Ports, Resources: spec.Resources, HealthCheck: spec.HealthCheck, Mounts: spec.Mounts, CreatedAt: time.Now()}
+	for _, env := range spec.Env {
+		item := runtime.EnvVarView{Name: env.Name, Secret: env.Secret}
+		if !env.Secret {
+			value := env.Value
+			item.Value = &value
+		}
+		view.Env = append(view.Env, item)
+	}
+	for _, file := range spec.Files {
+		item := runtime.FileView{Path: file.Path, Secret: file.Secret}
+		if !file.Secret {
+			content := file.Content
+			item.Content = &content
+		}
+		view.Files = append(view.Files, item)
+	}
+	return view
+}
+
+// specRequests は、Spec の作成、一覧、取得を処理する。
+func (fake *fakeRuntime) specRequests(writer http.ResponseWriter, request *http.Request, workload *runtime.Workload, parts []string) {
+	specs := fake.specs[workload.ID]
+	switch {
+	case request.Method == http.MethodPost:
+		var spec runtime.SpecInput
+		decode(request, &spec)
+		fake.specs[workload.ID] = append(specs, spec)
+		workload.SpecVersion = len(fake.specs[workload.ID])
+		observed := workload.SpecVersion
+		workload.ObservedSpecVersion = &observed
+		encoded, _ := json.Marshal(spec)
+		fake.received = append(fake.received, string(encoded))
+		reply(writer, http.StatusAccepted, workload)
+	case len(parts) == 0:
+		items := make([]runtime.Spec, 0, len(specs))
+		for index := len(specs) - 1; index >= 0; index-- {
+			items = append(items, specView(index+1, specs[index]))
+		}
+		list(writer, items)
+	default:
+		version, _ := strconv.Atoi(parts[0])
+		if version < 1 || version > len(specs) {
+			fail(writer, http.StatusNotFound, "not_found", "その版はありません")
+			return
+		}
+		reply(writer, http.StatusOK, specView(version, specs[version-1]))
+	}
+}
+
+// volume は、/api/v1/volumes 以下を処理する。
+func (fake *fakeRuntime) volume(writer http.ResponseWriter, request *http.Request, parts []string) {
+	volume := fake.volumes[parts[0]]
+	if volume == nil {
+		fail(writer, http.StatusNotFound, "not_found", "ありません")
+		return
+	}
+	switch request.Method {
+	case http.MethodDelete:
+		delete(fake.volumes, volume.ID)
+		writer.WriteHeader(http.StatusAccepted)
+	case http.MethodPatch:
+		var body struct {
+			SizeGiB int `json:"size_gib"`
+		}
+		decode(request, &body)
+		volume.SizeGiB = body.SizeGiB
+		reply(writer, http.StatusAccepted, volume)
+	default:
+		reply(writer, http.StatusOK, volume)
+	}
+}
+
+// route は、/api/v1/routes 以下を処理する。
+func (fake *fakeRuntime) route(writer http.ResponseWriter, request *http.Request, parts []string) {
+	route := fake.routes[parts[0]]
+	if route == nil {
+		fail(writer, http.StatusNotFound, "not_found", "ありません")
+		return
+	}
+	switch request.Method {
+	case http.MethodDelete:
+		delete(fake.routes, route.ID)
+		writer.WriteHeader(http.StatusAccepted)
+	case http.MethodPatch:
+		var body runtime.UpdateRouteRequest
+		decode(request, &body)
+		if body.WorkloadID != "" {
+			route.WorkloadID = body.WorkloadID
+		}
+		if body.Port != "" {
+			route.Port = body.Port
+		}
+		reply(writer, http.StatusOK, route)
+	default:
+		reply(writer, http.StatusOK, route)
+	}
+}
+
+// forget は、Workload を、runtime の側だけから消す(台帳との食い違いを作る)。
+func (fake *fakeRuntime) forget(workloadID string) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	delete(fake.workloads, workloadID)
+}
+
+// workloadCount は、runtime にある Workload の数。
+func (fake *fakeRuntime) workloadCount() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return len(fake.workloads)
+}
+
+// receivedSpecs は、受け取った Spec の JSON の控えを返す。
+func (fake *fakeRuntime) receivedSpecs() []string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return append([]string(nil), fake.received...)
+}

@@ -2,8 +2,11 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
+	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
+	"github.com/launchs-org/paas-v3/src/route/repository"
 	"github.com/launchs-org/paas-v3/src/runtime"
 )
 
@@ -21,8 +24,19 @@ func (svc *RouteService) Create(ctx context.Context, userID string, projectID st
 	if targetError := svc.checkTarget(ctx, project.ID, workloadID); targetError != nil {
 		return View{}, targetError
 	}
-	request := runtime.CreateRouteRequest{Host: svc.hostOf(name), Path: path, WorkloadID: workloadID, Port: port}
+	host := svc.hostOf(name)
+	claimed, claimError := svc.hosts.Claim(ctx, host, project.ID)
+	if errors.Is(claimError, repository.ErrHostTaken) {
+		return View{}, apperror.Conflict("name_taken", "この名前はすでに使われています")
+	}
+	if claimError != nil {
+		return View{}, apperror.Internal(claimError)
+	}
+	request := runtime.CreateRouteRequest{Host: host, Path: path, WorkloadID: workloadID, Port: port}
 	if _, createError := svc.runtime.CreateRoute(ctx, project.TenantID, request); createError != nil {
+		if claimed {
+			_ = svc.hosts.Release(ctx, host) // 作れなかった host の控えは戻す。失敗しても、同じ名前でやり直せる(同じプロジェクトの控え)
+		}
 		return View{}, runtime.ToAppError(createError)
 	}
 	return svc.get(ctx, project.ID, project.TenantID, name)
@@ -107,13 +121,29 @@ func (svc *RouteService) DeletePath(ctx context.Context, userID string, projectI
 	if projectError != nil {
 		return projectError
 	}
-	if _, ownError := svc.ownRoute(ctx, project.TenantID, routeID); ownError != nil {
+	route, ownError := svc.ownRoute(ctx, project.TenantID, routeID)
+	if ownError != nil {
 		return ownError
 	}
 	if deleteError := svc.runtime.DeleteRoute(ctx, routeID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {
 		return runtime.ToAppError(deleteError)
 	}
+	svc.releaseIfEmpty(ctx, project, route.Host, routeID)
 	return nil
+}
+
+// releaseIfEmpty は、host の path がもう残っていなければ、host の控えを消す(使えるようにする)。失敗は、控えが残るだけで、害は無い。
+func (svc *RouteService) releaseIfEmpty(ctx context.Context, project projectmodel.Project, host string, removedID string) {
+	routes, listError := svc.runtime.ListRoutes(ctx, project.TenantID)
+	if listError != nil {
+		return
+	}
+	for _, other := range routes {
+		if other.Host == host && other.ID != removedID {
+			return
+		}
+	}
+	_ = svc.hosts.Release(ctx, host) // 控えが残るだけ
 }
 
 // Delete は、公開 URL(host)を、path ごと消す。
@@ -131,6 +161,7 @@ func (svc *RouteService) Delete(ctx context.Context, userID string, projectID st
 			return runtime.ToAppError(deleteError)
 		}
 	}
+	_ = svc.hosts.Release(ctx, svc.hostOf(name)) // 控えが残るだけ
 	return nil
 }
 

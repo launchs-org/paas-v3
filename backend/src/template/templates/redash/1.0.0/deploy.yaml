@@ -49,7 +49,8 @@ deploys:
 
   - name: worker
     image: redash/redash:26.9.0
-    spec: medium
+    # v2 は medium(512MB)だったが、runtime では 2 つのワーカーで oom_killed になったため large(1024MB)にする。
+    spec: large
     replicas: 1
     args: ["worker"]
     env:

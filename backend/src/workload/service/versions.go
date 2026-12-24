@@ -49,7 +49,7 @@ func (svc *WorkloadService) Versions(ctx context.Context, userID string, project
 
 // Rollback は、古い版に戻す。新しい版は作らず、今の版をその番号に向け直す。大きさが変わるので、上限を確かめる。
 func (svc *WorkloadService) Rollback(ctx context.Context, userID string, projectID string, workloadID string, version int) (View, error) {
-	project, entry, workload, loadError := svc.load(ctx, userID, projectID, workloadID)
+	project, _, workload, loadError := svc.load(ctx, userID, projectID, workloadID)
 	if loadError != nil {
 		return View{}, loadError
 	}
@@ -60,13 +60,17 @@ func (svc *WorkloadService) Rollback(ctx context.Context, userID string, project
 	if getError != nil {
 		return View{}, runtime.ToAppError(getError)
 	}
-	cpuMillis, memoryMB := entry.CPUMillis, entry.MemoryMB
-	if target.Resources != nil {
-		cpuMillis, memoryMB = target.Resources.CPUMillis, target.Resources.MemoryMiB
-	}
 	var rolled runtime.Workload
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
-		if limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOf(entry), quotamodel.Footprint{CPUMillis: cpuMillis, MemoryMB: memoryMB, Count: entry.Count}); limitError != nil {
+		entry, entryError := ledger.Workload(ctx, workloadID)
+		if entryError != nil {
+			return apperror.NotFound()
+		}
+		cpuMillis, memoryMB := entry.CPUMillis, entry.MemoryMB
+		if target.Resources != nil {
+			cpuMillis, memoryMB = target.Resources.CPUMillis, target.Resources.MemoryMiB
+		}
+		if limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOfLedger(entry), quotamodel.Footprint{CPUMillis: cpuMillis, MemoryMB: memoryMB, Count: entry.Count}); limitError != nil {
 			return limitError
 		}
 		result, rollbackError := svc.runtime.RollbackWorkload(ctx, workload.ID, version)

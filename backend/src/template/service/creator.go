@@ -36,3 +36,28 @@ func (creator *serviceCreator) CreateRoute(ctx context.Context, userID string, p
 	_, createError := creator.routes.Create(ctx, userID, projectID, target)
 	return createError
 }
+
+// Names は、プロジェクトにすでにあるワークロードとボリュームの名前を返す。
+func (creator *serviceCreator) Names(ctx context.Context, userID string, projectID string) (ExistingNames, error) {
+	names := ExistingNames{Workloads: map[string]bool{}, Volumes: map[string]bool{}}
+	workloads, workloadsError := creator.workloads.List(ctx, userID, projectID)
+	if workloadsError != nil {
+		return ExistingNames{}, workloadsError
+	}
+	for _, workload := range workloads {
+		names.Workloads[workload.Name] = true
+	}
+	volumes, volumesError := creator.volumes.List(ctx, userID, projectID)
+	if volumesError != nil {
+		return ExistingNames{}, volumesError
+	}
+	for _, volume := range volumes {
+		names.Volumes[volume.Name] = true
+	}
+	return names, nil
+}
+
+// HostTaken は、公開 URL の名前が、どこかで使われているかを返す。
+func (creator *serviceCreator) HostTaken(ctx context.Context, name string) (bool, error) {
+	return creator.routes.HostTaken(ctx, name)
+}

@@ -83,9 +83,17 @@ type Plan struct {
 	Routes    []PlanRoute
 }
 
+// expandScope は、展開に使う値(変数の値、プロジェクトの名前、ワークロードとボリュームの名前の前に付ける文字)。
+type expandScope struct {
+	values      map[string]string
+	projectName string
+	prefix      string
+}
+
 // expandText は、文字列の ${...} を 1 回の走査で置き換える(置き換えた値の中の ${...} は展開しない)。
 // secret は、パスワードの変数の値が入ったかを返す。
-func expandText(text string, template Template, values map[string]string, projectName string) (string, bool, error) {
+func expandText(text string, template Template, scope expandScope) (string, bool, error) {
+	values, projectName, prefix := scope.values, scope.projectName, scope.prefix
 	passwords := map[string]bool{}
 	for _, variable := range template.Variables {
 		passwords[variable.Name] = variable.Type == VariablePassword
@@ -104,7 +112,7 @@ func expandText(text string, template Template, values map[string]string, projec
 			return "", false, fmt.Errorf("${ が閉じていません")
 		}
 		reference := rest[start+2 : start+end]
-		value, found := lookup(reference, values, projectName)
+		value, found := lookup(reference, values, projectName, prefix)
 		if !found {
 			return "", false, fmt.Errorf("${%s} の値がありません", reference)
 		}
@@ -116,12 +124,12 @@ func expandText(text string, template Template, values map[string]string, projec
 }
 
 // lookup は、参照の値を引く。service.<名前>.dns は、同じプロジェクトの中から届く名前(ワークロードの名前)になる。
-func lookup(reference string, values map[string]string, projectName string) (string, bool) {
+func lookup(reference string, values map[string]string, projectName string, prefix string) (string, bool) {
 	switch {
 	case reference == "project.name":
 		return projectName, projectName != ""
 	case strings.HasPrefix(reference, "service.") && strings.HasSuffix(reference, ".dns"):
-		return strings.TrimSuffix(strings.TrimPrefix(reference, "service."), ".dns"), true
+		return prefix + strings.TrimSuffix(strings.TrimPrefix(reference, "service."), ".dns"), true
 	default:
 		value, found := values[reference]
 		return value, found
@@ -129,10 +137,11 @@ func lookup(reference string, values map[string]string, projectName string) (str
 }
 
 // Expand は、テンプレートを、変数の値で展開して、runtime の形(ワークロード、ボリューム、サービスのポート、ルート)の計画にする。
-func (template Template) Expand(values map[string]string, projectName string) (Plan, error) {
+func (template Template) Expand(values map[string]string, projectName string, prefix string) (Plan, error) {
+	scope := expandScope{values: values, projectName: projectName, prefix: prefix}
 	var plan Plan
 	for _, volume := range template.Volumes {
-		sizeText, _, textError := expandText(volume.SizeMB, template, values, projectName)
+		sizeText, _, textError := expandText(volume.SizeMB, template, scope)
 		if textError != nil {
 			return Plan{}, fmt.Errorf("ボリューム %s: %w", volume.Name, textError)
 		}
@@ -140,18 +149,18 @@ func (template Template) Expand(values map[string]string, projectName string) (P
 		if parseError != nil || size < 1 {
 			return Plan{}, fmt.Errorf("ボリューム %s: 容量は 1 以上の整数にしてください(%q)", volume.Name, sizeText)
 		}
-		plan.Volumes = append(plan.Volumes, PlanVolume{Name: volume.Name, SizeMB: (size + mbPerGiB - 1) / mbPerGiB * mbPerGiB})
+		plan.Volumes = append(plan.Volumes, PlanVolume{Name: prefix + volume.Name, SizeMB: (size + mbPerGiB - 1) / mbPerGiB * mbPerGiB})
 	}
 	httpPorts := template.httpPortNumbers()
 	for _, deploy := range template.Deploys {
-		workload, workloadError := template.expandDeploy(deploy, values, projectName, httpPorts)
+		workload, workloadError := template.expandDeploy(deploy, scope, httpPorts)
 		if workloadError != nil {
 			return Plan{}, fmt.Errorf("ワークロード %s: %w", deploy.Name, workloadError)
 		}
 		plan.Workloads = append(plan.Workloads, workload)
 	}
 	for _, rule := range template.Rules {
-		plan.Routes = append(plan.Routes, PlanRoute{Path: rule.Path, Workload: rule.Deploy, Port: template.portName(rule.Deploy, rule.Port)})
+		plan.Routes = append(plan.Routes, PlanRoute{Path: rule.Path, Workload: prefix + rule.Deploy, Port: template.portName(rule.Deploy, rule.Port)})
 	}
 	return plan, nil
 }
@@ -185,14 +194,14 @@ func (template Template) portName(deploy string, port int) string {
 }
 
 // expandDeploy は、ワークロード 1 つを展開する。
-func (template Template) expandDeploy(deploy Deploy, values map[string]string, projectName string, httpPorts map[string]map[int]bool) (PlanWorkload, error) {
+func (template Template) expandDeploy(deploy Deploy, scope expandScope, httpPorts map[string]map[int]bool) (PlanWorkload, error) {
 	cpuMillis, memoryMB, _ := specSize(deploy.Spec)
 	count := 1
 	if deploy.Replicas != nil {
 		count = *deploy.Replicas
 	}
-	workload := PlanWorkload{Name: deploy.Name, CPUMillis: cpuMillis, MemoryMB: memoryMB, Count: count}
-	expand := func(text string) (string, bool, error) { return expandText(text, template, values, projectName) }
+	workload := PlanWorkload{Name: scope.prefix + deploy.Name, CPUMillis: cpuMillis, MemoryMB: memoryMB, Count: count}
+	expand := func(text string) (string, bool, error) { return expandText(text, template, scope) }
 	var expandError error
 	if workload.Image, _, expandError = expand(deploy.Image); expandError != nil {
 		return PlanWorkload{}, expandError
@@ -218,7 +227,7 @@ func (template Template) expandDeploy(deploy Deploy, values map[string]string, p
 		return PlanWorkload{}, fileError
 	}
 	for _, mount := range deploy.Mounts {
-		workload.Mounts = append(workload.Mounts, PlanMount(mount))
+		workload.Mounts = append(workload.Mounts, PlanMount{Volume: scope.prefix + mount.Volume, Path: mount.Path})
 	}
 	for _, service := range template.Services {
 		if service.Deploy != deploy.Name {
@@ -274,7 +283,7 @@ func (template Template) expandFiles(deploy Deploy, expand func(string) (string,
 
 // ExpandNotes は、作ったあとの案内の ${変数} を、入力した値(自動で作ったパスワードを含む)で置き換える。
 func (template Template) ExpandNotes(values map[string]string, projectName string) string {
-	notes, _, expandError := expandText(template.Notes, template, values, projectName)
+	notes, _, expandError := expandText(template.Notes, template, expandScope{values: values, projectName: projectName})
 	if expandError != nil {
 		return template.Notes
 	}

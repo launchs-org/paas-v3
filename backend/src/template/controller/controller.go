@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/launchs-org/paas-v3/src/base/httpx"
+	"github.com/launchs-org/paas-v3/src/template/model"
 	"github.com/launchs-org/paas-v3/src/template/service"
 )
 
@@ -64,6 +65,7 @@ func (ctrl *TemplateController) apply(writer http.ResponseWriter, request *http.
 		TemplateID string            `json:"template_id"`
 		Name       string            `json:"name"`
 		Values     map[string]string `json:"values"`
+		Overrides  model.Overrides   `json:"overrides"`
 	}
 	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
 		return decodeError
@@ -72,7 +74,7 @@ func (ctrl *TemplateController) apply(writer http.ResponseWriter, request *http.
 	if userError != nil {
 		return userError
 	}
-	view, applyError := ctrl.useCase.Apply(request.Context(), user.ID, request.PathValue("project_id"), service.ApplyInput{TemplateID: body.TemplateID, Name: body.Name, Values: body.Values})
+	view, applyError := ctrl.useCase.Apply(request.Context(), user.ID, request.PathValue("project_id"), service.ApplyInput{TemplateID: body.TemplateID, Name: body.Name, Values: body.Values, Overrides: body.Overrides})
 	if applyError != nil {
 		return applyError
 	}

@@ -150,11 +150,20 @@ func (repo *ApplyRepository) Update(ctx context.Context, applyID string, status 
 	return nil
 }
 
-// FailRunning は、動いている途中のまま残った記録(backend が止まった)を、中断として終わらせる。起動のときに呼ぶ。
-func (repo *ApplyRepository) FailRunning(ctx context.Context) error {
-	statement := `UPDATE template_applies SET status = 'failed', error = '準備の途中で、サーバーが止まりました。作れたものは残っています', updated_at = ? WHERE status = 'running'`
-	if execError := repo.database.WithContext(ctx).Exec(statement, repo.clock()).Error; execError != nil {
-		return fmt.Errorf("途中の記録を終わらせられません: %w", execError)
+// FailStale は、動いているはずなのに、しばらく更新が無い記録(backend が止まった)を、中断として終わらせる。
+// 手順ごとに更新時刻を進めるので、進行中のものは対象にならない(backend が 2 つ動いていても、相手の進行中を壊さない)。
+// 条件つきの UPDATE なので、同時に呼んでも二重には終わらせない。終わらせた数を返す。
+func (repo *ApplyRepository) FailStale(ctx context.Context, staleFor time.Duration) (int, error) {
+	now := repo.clock()
+	statement := `UPDATE template_applies SET status = 'failed',
+		error = '準備の途中で、サーバーが止まりました。作れたものは残っています。残りは、手で足してください',
+		steps = (SELECT coalesce(jsonb_agg(CASE WHEN step->>'status' IN ('pending','running') THEN jsonb_set(step, '{status}', '"failed"') || jsonb_build_object('error', '途中で止まりました') ELSE step END ORDER BY ordinality), '[]'::jsonb)
+			FROM jsonb_array_elements(template_applies.steps) WITH ORDINALITY AS item(step, ordinality)),
+		updated_at = ?
+		WHERE status = 'running' AND updated_at < ?`
+	result := repo.database.WithContext(ctx).Exec(statement, now, now.Add(-staleFor))
+	if result.Error != nil {
+		return 0, fmt.Errorf("途中の記録を終わらせられません: %w", result.Error)
 	}
-	return nil
+	return int(result.RowsAffected), nil
 }

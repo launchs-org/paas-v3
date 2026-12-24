@@ -39,6 +39,9 @@ type View struct {
 	Args    []string `json:"args"`
 	// HealthCheck は、ヘルスチェック。
 	HealthCheck *runtime.HealthCheck `json:"health_check"`
+	// EnvNames と FilePaths は、環境変数の名前と設定ファイルの場所(値と中身は含めない。値は /values だけが返す)。
+	EnvNames  []string `json:"env_names"`
+	FilePaths []string `json:"file_paths"`
 	// URLs は、このワークロードに向いた公開 URL。
 	URLs []string `json:"urls"`
 	// InternalAddress は、同じプロジェクトの中から呼ぶアドレス(ポートが無ければ空)。
@@ -54,7 +57,13 @@ func (svc *WorkloadService) buildView(workload runtime.Workload, spec runtime.Sp
 	view := View{ID: workload.ID, Name: workload.Name, Image: spec.Image, Status: model.DisplayStatus(workload.Status), RuntimeStatus: workload.Status,
 		ReadyCount: workload.ReadyCount, SpecVersion: workload.SpecVersion, ObservedSpecVersion: workload.ObservedSpecVersion,
 		Ports: nonNilPorts(spec.Ports), Mounts: nonNilMounts(spec.Mounts), Command: nonNilStrings(spec.Command), Args: nonNilStrings(spec.Args),
-		HealthCheck: spec.HealthCheck, URLs: []string{}, Problems: []model.Problem{}, CreatedAt: workload.CreatedAt}
+		HealthCheck: spec.HealthCheck, URLs: []string{}, EnvNames: []string{}, FilePaths: []string{}, Problems: []model.Problem{}, CreatedAt: workload.CreatedAt}
+	for _, env := range spec.Env {
+		view.EnvNames = append(view.EnvNames, env.Name)
+	}
+	for _, file := range spec.Files {
+		view.FilePaths = append(view.FilePaths, file.Path)
+	}
 	if workload.Count != nil {
 		view.Count = *workload.Count
 	}
