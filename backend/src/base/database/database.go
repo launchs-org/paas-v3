@@ -10,12 +10,12 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// Open は、接続して、すぐ使えるか確かめる。SQL をログに出さない(値に秘密が含まれるため)。
-func Open(databaseURL string) (*gorm.DB, error) {
+// Open は、時計(テストで時刻を決められるように、外から受け取る)を使って接続して、すぐ使えるか確かめる。SQL をログに出さない(値に秘密が含まれるため)。
+func Open(databaseURL string, clock func() time.Time) (*gorm.DB, error) {
 	database, openError := gorm.Open(postgres.Open(databaseURL), &gorm.Config{
 		Logger:         logger.Default.LogMode(logger.Silent),
 		TranslateError: true,
-		NowFunc:        func() time.Time { return time.Now().UTC() },
+		NowFunc:        func() time.Time { return clock().UTC() },
 	})
 	if openError != nil {
 		return nil, fmt.Errorf("DB に接続できません: %w", openError)

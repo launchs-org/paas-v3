@@ -16,7 +16,7 @@ import (
 type LogUseCase interface {
 	WorkloadLogs(ctx context.Context, userID string, projectID string, workloadID string, query runtime.LogQuery) (runtime.LogPage, error)
 	ProjectLogs(ctx context.Context, userID string, projectID string, query runtime.LogQuery) (runtime.LogPage, error)
-	Follow(ctx context.Context, userID string, projectID string, workloadID string, query runtime.LogQuery, lastEventID string) (io.ReadCloser, error)
+	Follow(ctx context.Context, userID string, projectID string, workloadID string, query runtime.LogQuery) (io.ReadCloser, error)
 }
 
 // LogController は、ログの API の入口。
@@ -64,7 +64,7 @@ func (ctrl *LogController) workloadLogs(writer http.ResponseWriter, request *htt
 	}
 	projectID, workloadID := request.PathValue("project_id"), request.PathValue("workload_id")
 	if request.URL.Query().Get("follow") == "true" {
-		return ctrl.follow(writer, request, user.ID, projectID, workloadID, query)
+		return ctrl.follow(writer, request, query)
 	}
 	logPage, logsError := ctrl.useCase.WorkloadLogs(request.Context(), user.ID, projectID, workloadID, query)
 	if logsError != nil {
@@ -91,12 +91,17 @@ func (ctrl *LogController) projectLogs(writer http.ResponseWriter, request *http
 }
 
 // follow は、runtime のログの流れ(SSE)を、そのまま利用者に流す。切れたら、利用者が Last-Event-ID をつけてつなぎ直す。
-func (ctrl *LogController) follow(writer http.ResponseWriter, request *http.Request, userID string, projectID string, workloadID string, query runtime.LogQuery) error {
-	stream, followError := ctrl.useCase.Follow(request.Context(), userID, projectID, workloadID, query, request.Header.Get("Last-Event-ID"))
+func (ctrl *LogController) follow(writer http.ResponseWriter, request *http.Request, query runtime.LogQuery) error {
+	user, userError := httpx.UserFrom(request.Context())
+	if userError != nil {
+		return userError
+	}
+	query.LastEventID = request.Header.Get("Last-Event-ID")
+	stream, followError := ctrl.useCase.Follow(request.Context(), user.ID, request.PathValue("project_id"), request.PathValue("workload_id"), query)
 	if followError != nil {
 		return followError
 	}
-	defer stream.Close()
+	defer func() { _ = stream.Close() }() // 閉じる失敗は、流し終わった後なので、打つ手が無い
 	writer.Header().Set("Content-Type", "text/event-stream")
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("X-Accel-Buffering", "no")

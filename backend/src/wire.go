@@ -76,13 +76,13 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	projectStore := projectrepository.NewProjectRepository(database, clock)
 	projects := projectservice.NewProjectService(projectStore, ledger, client)
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
-	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, box, settings.URLScheme)
+	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme})
 	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
 	routes := routeservice.NewRouteService(projects, client, workloadStore, settings.AppDomain, settings.URLScheme)
 	ports := portservice.NewPortService(projects, client, workloads)
 	logs := logsservice.NewLogService(projects, client, workloadStore)
 	applies := templaterepository.NewApplyRepository(database, clock)
-	templateService := templateservice.NewTemplateService(background, registry, projects, applies, templateservice.NewCreator(workloads, volumes, routes), box)
+	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Box: box})
 
 	handler := server.New(authcontroller.OriginGuard(settings.PublicOrigin), authController.RequireUser, server.NewDependencyHealth(database, client),
 		authController,

@@ -306,6 +306,8 @@ type LogQuery struct {
 	Cursor string
 	// WorkloadID は、Tenant のログを 1 つの Workload に絞る。
 	WorkloadID string
+	// LastEventID は、追尾(SSE)をつなぎ直すとき、続きから受け取るための印(Last-Event-ID)。
+	LastEventID string
 }
 
 // Volume は、runtime の Volume。

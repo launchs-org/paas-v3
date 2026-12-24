@@ -233,7 +233,7 @@ func (svc *ProjectService) advance(ctx context.Context, project model.Project, l
 			break
 		}
 		if advanceError = svc.ensureTenant(ctx, project, limits); advanceError == nil {
-			current, _ := svc.store.FindByID(ctx, project.ID) //nolint:errcheck // 読めなければ、次の回にやり直す
+			current, _ := svc.store.FindByID(ctx, project.ID) // 読めなければ、次の回にやり直す
 			svc.refresh(ctx, current)
 		}
 	case model.StatusDeleting:

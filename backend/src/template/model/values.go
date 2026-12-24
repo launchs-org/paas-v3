@@ -130,7 +130,7 @@ func (template Template) ResolveValues(input map[string]string) (map[string]stri
 			return nil, fmt.Errorf("%s(%s)の入力が必要です", variable.Label, variable.Name)
 		}
 		if valueError := validateValue(variable, value); valueError != nil {
-			return nil, fmt.Errorf("%s(%s): %v", variable.Label, variable.Name, valueError)
+			return nil, fmt.Errorf("%s(%s): %w", variable.Label, variable.Name, valueError)
 		}
 		resolved[variable.Name] = value
 	}

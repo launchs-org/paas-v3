@@ -27,12 +27,12 @@ func (creator *serviceCreator) CreateWorkload(ctx context.Context, userID string
 }
 
 // CreateVolume は、ボリュームを作る。
-func (creator *serviceCreator) CreateVolume(ctx context.Context, userID string, projectID string, name string, sizeMB int, shared bool) (volumeservice.View, error) {
-	return creator.volumes.Create(ctx, userID, projectID, name, sizeMB, shared)
+func (creator *serviceCreator) CreateVolume(ctx context.Context, userID string, projectID string, input volumeservice.CreateInput) (volumeservice.View, error) {
+	return creator.volumes.Create(ctx, userID, projectID, input)
 }
 
 // CreateRoute は、ルート(公開 URL の path 1 件)を作る。
-func (creator *serviceCreator) CreateRoute(ctx context.Context, userID string, projectID string, name string, path string, workloadID string, port string) error {
-	_, createError := creator.routes.Create(ctx, userID, projectID, name, path, workloadID, port)
+func (creator *serviceCreator) CreateRoute(ctx context.Context, userID string, projectID string, target routeservice.Target) error {
+	_, createError := creator.routes.Create(ctx, userID, projectID, target)
 	return createError
 }

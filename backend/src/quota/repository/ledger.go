@@ -3,6 +3,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -74,7 +75,7 @@ func (repo *LedgerRepository) Read(ctx context.Context, userID string) (model.Li
 	var override limitRow
 	database := repo.database.WithContext(ctx)
 	findError := database.Table("account_quotas").Where("user_id = ?", userID).Take(&override).Error
-	if findError != nil && findError != gorm.ErrRecordNotFound { //nolint:errorlint // gorm の番兵エラーを直接比べる(包まれない)
+	if findError != nil && !errors.Is(findError, gorm.ErrRecordNotFound) {
 		return model.Limits{}, model.Usage{}, fmt.Errorf("上限を読めません: %w", findError)
 	}
 	limits, limitsError := loadLimits(database, override)

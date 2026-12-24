@@ -57,6 +57,16 @@ func NewRouteService(projects ProjectGuard, api RouteAPI, workloads WorkloadStor
 	return &RouteService{projects: projects, runtime: api, workloads: workloads, appDomain: appDomain, urlScheme: urlScheme}
 }
 
+// Target は、公開 URL の path 1 件と、その届け先。
+type Target struct {
+	// Name は、公開 URL の名前。Path は、パス。
+	Name string
+	Path string
+	// WorkloadID と Port は、届け先のワークロードとポートの名前。
+	WorkloadID string
+	Port       string
+}
+
 // PathView は、ルートの中の path 1 件(届け先)。
 type PathView struct {
 	// ID は、runtime の Route の ID(path の付け替えと削除に使う)。

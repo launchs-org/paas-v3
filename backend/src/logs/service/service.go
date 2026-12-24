@@ -21,7 +21,7 @@ type ProjectGuard interface {
 type LogAPI interface {
 	WorkloadLogs(ctx context.Context, workloadID string, query runtime.LogQuery) (runtime.LogPage, error)
 	TenantLogs(ctx context.Context, tenantID string, query runtime.LogQuery) (runtime.LogPage, error)
-	FollowLogs(ctx context.Context, workloadID string, query runtime.LogQuery, lastEventID string) (io.ReadCloser, error)
+	FollowLogs(ctx context.Context, workloadID string, query runtime.LogQuery) (io.ReadCloser, error)
 }
 
 // WorkloadStore は、ワークロードの台帳の読み出し(repository が満たす)。
@@ -91,11 +91,11 @@ func (svc *LogService) ProjectLogs(ctx context.Context, userID string, projectID
 }
 
 // Follow は、ログの追尾(Server-Sent Events)を開く。閉じるのは呼んだ側。
-func (svc *LogService) Follow(ctx context.Context, userID string, projectID string, workloadID string, query runtime.LogQuery, lastEventID string) (io.ReadCloser, error) {
+func (svc *LogService) Follow(ctx context.Context, userID string, projectID string, workloadID string, query runtime.LogQuery) (io.ReadCloser, error) {
 	if _, ownError := svc.own(ctx, userID, projectID, workloadID); ownError != nil {
 		return nil, ownError
 	}
-	stream, followError := svc.runtime.FollowLogs(ctx, workloadID, query, lastEventID)
+	stream, followError := svc.runtime.FollowLogs(ctx, workloadID, query)
 	if followError != nil {
 		return nil, runtime.ToAppError(followError)
 	}

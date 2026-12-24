@@ -52,8 +52,8 @@ type ProjectGuard interface {
 // Creator は、ワークロードとボリュームとルートを作る口(それぞれの service が満たす)。
 type Creator interface {
 	CreateWorkload(ctx context.Context, userID string, projectID string, input workloadservice.CreateInput) (workloadservice.View, error)
-	CreateVolume(ctx context.Context, userID string, projectID string, name string, sizeMB int, shared bool) (volumeservice.View, error)
-	CreateRoute(ctx context.Context, userID string, projectID string, name string, path string, workloadID string, port string) error
+	CreateVolume(ctx context.Context, userID string, projectID string, input volumeservice.CreateInput) (volumeservice.View, error)
+	CreateRoute(ctx context.Context, userID string, projectID string, target routeservice.Target) error
 }
 
 // TemplateService は、テンプレートの手順を持つ。
@@ -72,9 +72,19 @@ type TemplateService struct {
 	background context.Context
 }
 
+// Parts は、サービスが使う部品。
+type Parts struct {
+	// Projects は、プロジェクトの確認。Store は、適用の記録の保存先。
+	Projects ProjectGuard
+	Store    ApplyStore
+	// Creator は、作る口。Box は、入力した値の暗号化。
+	Creator Creator
+	Box     *secretbox.Box
+}
+
 // NewTemplateService は、サービスを作る。background は、サーバーが止まるまで有効な context。
-func NewTemplateService(background context.Context, registry *model.Registry, projects ProjectGuard, store ApplyStore, creator Creator, box *secretbox.Box) *TemplateService {
-	return &TemplateService{registry: registry, projects: projects, store: store, creator: creator, box: box, background: background}
+func NewTemplateService(background context.Context, registry *model.Registry, parts Parts) *TemplateService {
+	return &TemplateService{registry: registry, projects: parts.Projects, store: parts.Store, creator: parts.Creator, box: parts.Box, background: background}
 }
 
 // ApplyInput は、テンプレートを適用する入力。
@@ -162,7 +172,8 @@ func (svc *TemplateService) Apply(ctx context.Context, userID string, projectID 
 	if createError := svc.store.Create(ctx, apply); createError != nil {
 		return ApplyView{}, apperror.Internal(createError)
 	}
-	go svc.run(userID, project, apply, plan)
+	// リクエストが終わっても続けるため、リクエストの context ではなく、サーバー全体の context で動かす。
+	go svc.run(svc.background, userID, project, apply, plan) //nolint:contextcheck // 意図して、リクエストの context を引き継がない
 	return svc.Progress(ctx, userID, projectID, apply.ID)
 }
 
@@ -247,8 +258,7 @@ func (svc *TemplateService) Values(ctx context.Context, userID string, projectID
 }
 
 // run は、計画を順に作る。手順ごとに記録を更新し、止まったら、できたものは残して、どこで止まったかと理由を記録する。
-func (svc *TemplateService) run(userID string, project projectmodel.Project, apply repository.Apply, plan model.Plan) {
-	ctx := svc.background
+func (svc *TemplateService) run(ctx context.Context, userID string, project projectmodel.Project, apply repository.Apply, plan model.Plan) {
 	steps := apply.Steps
 	record := func(status string, reason string) {
 		if updateError := svc.store.Update(ctx, apply.ID, status, steps, reason); updateError != nil {
@@ -259,7 +269,7 @@ func (svc *TemplateService) run(userID string, project projectmodel.Project, app
 	for index := range steps {
 		steps[index].Status = stateRunning
 		record(applyRunning, "")
-		resourceID, stepError := svc.perform(ctx, userID, project, apply, plan, steps[index], workloadIDs)
+		resourceID, stepError := svc.perform(ctx, job{userID: userID, project: project, apply: apply, plan: plan, workloadIDs: workloadIDs}, steps[index])
 		if stepError != nil {
 			steps[index].Status, steps[index].Error = stateFailed, userMessage(stepError)
 			record(applyFailed, fmt.Sprintf("%s「%s」で止まりました: %s", kindLabel(steps[index].Kind), steps[index].Name, steps[index].Error))
@@ -290,13 +300,25 @@ func userMessage(err error) string {
 	return "処理できませんでした"
 }
 
+// job は、適用 1 回の、手順をまたいで使う情報。
+type job struct {
+	// userID と project は、持ち主とプロジェクト。apply は、記録。plan は、作るもの。
+	userID  string
+	project projectmodel.Project
+	apply   repository.Apply
+	plan    model.Plan
+	// workloadIDs は、作ったワークロードの名前 → ID(ルートの届け先に使う)。
+	workloadIDs map[string]string
+}
+
 // perform は、手順 1 つを行い、作ったものの ID を返す。
-func (svc *TemplateService) perform(ctx context.Context, userID string, project projectmodel.Project, apply repository.Apply, plan model.Plan, step repository.Step, workloadIDs map[string]string) (string, error) {
+func (svc *TemplateService) perform(ctx context.Context, work job, step repository.Step) (string, error) {
+	userID, project, apply, plan, workloadIDs := work.userID, work.project, work.apply, work.plan, work.workloadIDs
 	switch step.Kind {
 	case stepVolume:
 		for _, volume := range plan.Volumes {
 			if volume.Name == step.Name {
-				view, createError := svc.creator.CreateVolume(ctx, userID, project.ID, volume.Name, volume.SizeMB, false)
+				view, createError := svc.creator.CreateVolume(ctx, userID, project.ID, volumeservice.CreateInput{Name: volume.Name, SizeMB: volume.SizeMB})
 				return view.ID, createError
 			}
 		}
@@ -311,7 +333,7 @@ func (svc *TemplateService) perform(ctx context.Context, userID string, project 
 	default:
 		for _, route := range plan.Routes {
 			if apply.Name+" "+route.Path == step.Name {
-				return "", svc.creator.CreateRoute(ctx, userID, project.ID, apply.Name, route.Path, workloadIDs[route.Workload], route.Port)
+				return "", svc.creator.CreateRoute(ctx, userID, project.ID, routeservice.Target{Name: apply.Name, Path: route.Path, WorkloadID: workloadIDs[route.Workload], Port: route.Port})
 			}
 		}
 	}

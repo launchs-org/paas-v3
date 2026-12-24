@@ -232,9 +232,20 @@ func (repo *AuthRepository) ClearFailures(ctx context.Context, lowerName string)
 	return nil
 }
 
+// RateRule は、IP ごとの回数の制限 1 つ。
+type RateRule struct {
+	// Kind は、login か signup。IP は、接続元。
+	Kind string
+	IP   string
+	// Limit は、Window の間に許す回数。
+	Limit  int
+	Window time.Duration
+}
+
 // AllowAndRecord は、IP ごとの回数の制限を確かめ、超えていなければ 1 回分を記録する。
 // 同じ種類と IP の判断は、アドバイザリロックで順番に行う(同時に来ても上限を超えない)。超えていれば記録を増やさない。
-func (repo *AuthRepository) AllowAndRecord(ctx context.Context, kind string, ipAddress string, limit int, window time.Duration, now time.Time) (bool, error) {
+func (repo *AuthRepository) AllowAndRecord(ctx context.Context, rule RateRule, now time.Time) (bool, error) {
+	kind, ipAddress, limit, window := rule.Kind, rule.IP, rule.Limit, rule.Window
 	allowed := false
 	transactionError := repo.database.WithContext(ctx).Transaction(func(transaction *gorm.DB) error {
 		if lockError := transaction.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", kind+"|"+ipAddress).Error; lockError != nil {

@@ -176,7 +176,8 @@ func (ctrl *AuthController) client(request *http.Request) service.Client {
 
 // setCookie は、セッションの Cookie を設定する(値が空なら消す)。JavaScript から読めず、他のサイトからの送信には付かない。
 func (ctrl *AuthController) setCookie(writer http.ResponseWriter, token string, expiresAt time.Time) {
-	cookie := &http.Cookie{Name: CookieName, Value: token, Path: "/", HttpOnly: true, Secure: ctrl.secureCookie, SameSite: http.SameSiteLaxMode, Expires: expiresAt}
+	// Secure は画面が https のときだけ付ける(開発の http でも動かすため)。HttpOnly と SameSite は常に付く。
+	cookie := &http.Cookie{Name: CookieName, Value: token, Path: "/", HttpOnly: true, Secure: ctrl.secureCookie, SameSite: http.SameSiteLaxMode, Expires: expiresAt} //nolint:gosec // Secure を、画面の https のときだけ付ける設定にしているため
 	if token == "" {
 		cookie.MaxAge = -1
 	}

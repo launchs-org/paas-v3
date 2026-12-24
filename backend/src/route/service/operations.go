@@ -9,7 +9,8 @@ import (
 
 // Create は、公開 URL(host)を作り、最初の path の届け先を登録する。
 // 同じ名前の host が、このプロジェクトにすでにあれば、path を足す(他のプロジェクトのものなら runtime が 409 にする)。
-func (svc *RouteService) Create(ctx context.Context, userID string, projectID string, name string, path string, workloadID string, port string) (View, error) {
+func (svc *RouteService) Create(ctx context.Context, userID string, projectID string, target Target) (View, error) {
+	name, path, workloadID, port := target.Name, target.Path, target.WorkloadID, target.Port
 	project, projectError := svc.projects.Require(ctx, userID, projectID)
 	if projectError != nil {
 		return View{}, projectError
@@ -28,7 +29,8 @@ func (svc *RouteService) Create(ctx context.Context, userID string, projectID st
 }
 
 // AddPath は、公開 URL(host)に path を足す。host が無ければ 404。
-func (svc *RouteService) AddPath(ctx context.Context, userID string, projectID string, name string, path string, workloadID string, port string) (View, error) {
+func (svc *RouteService) AddPath(ctx context.Context, userID string, projectID string, target Target) (View, error) {
+	name := target.Name
 	project, projectError := svc.projects.Require(ctx, userID, projectID)
 	if projectError != nil {
 		return View{}, projectError
@@ -36,7 +38,7 @@ func (svc *RouteService) AddPath(ctx context.Context, userID string, projectID s
 	if _, getError := svc.get(ctx, project.ID, project.TenantID, name); getError != nil {
 		return View{}, getError
 	}
-	return svc.Create(ctx, userID, projectID, name, path, workloadID, port)
+	return svc.Create(ctx, userID, projectID, target)
 }
 
 // get は、host 1 つのルートを返す。無ければ 404。
@@ -79,7 +81,8 @@ func (svc *RouteService) ownRoute(ctx context.Context, tenantID string, routeID 
 }
 
 // Retarget は、path の届け先(ワークロードとポート)を付け替える。
-func (svc *RouteService) Retarget(ctx context.Context, userID string, projectID string, routeID string, workloadID string, port string) error {
+func (svc *RouteService) Retarget(ctx context.Context, userID string, projectID string, routeID string, target Target) error {
+	workloadID, port := target.WorkloadID, target.Port
 	project, projectError := svc.projects.Require(ctx, userID, projectID)
 	if projectError != nil {
 		return projectError

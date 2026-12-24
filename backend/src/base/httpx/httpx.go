@@ -52,7 +52,7 @@ func WriteError(ctx context.Context, writer http.ResponseWriter, err error) {
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.WriteHeader(apiError.Status)
-	_ = json.NewEncoder(writer).Encode(errorBody{Error: errorPayload{Code: apiError.Code, Message: apiError.Message, Details: apiError.Details}}) //nolint:errchkjson // 応答を書き始めた後の失敗は、打つ手が無い
+	_ = json.NewEncoder(writer).Encode(errorBody{Error: errorPayload{Code: apiError.Code, Message: apiError.Message, Details: apiError.Details}}) // 応答を書き始めた後の失敗は、打つ手が無い
 }
 
 // WriteJSON は、状態と本文を JSON で返す。

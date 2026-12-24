@@ -29,7 +29,7 @@ func New(origin func(http.Handler) http.Handler, requireUser func(http.Handler) 
 			httpx.WriteError(request.Context(), writer, checkError)
 			return
 		}
-		_ = httpx.WriteJSON(writer, http.StatusOK, map[string]string{"status": "ok"}) //nolint:errcheck // 応答を書き始めた後の失敗は、打つ手が無い
+		_ = httpx.WriteJSON(writer, http.StatusOK, map[string]string{"status": "ok"}) // 応答を書き始めた後の失敗は、打つ手が無い
 	})
 	for _, registrar := range registrars {
 		registrar.Register(mux, requireUser)

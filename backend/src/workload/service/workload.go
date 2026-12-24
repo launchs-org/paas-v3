@@ -59,7 +59,14 @@ type WorkloadService struct {
 	urlScheme string
 }
 
+// Settings は、サービスの設定(暗号化の道具と、公開 URL の形)。
+type Settings struct {
+	// Box は、Spec の暗号化。URLScheme は、公開 URL の http か https。
+	Box       *secretbox.Box
+	URLScheme string
+}
+
 // NewWorkloadService は、サービスを作る。
-func NewWorkloadService(projects ProjectGuard, api WorkloadAPI, store WorkloadStore, gate quotamodel.Gate, box *secretbox.Box, urlScheme string) *WorkloadService {
-	return &WorkloadService{projects: projects, runtime: api, store: store, gate: gate, box: box, urlScheme: urlScheme}
+func NewWorkloadService(projects ProjectGuard, api WorkloadAPI, store WorkloadStore, gate quotamodel.Gate, settings Settings) *WorkloadService {
+	return &WorkloadService{projects: projects, runtime: api, store: store, gate: gate, box: settings.Box, urlScheme: settings.URLScheme}
 }

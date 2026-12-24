@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 
 	"github.com/launchs-org/paas-v3/src/auth/model"
@@ -11,17 +10,12 @@ import (
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 )
 
-// logWarning は、本来の処理を止めない失敗を、ログに残す。
-func logWarning(ctx context.Context, message string, cause error) {
-	slog.WarnContext(ctx, message, "error", cause.Error())
-}
-
 // Login は、ユーザー名とパスワードでログインする。
 // ユーザーが無い、パスワードが違う、ロック中、BAN のどれでも、同じ 401 を返し、ユーザーの有無を推測させない。
 // 存在しないユーザーでも、同じ時間をかけて照合する。
 func (svc *AuthService) Login(ctx context.Context, credentials Credentials, client Client) (LoggedIn, error) {
 	now := svc.clock()
-	allowed, limitError := svc.store.AllowAndRecord(ctx, "login", client.IP, loginIPLimit, loginIPWindow, now)
+	allowed, limitError := svc.store.AllowAndRecord(ctx, repository.RateRule{Kind: "login", IP: client.IP, Limit: loginIPLimit, Window: loginIPWindow}, now)
 	if limitError != nil {
 		return LoggedIn{}, apperror.Internal(limitError)
 	}
@@ -42,12 +36,12 @@ func (svc *AuthService) Login(ctx context.Context, credentials Credentials, clie
 		return LoggedIn{}, checkError
 	}
 	if reason != "" {
-		return LoggedIn{}, svc.loginFailed(ctx, user, known, lowerName, reason, client)
+		return LoggedIn{}, svc.loginFailed(ctx, attempt{user: user, known: known, lowerName: lowerName, client: client}, reason)
 	}
 	if clearError := svc.store.ClearFailures(ctx, lowerName); clearError != nil {
 		return LoggedIn{}, apperror.Internal(clearError)
 	}
-	svc.recordEvent(ctx, &user.ID, lowerName, "login", "success", "", client)
+	svc.recordEvent(ctx, repository.LoginEvent{UserID: &user.ID, UserNameLower: lowerName, Kind: "login", Result: "success", IP: client.IP, UserAgent: client.UserAgent})
 	return svc.startSession(ctx, user, client)
 }
 
@@ -78,17 +72,27 @@ func (svc *AuthService) check(ctx context.Context, user model.User, known bool, 
 	}
 }
 
+// attempt は、ログインの 1 回の試み(失敗の記録に使う)。
+type attempt struct {
+	// user と known は、見つかった利用者と、見つかったか。
+	user  model.User
+	known bool
+	// lowerName は、試した名前(小文字)。client は、接続元。
+	lowerName string
+	client    Client
+}
+
 // loginFailed は、失敗を数えて履歴に残し、401 を返す。
-func (svc *AuthService) loginFailed(ctx context.Context, user model.User, known bool, lowerName string, reason string, client Client) error {
+func (svc *AuthService) loginFailed(ctx context.Context, tried attempt, reason string) error {
 	if reason != "ロック中" {
-		if registerError := svc.store.RegisterFailure(ctx, lowerName, maxFailures, lockDuration, svc.clock()); registerError != nil {
+		if registerError := svc.store.RegisterFailure(ctx, tried.lowerName, maxFailures, lockDuration, svc.clock()); registerError != nil {
 			return apperror.Internal(registerError)
 		}
 	}
 	var userID *string
-	if known {
-		userID = &user.ID
+	if tried.known {
+		userID = &tried.user.ID
 	}
-	svc.recordEvent(ctx, userID, lowerName, "login", "failure", reason, client)
+	svc.recordEvent(ctx, repository.LoginEvent{UserID: userID, UserNameLower: tried.lowerName, Kind: "login", Result: "failure", Reason: reason, IP: tried.client.IP, UserAgent: tried.client.UserAgent})
 	return apperror.New(401, "unauthorized", "ユーザー名かパスワードが違います")
 }

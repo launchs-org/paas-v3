@@ -27,8 +27,8 @@ type FilePatch struct {
 	Secret bool `json:"secret"`
 }
 
-// Patch は、Spec の変更。送った項目だけを変える(nil の項目は変えない)。
-type Patch struct {
+// SpecChange は、Spec の変更。送った項目だけを変える(nil の項目は変えない)。
+type SpecChange struct {
 	// Image は、イメージ。
 	Image *string `json:"image"`
 	// CPU は、コア(0.05 〜 4)。
@@ -48,9 +48,9 @@ type Patch struct {
 }
 
 // Apply は、変更を Spec に当てる。範囲の誤りは ErrXxx で返す。
-func (patch Patch) Apply(spec *runtime.SpecInput) error {
-	if patch.Image != nil {
-		image := strings.TrimSpace(*patch.Image)
+func (change SpecChange) Apply(spec *runtime.SpecInput) error {
+	if change.Image != nil {
+		image := strings.TrimSpace(*change.Image)
 		if image == "" {
 			return ErrImage
 		}
@@ -59,29 +59,29 @@ func (patch Patch) Apply(spec *runtime.SpecInput) error {
 	if spec.Resources == nil {
 		spec.Resources = &runtime.Resources{CPUMillis: DefaultCPUMillis, MemoryMiB: DefaultMemoryMB}
 	}
-	if patch.CPU != nil {
-		spec.Resources.CPUMillis = CoresToMillis(*patch.CPU)
+	if change.CPU != nil {
+		spec.Resources.CPUMillis = CoresToMillis(*change.CPU)
 	}
-	if patch.MemoryMB != nil {
-		spec.Resources.MemoryMiB = *patch.MemoryMB
+	if change.MemoryMB != nil {
+		spec.Resources.MemoryMiB = *change.MemoryMB
 	}
-	if patch.Command != nil {
-		spec.Command = *patch.Command
+	if change.Command != nil {
+		spec.Command = *change.Command
 	}
-	if patch.Args != nil {
-		spec.Args = *patch.Args
+	if change.Args != nil {
+		spec.Args = *change.Args
 	}
-	if patch.Env != nil {
-		spec.Env = mergeEnv(spec.Env, *patch.Env)
+	if change.Env != nil {
+		spec.Env = mergeEnv(spec.Env, *change.Env)
 	}
-	if patch.Files != nil {
-		spec.Files = mergeFiles(spec.Files, *patch.Files)
+	if change.Files != nil {
+		spec.Files = mergeFiles(spec.Files, *change.Files)
 	}
-	if patch.Ports != nil {
-		spec.Ports = *patch.Ports
+	if change.Ports != nil {
+		spec.Ports = *change.Ports
 	}
-	if patch.HealthCheck != nil {
-		spec.HealthCheck = patch.HealthCheck
+	if change.HealthCheck != nil {
+		spec.HealthCheck = change.HealthCheck
 		if spec.HealthCheck.Readiness == nil && spec.HealthCheck.Liveness == nil {
 			spec.HealthCheck = nil
 		}

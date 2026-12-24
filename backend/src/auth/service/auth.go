@@ -46,7 +46,7 @@ type AuthStore interface {
 	LockedUntil(ctx context.Context, lowerName string) (time.Time, error)
 	RegisterFailure(ctx context.Context, lowerName string, maxFailures int, lockFor time.Duration, now time.Time) error
 	ClearFailures(ctx context.Context, lowerName string) error
-	AllowAndRecord(ctx context.Context, kind string, ipAddress string, limit int, window time.Duration, now time.Time) (bool, error)
+	AllowAndRecord(ctx context.Context, rule repository.RateRule, now time.Time) (bool, error)
 	RecordEvent(ctx context.Context, event repository.LoginEvent) error
 	ListEvents(ctx context.Context, userID string, limit int) ([]repository.LoginEvent, error)
 	CreateInvitation(ctx context.Context, codeHash string, createdBy string, expiresAt time.Time, now time.Time) error

@@ -20,7 +20,7 @@ func (svc *WorkloadService) Scale(ctx context.Context, userID string, projectID 
 	}
 	var scaled runtime.Workload
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
-		limitError := ledger.Limits().CheckShape(ledger.Usage(), entry.CPUMillis, entry.MemoryMB, entry.Count, entry.CPUMillis, entry.MemoryMB, count)
+		limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOf(entry), quotamodel.Footprint{CPUMillis: entry.CPUMillis, MemoryMB: entry.MemoryMB, Count: count})
 		if limitError != nil {
 			return limitError
 		}

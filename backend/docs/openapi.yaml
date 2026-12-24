@@ -1,0 +1,578 @@
+openapi: 3.0.3
+info:
+  title: launchs PaaS backend
+  version: 1.0.0
+  description: |
+    画面(frontend)が使う API。認証は Cookie(launchs_session)。変更の要求は Origin が PUBLIC_ORIGIN と一致している必要がある。
+    エラーは {"error": {"code", "message", "details"}}。他人の持ち物は、有無によらず 404。
+    秘密の値(env と files の secret)は、一覧と詳細に出ない。出るのは /values 系の API だけ(Cache-Control: no-store)。
+servers:
+  - url: http://127.0.0.1:18190
+paths:
+  /api/v1/auth/config:
+    get:
+      summary: "登録の方式(open か invite)を返す"
+      responses:
+        "200":
+          description: 成功
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/auth/signup:
+    post:
+      summary: "登録してログインする(Cookie を返す)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: user_name, password, invitation_code(invite のとき)"
+              type: object
+      responses:
+        "201":
+          description: 成功
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/auth/login:
+    post:
+      summary: "ログインする(Cookie を返す)。失敗は理由によらず同じ 401"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: user_name, password"
+              type: object
+      responses:
+        "200":
+          description: 成功
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/auth/logout:
+    post:
+      summary: "ログアウトする"
+      responses:
+        "204":
+          description: 成功(本文なし)
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/auth/me:
+    get:
+      summary: "ログイン中の利用者"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/auth/password:
+    post:
+      summary: "パスワードを変える(他のセッションは切れる)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: current_password, new_password"
+              type: object
+      responses:
+        "204":
+          description: 成功(本文なし)
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/auth/login-history:
+    get:
+      summary: "自分のログイン履歴"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/quota:
+    get:
+      summary: "上限と使用量"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects:
+    get:
+      summary: "プロジェクトの一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    post:
+      summary: "プロジェクトを作る(202。status が creating から active になる)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: name"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "プロジェクトの詳細"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    delete:
+      summary: "プロジェクトを消す(202)"
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "ワークロードの一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    post:
+      summary: "ワークロードを作る(202)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: name, image, cpu, memory_mb, count, env, files, ports, mounts, command, args, health_check"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "ワークロードの詳細(status, reflected, problems, urls, internal_address)"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    patch:
+      summary: "設定を変えて新しい版を作る(202)。送った項目だけ変わる"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: image, cpu, memory_mb, env, files, ports, command, args, health_check"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    delete:
+      summary: "ワークロードを消す(202)"
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/values:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "環境変数と設定ファイルを値つきで返す(no-store)"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/count:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    put:
+      summary: "台数を変える(0 で停止)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: count"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/stop:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "止める(台数 0)"
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/start:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "動かす"
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/restart:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "再起動する"
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/versions:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "版の一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/rollback:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "指定した版に戻す(新しい版ができる)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: version"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/instances:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "インスタンスの一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/history:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "出来事の履歴(わかりやすい文に直したもの)"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/logs:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "ログ。follow=true で Server-Sent Events"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/logs:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "プロジェクト全体のログ"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/volumes:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "ボリュームの一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    post:
+      summary: "ボリュームを作る。size_mb は 1024 の倍数"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: name, size_mb, shared"
+              type: object
+      responses:
+        "201":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/volumes/{volume_id}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: volume_id, in: path, required: true, schema: {type: string}}
+    patch:
+      summary: "拡大する(202)。縮小と 1024 の倍数でない値は 400"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: size_mb"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    delete:
+      summary: "ボリュームを消す"
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/workloads/{workload_id}/mounts/{volume_name}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+      - {name: volume_name, in: path, required: true, schema: {type: string}}
+    put:
+      summary: "ボリュームをつなぐ(新しい版ができる)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: path, read_only"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    delete:
+      summary: "ボリュームを外す"
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/services:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "サービス(ワークロードのポート)の一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    post:
+      summary: "ポートを足す"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: workload_id, name, port, protocol"
+              type: object
+      responses:
+        "201":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/services/{workload_id}/{name}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: workload_id, in: path, required: true, schema: {type: string}}
+      - {name: name, in: path, required: true, schema: {type: string}}
+    delete:
+      summary: "ポートを外す。ルートが使っていれば 409"
+      responses:
+        "204":
+          description: 成功(本文なし)
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/routes:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "公開 URL の一覧(ホストごと)"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    post:
+      summary: "公開 URL を作る"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: name, path, workload_id, port"
+              type: object
+      responses:
+        "201":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/routes/{name}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: name, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "公開 URL の詳細"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    delete:
+      summary: "公開 URL を消す"
+      responses:
+        "204":
+          description: 成功(本文なし)
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/routes/{name}/paths:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: name, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "path を足す"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: path, workload_id, port"
+              type: object
+      responses:
+        "201":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/routes/{name}/paths/{route_id}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: name, in: path, required: true, schema: {type: string}}
+      - {name: route_id, in: path, required: true, schema: {type: string}}
+    patch:
+      summary: "届け先を付け替える"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: workload_id, port"
+              type: object
+      responses:
+        "204":
+          description: 成功(本文なし)
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    delete:
+      summary: "path を消す"
+      responses:
+        "204":
+          description: 成功(本文なし)
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/routes/{name}/access-logs:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: name, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "アクセスログ(保留。501 not_available)"
+      responses:
+        "501":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/templates:
+    get:
+      summary: "使えるテンプレートの一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/templates/{template_id}:
+    parameters:
+      - {name: template_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "テンプレートの詳細(変数の定義、案内)"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/template-applies:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: "テンプレートを適用する(202)。値は省くと既定値か自動生成"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              description: "項目: template_id, name, values"
+              type: object
+      responses:
+        "202":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+    get:
+      summary: "適用の一覧"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/template-applies/{apply_id}:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: apply_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "適用の進み具合(steps, done, total, status)。「準備中」の画面が読む"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}
+  /api/v1/projects/{project_id}/template-applies/{apply_id}/values:
+    parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string}}
+      - {name: apply_id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: "適用で使った値(自動生成のパスワード)と案内。no-store"
+      responses:
+        "200":
+          description: 成功
+        "401": {description: ログインが要る}
+        "404": {description: 無いか、他人の持ち物}

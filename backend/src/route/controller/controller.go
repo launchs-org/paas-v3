@@ -13,9 +13,9 @@ import (
 type RouteUseCase interface {
 	List(ctx context.Context, userID string, projectID string) ([]service.View, error)
 	Get(ctx context.Context, userID string, projectID string, name string) (service.View, error)
-	Create(ctx context.Context, userID string, projectID string, name string, path string, workloadID string, port string) (service.View, error)
-	AddPath(ctx context.Context, userID string, projectID string, name string, path string, workloadID string, port string) (service.View, error)
-	Retarget(ctx context.Context, userID string, projectID string, routeID string, workloadID string, port string) error
+	Create(ctx context.Context, userID string, projectID string, target service.Target) (service.View, error)
+	AddPath(ctx context.Context, userID string, projectID string, target service.Target) (service.View, error)
+	Retarget(ctx context.Context, userID string, projectID string, routeID string, target service.Target) error
 	DeletePath(ctx context.Context, userID string, projectID string, routeID string) error
 	Delete(ctx context.Context, userID string, projectID string, name string) error
 	AccessLogs(ctx context.Context, userID string, projectID string, name string) error
@@ -98,7 +98,7 @@ func (ctrl *RouteController) create(writer http.ResponseWriter, request *http.Re
 	if userError != nil {
 		return userError
 	}
-	view, createError := ctrl.useCase.Create(request.Context(), user, request.PathValue("project_id"), body.Name, body.Path, body.WorkloadID, body.Port)
+	view, createError := ctrl.useCase.Create(request.Context(), user, request.PathValue("project_id"), service.Target{Name: body.Name, Path: body.Path, WorkloadID: body.WorkloadID, Port: body.Port})
 	if createError != nil {
 		return createError
 	}
@@ -115,7 +115,7 @@ func (ctrl *RouteController) addPath(writer http.ResponseWriter, request *http.R
 	if userError != nil {
 		return userError
 	}
-	view, addError := ctrl.useCase.AddPath(request.Context(), user, request.PathValue("project_id"), request.PathValue("name"), body.Path, body.WorkloadID, body.Port)
+	view, addError := ctrl.useCase.AddPath(request.Context(), user, request.PathValue("project_id"), service.Target{Name: request.PathValue("name"), Path: body.Path, WorkloadID: body.WorkloadID, Port: body.Port})
 	if addError != nil {
 		return addError
 	}
@@ -135,7 +135,7 @@ func (ctrl *RouteController) retarget(writer http.ResponseWriter, request *http.
 	if userError != nil {
 		return userError
 	}
-	if retargetError := ctrl.useCase.Retarget(request.Context(), user, request.PathValue("project_id"), request.PathValue("route_id"), body.WorkloadID, body.Port); retargetError != nil {
+	if retargetError := ctrl.useCase.Retarget(request.Context(), user, request.PathValue("project_id"), request.PathValue("route_id"), service.Target{WorkloadID: body.WorkloadID, Port: body.Port}); retargetError != nil {
 		return retargetError
 	}
 	writer.WriteHeader(http.StatusAccepted)

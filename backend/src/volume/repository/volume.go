@@ -64,7 +64,7 @@ func (repo *VolumeRepository) Find(ctx context.Context, projectID string, volume
 	if findError != nil {
 		return Entry{}, fmt.Errorf("ボリュームを読めません: %w", findError)
 	}
-	return Entry{ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, SizeMB: row.SizeMB, Shared: row.Shared}, nil
+	return Entry(row), nil
 }
 
 // List は、プロジェクトのボリュームを、作った順に返す。
@@ -75,7 +75,7 @@ func (repo *VolumeRepository) List(ctx context.Context, projectID string) ([]Ent
 	}
 	entries := make([]Entry, 0, len(rows))
 	for _, row := range rows {
-		entries = append(entries, Entry{ID: row.ID, ProjectID: row.ProjectID, Name: row.Name, SizeMB: row.SizeMB, Shared: row.Shared})
+		entries = append(entries, Entry(row))
 	}
 	return entries, nil
 }

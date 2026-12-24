@@ -62,20 +62,28 @@ func (limits Limits) CheckProject(usage Usage) error {
 	return check("プロジェクトの数", limits.Projects, usage.Projects, 1, "個")
 }
 
-// CheckWorkload は、ワークロードを足せるか(数、CPU、メモリ)を確かめる。cpuMillis と memoryMB は 1 台分、count は台数。
-func (limits Limits) CheckWorkload(usage Usage, cpuMillis int, memoryMB int, count int) error {
+// Footprint は、ワークロードが使う量(1 台分の CPU とメモリと、台数)。
+type Footprint struct {
+	// CPUMillis と MemoryMB は 1 台分、Count は台数。
+	CPUMillis int
+	MemoryMB  int
+	Count     int
+}
+
+// CheckWorkload は、ワークロードを足せるか(数、CPU、メモリ)を確かめる。
+func (limits Limits) CheckWorkload(usage Usage, footprint Footprint) error {
 	if numberError := check("ワークロードの数", limits.Workloads, usage.Workloads, 1, "個"); numberError != nil {
 		return numberError
 	}
-	return limits.CheckShape(usage, 0, 0, 0, cpuMillis, memoryMB, count)
+	return limits.CheckShape(usage, Footprint{}, footprint)
 }
 
-// CheckShape は、ワークロードの大きさか台数を変えて、CPU とメモリの合計が上限に収まるかを確かめる(増える分だけを見る)。
-func (limits Limits) CheckShape(usage Usage, oldCPU int, oldMemory int, oldCount int, newCPU int, newMemory int, newCount int) error {
-	if cpuError := check("CPU の合計", limits.CPUMillis, usage.CPUMillis, newCPU*newCount-oldCPU*oldCount, "ミリコア"); cpuError != nil {
+// CheckShape は、ワークロードの大きさか台数を before から after に変えて、CPU とメモリの合計が上限に収まるかを確かめる(増える分だけを見る)。
+func (limits Limits) CheckShape(usage Usage, before Footprint, after Footprint) error {
+	if cpuError := check("CPU の合計", limits.CPUMillis, usage.CPUMillis, after.CPUMillis*after.Count-before.CPUMillis*before.Count, "ミリコア"); cpuError != nil {
 		return cpuError
 	}
-	return check("メモリの合計", limits.MemoryMB, usage.MemoryMB, newMemory*newCount-oldMemory*oldCount, "MB")
+	return check("メモリの合計", limits.MemoryMB, usage.MemoryMB, after.MemoryMB*after.Count-before.MemoryMB*before.Count, "MB")
 }
 
 // CheckVolume は、ボリュームを足せるか(1 つの容量、数、合計)を確かめる。

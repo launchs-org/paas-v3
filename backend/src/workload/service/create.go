@@ -35,7 +35,7 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 	}
 	var created runtime.Workload
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
-		if limitError := ledger.Limits().CheckWorkload(ledger.Usage(), shape.CPUMillis, shape.MemoryMB, shape.Count); limitError != nil {
+		if limitError := ledger.Limits().CheckWorkload(ledger.Usage(), quotamodel.Footprint{CPUMillis: shape.CPUMillis, MemoryMB: shape.MemoryMB, Count: shape.Count}); limitError != nil {
 			return limitError
 		}
 		count := shape.Count
@@ -86,7 +86,7 @@ func (svc *WorkloadService) checkCreateInput(input *CreateInput) (workloadmodel.
 
 // undoCreate は、台帳に足せなかったとき、runtime に作ったものを消す(台帳に無いものを残さないため)。失敗はログで足りる。
 func (svc *WorkloadService) undoCreate(ctx context.Context, workloadID string) {
-	_ = svc.runtime.DeleteWorkload(ctx, workloadID) //nolint:errcheck // 取り消しの失敗は、打つ手が無い(元のエラーを返す)
+	_ = svc.runtime.DeleteWorkload(ctx, workloadID) // 取り消しの失敗は、打つ手が無い(元のエラーを返す)
 }
 
 // convert は、runtime のエラーと上限のエラーと台帳のエラーを、利用者に返すエラーにする。

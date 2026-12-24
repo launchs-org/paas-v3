@@ -218,7 +218,7 @@ func (template Template) expandDeploy(deploy Deploy, values map[string]string, p
 		return PlanWorkload{}, fileError
 	}
 	for _, mount := range deploy.Mounts {
-		workload.Mounts = append(workload.Mounts, PlanMount{Volume: mount.Volume, Path: mount.Path})
+		workload.Mounts = append(workload.Mounts, PlanMount(mount))
 	}
 	for _, service := range template.Services {
 		if service.Deploy != deploy.Name {

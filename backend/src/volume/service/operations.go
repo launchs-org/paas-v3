@@ -11,7 +11,8 @@ import (
 )
 
 // Create は、ボリュームを作る。容量は MB で受け、1024 の倍数だけを通す。
-func (svc *VolumeService) Create(ctx context.Context, userID string, projectID string, name string, sizeMB int, shared bool) (View, error) {
+func (svc *VolumeService) Create(ctx context.Context, userID string, projectID string, input CreateInput) (View, error) {
+	name, sizeMB, shared := input.Name, input.SizeMB, input.Shared
 	project, projectError := svc.projects.Require(ctx, userID, projectID)
 	if projectError != nil {
 		return View{}, projectError
@@ -34,7 +35,7 @@ func (svc *VolumeService) Create(ctx context.Context, userID string, projectID s
 		created = volume
 		entry := quotamodel.VolumeEntry{ID: volume.ID, ProjectID: project.ID, UserID: userID, Name: name, SizeMB: sizeMB, Shared: shared}
 		if addError := ledger.AddVolume(ctx, entry); addError != nil {
-			_ = svc.runtime.DeleteVolume(ctx, volume.ID) //nolint:errcheck // 取り消しの失敗は、打つ手が無い(元のエラーを返す)
+			_ = svc.runtime.DeleteVolume(ctx, volume.ID) // 取り消しの失敗は、打つ手が無い(元のエラーを返す)
 			return addError
 		}
 		return nil

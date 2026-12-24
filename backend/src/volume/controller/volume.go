@@ -12,7 +12,7 @@ import (
 
 // VolumeUseCase は、controller が使う手順(service が満たす)。
 type VolumeUseCase interface {
-	Create(ctx context.Context, userID string, projectID string, name string, sizeMB int, shared bool) (service.View, error)
+	Create(ctx context.Context, userID string, projectID string, input service.CreateInput) (service.View, error)
 	List(ctx context.Context, userID string, projectID string) ([]service.View, error)
 	Resize(ctx context.Context, userID string, projectID string, volumeID string, sizeMB int) (service.View, error)
 	Delete(ctx context.Context, userID string, projectID string, volumeID string) error
@@ -65,7 +65,7 @@ func (ctrl *VolumeController) create(writer http.ResponseWriter, request *http.R
 	if userError != nil {
 		return userError
 	}
-	view, createError := ctrl.useCase.Create(request.Context(), user, request.PathValue("project_id"), body.Name, body.SizeMB, body.Shared)
+	view, createError := ctrl.useCase.Create(request.Context(), user, request.PathValue("project_id"), service.CreateInput{Name: body.Name, SizeMB: body.SizeMB, Shared: body.Shared})
 	if createError != nil {
 		return createError
 	}

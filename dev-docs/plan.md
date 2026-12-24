@@ -46,3 +46,13 @@ GitHub Actions(利用者のリポジトリ) → backend(OIDC で完了の知ら�
 | 独自ドメイン | runtime が証明書を扱わない |
 | HTTP 以外のポートへの手元からの接続 | runtime に無い |
 | API トークン、CLI、webhook のトークン | 利用者の指示で後にする |
+
+### 保留(テンプレート)
+
+runtime の利用者のコンテナの制限で動かせないため、v2 の 16 個のうち次の 3 つを一覧から外した(定義は `backend/src/template/templates/` に残してあり、runtime が対応したら使える)。
+
+| テンプレート | 理由 |
+|---|---|
+| grafana | ボリュームの所有グループ(`fsGroup` 472)の指定が要るが、runtime に無い |
+| n8n | 同上(`fsGroup` 1000) |
+| nginx | バイナリのファイル(favicon.gif)を置く必要があるが、runtime の `files` は UTF-8 のテキストだけ |

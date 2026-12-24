@@ -34,17 +34,18 @@ func main() {
 
 // run は、サブコマンドを動かす。
 func run(command string, arguments []string) error {
+	clock := func() time.Time { return time.Now().UTC() }
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	switch command {
 	case "healthcheck":
 		return healthcheck(ctx)
 	case "migrate":
-		return runMigrate(ctx)
+		return runMigrate(ctx, clock)
 	case "admin":
-		return runAdmin(ctx, arguments[1:])
+		return runAdmin(ctx, clock, arguments[1:])
 	case "":
-		return serve(ctx)
+		return serve(ctx, clock)
 	default:
 		return fmt.Errorf("知らないサブコマンドです: %s", command)
 	}
@@ -56,33 +57,32 @@ func load() (config.Config, error) {
 }
 
 // runMigrate は、マイグレーションを適用する。
-func runMigrate(ctx context.Context) error {
+func runMigrate(ctx context.Context, clock func() time.Time) error {
 	settings, loadError := load()
 	if loadError != nil {
 		return loadError
 	}
-	connection, openError := database.Open(settings.DatabaseURL)
+	connection, openError := database.Open(settings.DatabaseURL, clock)
 	if openError != nil {
 		return openError
 	}
 	if upError := migration.Up(ctx, connection); upError != nil {
 		return upError
 	}
-	slog.Info("マイグレーションを適用しました")
+	slog.InfoContext(ctx, "マイグレーションを適用しました")
 	return nil
 }
 
 // serve は、API サーバーと見回りを動かす。
-func serve(ctx context.Context) error {
+func serve(ctx context.Context, clock func() time.Time) error {
 	settings, loadError := load()
 	if loadError != nil {
 		return loadError
 	}
-	connection, openError := database.Open(settings.DatabaseURL)
+	connection, openError := database.Open(settings.DatabaseURL, clock)
 	if openError != nil {
 		return openError
 	}
-	clock := func() time.Time { return time.Now().UTC() }
 	app, wireError := Wire(ctx, settings, connection, clock)
 	if wireError != nil {
 		return wireError
@@ -99,11 +99,11 @@ func serve(ctx context.Context) error {
 	httpServer := &http.Server{Addr: settings.ListenAddress, Handler: app.Handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
 		<-ctx.Done()
-		shutdownContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
-		_ = httpServer.Shutdown(shutdownContext) //nolint:errcheck // 止めるときの失敗は、打つ手が無い
+		_ = httpServer.Shutdown(shutdownContext) // 止めるときの失敗は、打つ手が無い
 	}()
-	slog.Info("API サーバーを起動します", "address", settings.ListenAddress)
+	slog.InfoContext(ctx, "API サーバーを起動します", "address", settings.ListenAddress)
 	if serveError := httpServer.ListenAndServe(); serveError != nil && !errors.Is(serveError, http.ErrServerClosed) {
 		return serveError
 	}
@@ -137,7 +137,7 @@ func healthcheck(ctx context.Context) error {
 	if getError != nil {
 		return getError
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }() // 読み終わった後の失敗は、打つ手が無い
 	if response.StatusCode != http.StatusOK {
 		return fmt.Errorf("healthz が %d を返しました", response.StatusCode)
 	}

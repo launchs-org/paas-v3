@@ -66,7 +66,7 @@ func (svc *WorkloadService) Rollback(ctx context.Context, userID string, project
 	}
 	var rolled runtime.Workload
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
-		if limitError := ledger.Limits().CheckShape(ledger.Usage(), entry.CPUMillis, entry.MemoryMB, entry.Count, cpuMillis, memoryMB, entry.Count); limitError != nil {
+		if limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOf(entry), quotamodel.Footprint{CPUMillis: cpuMillis, MemoryMB: memoryMB, Count: entry.Count}); limitError != nil {
 			return limitError
 		}
 		result, rollbackError := svc.runtime.RollbackWorkload(ctx, workload.ID, version)

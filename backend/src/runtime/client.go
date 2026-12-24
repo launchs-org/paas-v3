@@ -64,7 +64,7 @@ func NewClient(baseURL string, apiKey string) *Client {
 }
 
 // newRequest は、鍵を付けた要求を作る。
-func (client *Client) newRequest(ctx context.Context, method string, path string, query url.Values, body any) (*http.Request, error) {
+func (client *Client) newRequest(ctx context.Context, method string, target string, body any) (*http.Request, error) {
 	var reader io.Reader
 	if body != nil {
 		encoded, encodeError := json.Marshal(body)
@@ -73,11 +73,7 @@ func (client *Client) newRequest(ctx context.Context, method string, path string
 		}
 		reader = bytes.NewReader(encoded)
 	}
-	target := client.baseURL + path
-	if len(query) > 0 {
-		target += "?" + query.Encode()
-	}
-	request, requestError := http.NewRequestWithContext(ctx, method, target, reader)
+	request, requestError := http.NewRequestWithContext(ctx, method, client.baseURL+target, reader)
 	if requestError != nil {
 		return nil, fmt.Errorf("要求を作れません: %w", requestError)
 	}
@@ -88,9 +84,17 @@ func (client *Client) newRequest(ctx context.Context, method string, path string
 	return request, nil
 }
 
+// withQuery は、パスに問い合わせの値を付ける。
+func withQuery(path string, query url.Values) string {
+	if len(query) == 0 {
+		return path
+	}
+	return path + "?" + query.Encode()
+}
+
 // do は、要求を送り、成功なら本文を destination に読む。失敗は *Error にする。
-func (client *Client) do(ctx context.Context, method string, path string, query url.Values, body any, destination any) error {
-	request, requestError := client.newRequest(ctx, method, path, query, body)
+func (client *Client) do(ctx context.Context, method string, target string, body any, destination any) error {
+	request, requestError := client.newRequest(ctx, method, target, body)
 	if requestError != nil {
 		return requestError
 	}
@@ -98,7 +102,7 @@ func (client *Client) do(ctx context.Context, method string, path string, query 
 	if sendError != nil {
 		return fmt.Errorf("runtime に問い合わせられません: %w", sendError)
 	}
-	defer response.Body.Close()
+	defer closeBody(response.Body)
 	payload, readError := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
 	if readError != nil {
 		return fmt.Errorf("runtime の応答を読めません: %w", readError)
@@ -148,7 +152,7 @@ func listAll[Item any](ctx context.Context, client *Client, path string, query u
 	params.Set("limit", strconv.Itoa(500))
 	for {
 		var current page[Item]
-		if getError := client.do(ctx, http.MethodGet, path, params, nil, &current); getError != nil {
+		if getError := client.do(ctx, http.MethodGet, withQuery(path, params), nil, &current); getError != nil {
 			return nil, getError
 		}
 		all = append(all, current.Items...)
@@ -157,4 +161,9 @@ func listAll[Item any](ctx context.Context, client *Client, path string, query u
 		}
 		params.Set("cursor", *current.NextCursor)
 	}
+}
+
+// closeBody は、応答の本文を閉じる。閉じる失敗は、読み終わった後なので、打つ手が無い。
+func closeBody(body io.Closer) {
+	_ = body.Close() // 読み終わった後の失敗は、打つ手が無い
 }

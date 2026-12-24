@@ -76,6 +76,14 @@ type Mounted struct {
 	ReadOnly bool `json:"read_only"`
 }
 
+// CreateInput は、ボリュームを作る入力。
+type CreateInput struct {
+	// Name は、名前。SizeMB は、容量(MB。1024 の倍数)。Shared は、共有か。
+	Name   string
+	SizeMB int
+	Shared bool
+}
+
 // View は、画面に出すボリューム 1 つ。
 type View struct {
 	// ID と Name は、ID と名前。

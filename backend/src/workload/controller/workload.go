@@ -16,7 +16,7 @@ type WorkloadUseCase interface {
 	Create(ctx context.Context, userID string, projectID string, input service.CreateInput) (service.View, error)
 	List(ctx context.Context, userID string, projectID string) ([]service.View, error)
 	Get(ctx context.Context, userID string, projectID string, workloadID string) (service.View, error)
-	Update(ctx context.Context, userID string, projectID string, workloadID string, patch model.Patch) (service.View, error)
+	Update(ctx context.Context, userID string, projectID string, workloadID string, change model.SpecChange) (service.View, error)
 	Values(ctx context.Context, userID string, projectID string, workloadID string) (runtime.SpecInput, error)
 	Scale(ctx context.Context, userID string, projectID string, workloadID string, count int) (service.View, error)
 	Stop(ctx context.Context, userID string, projectID string, workloadID string) (service.View, error)
@@ -164,15 +164,15 @@ func (ctrl *WorkloadController) get(writer http.ResponseWriter, request *http.Re
 
 // update は、Spec を変えて反映する(202)。
 func (ctrl *WorkloadController) update(writer http.ResponseWriter, request *http.Request) error {
-	var patch model.Patch
-	if decodeError := httpx.DecodeJSON(request, &patch); decodeError != nil {
+	var change model.SpecChange
+	if decodeError := httpx.DecodeJSON(request, &change); decodeError != nil {
 		return decodeError
 	}
 	current, scopeError := scopeOf(request)
 	if scopeError != nil {
 		return scopeError
 	}
-	view, updateError := ctrl.useCase.Update(request.Context(), current.userID, current.projectID, current.workloadID, patch)
+	view, updateError := ctrl.useCase.Update(request.Context(), current.userID, current.projectID, current.workloadID, change)
 	if updateError != nil {
 		return updateError
 	}

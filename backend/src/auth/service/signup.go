@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/launchs-org/paas-v3/src/auth/model"
 	"github.com/launchs-org/paas-v3/src/auth/repository"
@@ -14,7 +15,7 @@ import (
 // 順序: IP の回数の制限 → 入力の検査 → ハッシュ → 保存(招待の使用済みと同じトランザクション)。
 func (svc *AuthService) Signup(ctx context.Context, credentials Credentials, client Client) (LoggedIn, error) {
 	now := svc.clock()
-	allowed, limitError := svc.store.AllowAndRecord(ctx, "signup", client.IP, signupIPLimit, signupIPWindow, now)
+	allowed, limitError := svc.store.AllowAndRecord(ctx, repository.RateRule{Kind: "signup", IP: client.IP, Limit: signupIPLimit, Window: signupIPWindow}, now)
 	if limitError != nil {
 		return LoggedIn{}, apperror.Internal(limitError)
 	}
@@ -46,7 +47,7 @@ func (svc *AuthService) Signup(ctx context.Context, credentials Credentials, cli
 	if createError := svc.store.CreateUser(ctx, user, invitationHash, now); createError != nil {
 		return LoggedIn{}, svc.signupError(createError)
 	}
-	svc.recordEvent(ctx, &user.ID, user.UserNameLower, "signup", "success", "", client)
+	svc.recordEvent(ctx, repository.LoginEvent{UserID: &user.ID, UserNameLower: user.UserNameLower, Kind: "signup", Result: "success", IP: client.IP, UserAgent: client.UserAgent})
 	return svc.startSession(ctx, user, client)
 }
 
@@ -62,11 +63,10 @@ func (svc *AuthService) signupError(createError error) error {
 	}
 }
 
-// recordEvent は、ログイン履歴を残す。履歴の失敗で本来の処理を止めない(ログにだけ残す)。
-func (svc *AuthService) recordEvent(ctx context.Context, userID *string, lowerName string, kind string, result string, reason string, client Client) {
-	event := repository.LoginEvent{UserID: userID, UserNameLower: lowerName, Kind: kind, Result: result, Reason: reason,
-		IP: client.IP, UserAgent: client.UserAgent, OccurredAt: svc.clock()}
+// recordEvent は、ログイン履歴を残す(時刻は、ここで入れる)。履歴の失敗で本来の処理を止めない(ログにだけ残す)。
+func (svc *AuthService) recordEvent(ctx context.Context, event repository.LoginEvent) {
+	event.OccurredAt = svc.clock()
 	if recordError := svc.store.RecordEvent(ctx, event); recordError != nil {
-		logWarning(ctx, "ログイン履歴を残せませんでした", recordError)
+		slog.WarnContext(ctx, "ログイン履歴を残せませんでした", "error", recordError.Error())
 	}
 }

@@ -61,10 +61,10 @@ tasks:
     deps: [tools]
     dir: backend
     cmds:
-      - "{{.TOOLS_BIN}}/golangci-lint run --config ../.golangci.yml ./..."
+      - "{{.TOOLS_BIN}}/golangci-lint run --config ../.golangci.yml --build-tags e2e,dbtest ./..."
 
   test:
-    desc: 単体テスト(DB を使うテストを含む。postgres が要る: task up の postgres)
+    desc: "単体テスト(DB を使うテストを含む。paas-db が要るので起動する)"
     dir: backend
     env:
       TEST_DATABASE_URL: "{{.LOCAL_DATABASE_URL}}"
