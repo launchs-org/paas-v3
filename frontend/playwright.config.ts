@@ -7,5 +7,5 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   workers: 1,
   reporter: [["list"]],
-  use: { baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:13000", screenshot: "only-on-failure" },
+  use: { actionTimeout: 30_000, baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:13000", screenshot: "only-on-failure" },
 })

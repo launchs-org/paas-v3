@@ -75,8 +75,10 @@ function PasswordForm() {
 /** アカウントの画面 */
 export function Account() {
   const { data: user } = useApi<User>("/auth/me", { refreshInterval: 0 })
-  const { data: quota, error, mutate } = useApi<Quota>("/quota")
-  const { data: history } = useApi<{ items: LoginEvent[] }>("/auth/login-history", { refreshInterval: 0 })
+  // 一時のパスワードでログインした直後は、backend がパスワードの変更以外を断る(403)ので、上限や履歴は読まない
+  const locked = !user || user.must_change_password
+  const { data: quota, error, mutate } = useApi<Quota>(locked ? null : "/quota")
+  const { data: history } = useApi<{ items: LoginEvent[] }>(locked ? null : "/auth/login-history", { refreshInterval: 0 })
   if (error && !quota) return <LoadFailed message={errorText(error)} retry={() => mutate()} />
   return (
     <>
@@ -87,6 +89,7 @@ export function Account() {
           <p>一時のパスワードでログインしています。新しいパスワードを決めるまで、ほかの画面は使えません。</p>
         </div>
       )}
+      {!user?.must_change_password && (
       <section className="card">
         <div className="cardhead">
           <h2>{(user?.user_name ?? "") + " さんの上限と使用量"}</h2>
@@ -106,12 +109,14 @@ export function Account() {
           )}
         </div>
       </section>
+      )}
       <section className="card">
         <div className="cardhead">
           <h2>パスワード</h2>
         </div>
         <PasswordForm />
       </section>
+      {!user?.must_change_password && (
       <section className="card">
         <div className="cardhead">
           <h2>ログインの履歴</h2>
@@ -146,6 +151,7 @@ export function Account() {
           </table>
         </div>
       </section>
+      )}
     </>
   )
 }

@@ -167,8 +167,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link className="brand" href="/">
             launchs
           </Link>
-          <span className="crumb">
-            {user.user_name}
+          <span className={projectId ? "crumb in-project" : "crumb"}>
+            <span className="who">{user.user_name}</span>
             {projectId && (
               <>
                 {" "}

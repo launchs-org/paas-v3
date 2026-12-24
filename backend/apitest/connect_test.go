@@ -70,6 +70,10 @@ func TestTemplate_詳細に作るものの中身が出て秘密は出ない(test
 	if !strings.Contains(fmt.Sprint(workload["env_names"]), "POSTGRES_PASSWORD") || !strings.Contains(fmt.Sprint(workload["file_paths"]), "/docker-entrypoint-initdb.d/init.sql") {
 		test.Fatalf("環境変数の名前とファイルの場所が出るはずです: %v", workload)
 	}
+	// 内部のポート(「サービス」の行に出す)。postgres は 5432 番の TCP。
+	if !strings.Contains(fmt.Sprint(workload["ports"]), "5432") {
+		test.Fatalf("ポートが出るはずです: %v", workload["ports"])
+	}
 	if text(volume, "name") != "data" || volume["size_mb"] != float64(1024) {
 		test.Fatalf("ボリュームの中身が違います: %v", volume)
 	}

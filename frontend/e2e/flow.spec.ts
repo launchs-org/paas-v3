@@ -90,11 +90,19 @@ test("登録から、公開、変更、巻き戻しまで", async ({ page, reque
   await page.goto("/account")
   await expect(page.getByRole("heading", { name: "アカウント" })).toBeVisible()
 
-  // GitHub とジョブは、準備中で押せない
+  // GitHub は設定が無いこの backend では、理由を書いて押せない。ジョブは作れる
   await page.goto(projectUrl + "/add")
   await expect(page.getByRole("button", { name: /リポジトリを選ぶ/ })).toBeDisabled()
+  await expect(page.getByText("GitHub との連携が設定されていない")).toBeVisible()
   await page.goto(projectUrl + "/jobs")
-  await expect(page.getByRole("button", { name: /ジョブを作る/ })).toBeDisabled()
+  await expect(page.getByRole("button", { name: /ジョブを作る/ })).toBeEnabled()
+
+  // 詳しい設定のあるテンプレートの説明は、「。。」で終わらない
+  await page.goto(projectUrl + "/add")
+  await page.getByPlaceholder("名前や、やりたいことで探す").fill("Memos")
+  await page.getByRole("link", { name: /Memos/ }).click()
+  await expect(page.getByText("作るもの", { exact: true })).toBeVisible()
+  expect(await page.locator("body").innerText()).not.toContain("。。")
 
   // 390px で横にはみ出さない
   await page.setViewportSize({ width: 390, height: 844 })

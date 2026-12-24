@@ -88,7 +88,8 @@ export function hostNameOk(value: string): boolean {
 }
 
 /** ワークロードの「中身」(どこから来たか)を文にする。イメージの名前から推測せず、作ったときの記録で決まる */
-export function originText(workload: { image: string; origin: { kind: string; repository: string; template_name: string } }): string {
+export function originText(workload: { image: string; database: boolean; origin: { kind: string; repository: string; template_name: string } }): string {
+  if (workload.origin.kind === "template" && workload.database) return "データベース(" + workload.origin.template_name + " 用)"
   if (workload.origin.kind === "github") return "GitHub " + workload.origin.repository
   if (workload.origin.kind === "template") return "テンプレート " + workload.origin.template_name
   return workload.image
