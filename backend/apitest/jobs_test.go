@@ -233,7 +233,7 @@ func TestJobs_決めた日時に1回だけ動く(test *testing.T) {
 	if len(scope.runs(jobID)) != 0 {
 		test.Fatal("時刻の前に動きました")
 	}
-	harness.exec("UPDATE jobs SET next_run_at = now() - interval '1 second'")
+	harness.exec("UPDATE jobs SET next_run_at = now() - interval '1 second', run_at = now() - interval '1 second'") // 日時が来たことにする
 	scope.patrol(test)
 	scope.patrol(test)
 	runs := scope.runs(jobID)
@@ -351,7 +351,13 @@ func TestJobs_上限を超える実行は断り終わると空く(test *testing.
 	if scope.usageCPU() != 750 {
 		test.Fatalf("終わった実行の CPU が空いていません: %d", scope.usageCPU())
 	}
-	scope.user.must(http.StatusAccepted, "POST", scope.base+"/jobs/"+jobIDs[5]+"/runs", nil)
+	for _, jobID := range jobIDs {
+		if harness.count("SELECT count(*) FROM job_runs WHERE job_id = $1", jobID) == 0 {
+			scope.user.must(http.StatusAccepted, "POST", scope.base+"/jobs/"+jobID+"/runs", nil)
+			return
+		}
+	}
+	test.Fatal("動かしていないジョブがありません")
 }
 
 // TestJobs_runtimeに作った後に落ちても二重に作らず迷子を残さない は、runtime に job を作った後、DB に書く前に落ちた状態から、見回りが、同じ job を引き継ぐことと、あきらめた実行の迷子を消すことを確かめる。
@@ -563,4 +569,35 @@ func TestJobs_runtimeがログを消した後も写したログは読める(test
 	if text(logs, "source") != "saved" || logs["truncated"] != true || len(got) == 0 || len(got) > 2000 || !strings.HasPrefix(text(got[len(got)-1], "message"), "2499") {
 		test.Fatalf("上限つきで、新しい方を写せていません: 件数 %d、%v", len(got), logs["truncated"])
 	}
+}
+
+// TestJobs_他人のジョブはどのAPIでも404 は、他の利用者のプロジェクトとジョブが、全部の API で 404 になる(有無を教えない)ことを確かめる。
+func TestJobs_他人のジョブはどのAPIでも404(test *testing.T) {
+	harness := newHarness(test, "open")
+	owner := newJobScope(test, harness, "jobs-owner2")
+	other := harness.signup("jobs-other")
+	jobID := owner.create(test, "mine", map[string]any{"kind": "manual"})
+	runID := owner.runNow(test, jobID)
+	jobPath := owner.base + "/jobs/" + jobID
+	targets := []struct {
+		method, path string
+		body         any
+	}{
+		{"GET", owner.base + "/jobs", nil}, {"POST", owner.base + "/jobs", owner.jobBody("steal", map[string]any{"kind": "manual"})},
+		{"GET", owner.base + "/job-runs", nil}, {"GET", jobPath, nil}, {"PUT", jobPath, owner.jobBody("steal", map[string]any{"kind": "manual"})}, {"DELETE", jobPath, nil},
+		{"POST", jobPath + "/pause", nil}, {"POST", jobPath + "/resume", nil}, {"GET", jobPath + "/runs", nil}, {"POST", jobPath + "/runs", nil},
+		{"GET", jobPath + "/runs/" + runID, nil}, {"POST", jobPath + "/runs/" + runID + "/cancel", nil}, {"GET", jobPath + "/runs/" + runID + "/logs", nil},
+	}
+	for _, target := range targets {
+		if status, payload := other.call(target.method, target.path, target.body); status != http.StatusNotFound {
+			test.Errorf("%s %s: 404 になりません: %d %s", target.method, target.path, status, payload)
+		}
+	}
+	// 自分のプロジェクトから、他人のジョブや実行は見えない。
+	mine := other.newProject("mine")
+	other.must(http.StatusNotFound, "GET", "/api/v1/projects/"+mine+"/jobs/"+jobID, nil)
+	other.must(http.StatusNotFound, "GET", "/api/v1/projects/"+mine+"/jobs/"+jobID+"/runs/"+runID, nil)
+	body := owner.jobBody("steal", map[string]any{"kind": "manual"})
+	other.must(http.StatusBadRequest, "POST", "/api/v1/projects/"+mine+"/jobs", body) // 他人のワークロードは、自分のプロジェクトには無い
+	owner.user.must(http.StatusOK, "GET", jobPath, nil)
 }
