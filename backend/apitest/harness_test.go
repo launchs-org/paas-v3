@@ -55,6 +55,7 @@ func (logs *logBuffer) String() string {
 // harness は、1 つのテストの、DB、偽の runtime、起動した backend の入れ物。
 type harness struct {
 	test    *testing.T
+	doc     *openAPIDocument
 	fake    *fakeRuntime
 	server  *httptest.Server
 	app     *appwire.App
@@ -109,7 +110,11 @@ func newHarness(test *testing.T, signupMode string) *harness {
 		test.Fatal(wireError)
 	}
 	server := httptest.NewServer(app.Handler)
-	harnessValue := &harness{test: test, fake: fake, server: server, app: app, logs: logs, adminDB: adminDB, dbName: name, url: server.URL}
+	doc, docError := loadDocument()
+	if docError != nil {
+		test.Fatalf("docs/openapi.yaml を読めません: %v", docError)
+	}
+	harnessValue := &harness{doc: doc, test: test, fake: fake, server: server, app: app, logs: logs, adminDB: adminDB, dbName: name, url: server.URL}
 	testDB, testOpenError := sql.Open("pgx", testURL)
 	if testOpenError != nil {
 		test.Fatal(testOpenError)
@@ -168,7 +173,7 @@ func (user *client) do(method string, path string, body any, origin string) (int
 	defer func() { _ = response.Body.Close() }()
 	payload, _ := io.ReadAll(response.Body)
 	// すべての応答を、docs/openapi.yaml と突き合わせる(文書の食い違いは、そのままテストの失敗にする)。
-	for _, problem := range verifyResponse(method, path, response.StatusCode, payload) {
+	for _, problem := range user.harness.doc.verifyResponse(method, path, response.StatusCode, payload) {
 		user.harness.test.Errorf("文書と違います: %s", problem)
 	}
 	return response.StatusCode, payload
