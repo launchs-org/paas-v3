@@ -1,6 +1,6 @@
 # 計画
 
-最終更新: 2026-12-25 04:15 JST
+最終更新: 2026-12-25 09:10 JST
 
 ## 目指すもの
 
@@ -34,6 +34,16 @@ GitHub Actions(利用者のリポジトリ) → backend(OIDC で完了の知ら�
 | 2 | frontend: 見本のとおりの画面(段階 1 の API を使う) | `specs/02-frontend.md` |
 | 3 | GitHub 連携: 利用者のリポジトリの GitHub Actions でビルドし、push で入れ替える | `specs/03-github.md` |
 | 4 | ジョブ(手で、日時を決めて、くり返し)、管理者の画面 | `specs/04-jobs-admin.md` |
+
+## 今の状態(2026-12-25)
+
+段階 1 〜 4 は実装して、ブランチ `dev/backend` にまとめた(main にはまだ何も無い)。`task check`、`task frontend:check`、画面の自動操作のテストが通っている。
+
+残っていること:
+
+- 本物の GitHub での確認(OAuth App の登録が要る。偽の GitHub でのテストは通っている)。
+- 本番に近い環境への配置(マニフェスト、https、公開のドメイン)。
+- 手元の環境では、公開 URL のリンクがそのままでは開かない(入口が 80 番でなく 18084 番のため。`http://<名前>-run.localtest.me:18084/` なら開く)。
 
 ## 保留
 
