@@ -40,6 +40,8 @@ type Config struct {
 	ListenAddress string
 	// TrustedProxies は、X-Forwarded-For を信じる接続元。
 	TrustedProxies []netip.Prefix
+	// GitHub は、GitHub 連携の設定(無ければ、連携だけが止まる)。
+	GitHub GitHub
 }
 
 // Load は、環境変数(lookup で引く)から設定を作る。足りない必須の値と形の誤りは、まとめてエラーにする。
@@ -81,6 +83,7 @@ func Load(lookup func(string) string) (Config, error) {
 		problems = append(problems, proxyProblem)
 	}
 	settings.TrustedProxies = proxies
+	settings.GitHub = loadGitHub(lookup, settings.AppDomain, settings.PublicOrigin, &problems)
 	if len(problems) > 0 {
 		return Config{}, errors.New("設定が正しくありません: " + strings.Join(problems, "、"))
 	}
