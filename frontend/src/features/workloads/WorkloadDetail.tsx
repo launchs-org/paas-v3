@@ -11,6 +11,8 @@ import { ApiError, api, errorText } from "@/lib/api"
 import { cpuOk, envToText, memOk, parseEnvLines, portOk, sizeText } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
 import type { Workload, WorkloadValues } from "@/lib/types"
+import { WorkloadGithubCard } from "@/features/github/GithubProgress"
+import { originText } from "@/lib/format"
 import { FileEditor, filesBad, type FileDraft } from "./SpecFields"
 import { HistoryTab, LogTab, NetworkTab, VolumeTab } from "./tabs"
 
@@ -108,8 +110,10 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
             <p>外には公開していません。</p>
           )}
           <p className="sub">{workload.image + "・v" + workload.spec_version + (workload.reflected ? " で動いています" : " を反映しています")}</p>
+          <p className="sub">{"中身: " + originText(workload)}</p>
         </div>
       </section>
+      {workload.origin.kind === "github" && <WorkloadGithubCard workloadId={workload.id} />}
       <section className="card">
         <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <h2 style={{ flex: 1 }}>今の様子</h2>

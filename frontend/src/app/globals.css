@@ -97,3 +97,7 @@ html[data-theme=dark] .k{--bg:#202124;--head:#292a2d;--card:#292a2d;--ink:#e8eae
 .k .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:9;max-width:90vw}
 @media (max-width:640px){.k .bar{padding:12px 16px 4px}.k main{padding:16px 16px 48px}.k h1{font-size:24px}.k .card.pad{padding:18px}.k .tabs{padding:0 8px}}
 .k .itab[aria-current=page]{color:var(--accent);border-bottom-color:var(--accent)}
+/* 390px の幅でも、上の帯を 1 行に収める(「ログアウト」だけが 2 行目に落ちないように。見本の上の帯は 1 行) */
+@media (max-width:640px){.k .bar{flex-wrap:nowrap;gap:8px}.k .bar .crumb{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.k .bar .btn{flex:none;padding:4px 10px;white-space:nowrap}.k .bar .brand,.k .bar .user{flex:none}}
+/* 狭い幅でプロジェクトの中にいるときは、ユーザー名を省いて、プロジェクトの名前を残す */
+@media (max-width:640px){.k .crumb.in-project .who,.k .crumb.in-project .sep{display:none}}

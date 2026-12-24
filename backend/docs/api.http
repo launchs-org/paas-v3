@@ -20,6 +20,13 @@ Content-Type: application/json
 
 @projectId = {{project.response.body.id}}
 
+### プロジェクトの名前を変える
+PATCH {{base}}/api/v1/projects/{{projectId}}
+Origin: {{origin}}
+Content-Type: application/json
+
+{"name": "blog-2"}
+
 ### テンプレートの一覧
 GET {{base}}/api/v1/templates
 

@@ -65,3 +65,13 @@ v2 の対応する仕様に合わせる。違う所だけをここに書く。
 - 適用が止まった記録(3 分更新が無い `running`)は、見回りが `failed`(途中で止まりました)にする。続きから進めることはしない(できたものは残り、残りは手で足す)。条件つきの UPDATE で、進行中のものと、2 つ目の backend は壊さない。
 - ファイルは、ボリュームをつなぐ場所の下に置けない(runtime が断る)。テンプレートは、読み込みのときに検査する。
 - 確かめ方: `task check`(build、vet、lint、単体テスト、API のテスト)。API のテスト(`task test:api`)は、偽の runtime と、paas-db の中に作る使い捨ての DB で、認証、上限の同時実行、他人の持ち物が全 API で 404、秘密の値、`docs/openapi.yaml` との一致(すべての応答を文書と突き合わせる)を見る。`task e2e` は WordPress の通し、`task e2e:templates` は使えるテンプレートを 1 つずつ本物の runtime で動かす。
+
+## 画面をつなぐための追加(frontend/connect)
+
+画面から使う項目を、API に足した(`openapi.yaml` は、追加だけ)。秘密の値は、どれにも出さない。
+
+- `GET /templates/{id}`(TemplateDetail): `workloads`(名前、CPU、メモリ、環境変数の名前、設定ファイルの場所、ポート、データベースか)と `volumes`(名前、大きさ)。
+- `GET /auth/config`: `app_domain` と `url_scheme`。画面は、これを読む(画面側の環境変数は、やめた)。
+- `PATCH /projects/{id}`: プロジェクトの名前を変える。同じ名前は 409(`name_taken`)、削除中は 409(`deleting`)。
+- ワークロードの `origin`(`github` / `template` / `image`)、`database`、`last_reflected_at`。出どころは、`github_links` とテンプレートの適用の記録で決め、イメージの名前からは推測しない。`database` は、テンプレートの `deploy.yaml` の `database: true` で決める。
+- スペックの版の `changes`: 前の版との違い(イメージ、CPU、メモリ、環境変数の名前、ポート、ボリューム)。値は出さず、「値を書きかえた: NAME」のように名前だけ。値の書きかえは、PaaS が持つ暗号化したスペックの写しとの比べで見つける。

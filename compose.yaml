@@ -62,8 +62,6 @@ services:
       target: run
     environment:
       BACKEND_URL: http://backend:8080
-      APP_DOMAIN: ${APP_DOMAIN:-localtest.me}
-      APP_URL_SCHEME: ${APP_URL_SCHEME:-http}
     ports:
       - "127.0.0.1:13000:3000"
     depends_on:

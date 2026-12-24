@@ -85,12 +85,13 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		return nil, authError
 	}
 	clientIP := authcontroller.NewClientIP(settings.TrustedProxies)
-	authController := authcontroller.NewAuthController(authService, settings.SecureCookie(), clientIP)
+	authController := authcontroller.NewAuthController(authService, settings.SecureCookie(), clientIP,
+		authcontroller.PublicURL{AppDomain: settings.AppDomain, Scheme: settings.URLScheme})
 
 	projectStore := projectrepository.NewProjectRepository(database, clock)
 	projects := projectservice.NewProjectService(projectStore, ledger, client)
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
-	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme})
+	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry})
 	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
 	routes := routeservice.NewRouteService(projects, client, workloadStore, routerepository.NewHostRepository(database, clock), routeservice.Settings{AppDomain: settings.AppDomain, URLScheme: settings.URLScheme})
 	ports := portservice.NewPortService(projects, client, workloads)

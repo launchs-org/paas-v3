@@ -1,10 +1,11 @@
 "use client"
 
-// プロジェクトの設定(見本の settings)。名前を変える API は、まだ無い
+// プロジェクトの設定(見本の settings): 名前の変更と削除
 
 import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { useDialogs } from "@/components/Dialog"
-import { LoadFailed, Loading } from "@/components/ui"
+import { ErrorLine, LoadFailed, Loading } from "@/components/ui"
 import { api, errorText } from "@/lib/api"
 import { useRefresh } from "@/lib/hooks"
 import { useProject } from "@/lib/project"
@@ -15,6 +16,9 @@ export function ProjectSettings() {
   const dialogs = useDialogs()
   const { projectId, data: project, error, mutate } = useProject()
   const refresh = useRefresh(projectId)
+  const [nameInput, setNameInput] = useState<string | null>(null)
+  const [failure, setFailure] = useState("")
+  const [saved, setSaved] = useState(false)
   if (error && !project) return <LoadFailed message={errorText(error)} retry={() => mutate()} />
   if (!project) return <Loading />
   return (
@@ -27,11 +31,44 @@ export function ProjectSettings() {
         <div className="cardbody">
           <label>
             プロジェクトの名前
-            <input value={project.name} readOnly aria-describedby="rename-note" />
+            <input
+              value={nameInput ?? project.name}
+              maxLength={50}
+              onChange={(event) => {
+                setNameInput(event.target.value)
+                setSaved(false)
+              }}
+              aria-describedby="rename-note"
+            />
           </label>
           <p className="sub" id="rename-note">
-            名前を変えることは、まだできません。ワークロードごとの CPU とメモリや環境変数は、ワークロードの画面で変えます。
+            画面に出す名前だけが変わります。ワークロードごとの CPU とメモリや環境変数は、ワークロードの画面で変えます。
           </p>
+          {failure && <ErrorLine>{failure}</ErrorLine>}
+          {saved && (
+            <p className="ok" role="status">
+              名前を変えました。
+            </p>
+          )}
+          <div>
+            <button
+              className="btn"
+              disabled={nameInput === null || !nameInput.trim() || nameInput.trim() === project.name}
+              onClick={async () => {
+                setFailure("")
+                try {
+                  await api.patch("/projects/" + projectId, { name: (nameInput ?? "").trim() })
+                  await refresh()
+                  setNameInput(null)
+                  setSaved(true)
+                } catch (caught) {
+                  setFailure(errorText(caught))
+                }
+              }}
+            >
+              名前を変える
+            </button>
+          </div>
         </div>
       </section>
       <section className="card">

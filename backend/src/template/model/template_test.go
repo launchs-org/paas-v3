@@ -266,3 +266,30 @@ func TestLoad_ボリュームのつなぎ先の下にファイルを置けない
 		test.Fatal("つなぎ先の下のファイルを断っていません")
 	}
 }
+
+// TestDefaultPlanとDescribe_作るものの中身とデータベースの印 は、入力が既定値のときの計画と、データベースの判断が、テンプレートの定義で決まることを確かめる。
+func TestDefaultPlanとDescribe_作るものの中身とデータベースの印(test *testing.T) {
+	registry, loadError := model.Load(templates.FS)
+	if loadError != nil {
+		test.Fatal(loadError)
+	}
+	for _, id := range registry.IDs() {
+		template, _ := registry.Get(id)
+		if _, planError := template.DefaultPlan(); planError != nil {
+			test.Errorf("%s: 既定値の計画を作れません: %v", id, planError)
+		}
+	}
+	for _, check := range []struct {
+		template, apply, workload string
+		database                  bool
+	}{{"wordpress", "blog", "db", true}, {"wordpress", "blog", "web", false}, {"wordpress", "second", "second-db", true}, {"wordpress", "second", "second-web", false},
+		{"wordpress", "", "other-db", false}, {"postgres", "", "db", true}, {"gitea", "g", "gitea", false}} {
+		name, database, found := registry.Describe(check.template, check.apply, check.workload)
+		if !found || name == "" || database != check.database {
+			test.Errorf("%+v: name=%q database=%v found=%v", check, name, database, found)
+		}
+	}
+	if _, _, found := registry.Describe("nothing", "", "db"); found {
+		test.Error("無いテンプレートは見つからないはずです")
+	}
+}

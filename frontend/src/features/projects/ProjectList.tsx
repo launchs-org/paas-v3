@@ -3,13 +3,14 @@
 // プロジェクトの一覧と、新しいプロジェクトを作る欄
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useState } from "react"
 import { Terms } from "@/components/Dialog"
 import { ErrorLine, LoadFailed, Loading } from "@/components/ui"
 import { api, errorText } from "@/lib/api"
 import { useApi, useRefresh } from "@/lib/hooks"
 import type { Project, Workload } from "@/lib/types"
+import { takeReturn } from "@/features/github/api"
 
 /** 一覧の 1 行。ワークロードを読んで、名前と数とようすを出す */
 function ProjectRow({ project }: { project: Project }) {
@@ -44,12 +45,20 @@ function ProjectRow({ project }: { project: Project }) {
 /** プロジェクト一覧の画面 */
 export function ProjectList() {
   const router = useRouter()
+  const returned = useSearchParams().get("github")
   const refresh = useRefresh()
   const { data, error, mutate } = useApi<{ items: Project[] }>("/projects")
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState("")
   const [failure, setFailure] = useState("")
   const [busy, setBusy] = useState(false)
+
+  // GitHub の許可から戻ってきたら、さっきの画面(プロジェクトの、リポジトリを選ぶ所)へ戻す
+  useEffect(() => {
+    if (!returned) return
+    const path = takeReturn()
+    if (path) router.replace(path + "?github=" + encodeURIComponent(returned))
+  }, [returned, router])
 
   const create = async () => {
     setBusy(true)
@@ -77,6 +86,15 @@ export function ProjectList() {
         <Terms items={[{ term: "project" }]} />
         <p className="sub">プロジェクトは、一緒に使うワークロード(動かすもの)のまとまりです。</p>
       </div>
+      {returned && (
+        <div className={returned === "connected" ? "notice" : "fail"} role="status">
+          {returned === "connected"
+            ? "GitHub につながりました。プロジェクトを開いて、「ワークロードを追加する」から、リポジトリを選べます。"
+            : returned === "denied"
+              ? "GitHub で許可されませんでした。もう一度つなぐときは、GitHub の画面で「許可」を押してください。"
+              : "GitHub につなげませんでした。もう一度試してください。"}
+        </div>
+      )}
       {adding && (
         <section className="card pad">
           <label>

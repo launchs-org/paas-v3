@@ -107,6 +107,12 @@ export interface Workload {
   internal_address: string
   problems: Problem[]
   created_at: string
+  /** どこから作ったか(作ったときの記録で決まる) */
+  origin: { kind: "image" | "template" | "github"; repository: string; template_id: string; template_name: string }
+  /** テンプレートの定義でデータベースとされたワークロードか */
+  database: boolean
+  /** 最後に反映が済んだ版を送った時刻(まだ反映が済んでいなければ null) */
+  last_reflected_at: string | null
 }
 
 /** 環境変数の入力(値を省くと今の値を残す) */
@@ -157,6 +163,8 @@ export interface WorkloadVersion {
   memory_mb: number
   current: boolean
   created_at: string
+  /** 1 つ前の版から何を変えたか(最初の版は空。値は含まない) */
+  changes: { kind: string; text: string }[]
 }
 
 /** ログ 1 行 */
@@ -272,12 +280,37 @@ export interface TemplateItem {
   summary: TemplateSummary
 }
 
+/** テンプレートが作るワークロード 1 つ(既定の大きさ。環境変数は名前だけ) */
+export interface TemplateWorkload {
+  name: string
+  cpu: number
+  memory_mb: number
+  env_names: string[]
+  file_paths: string[]
+  ports: Port[]
+  database: boolean
+}
+
+/** テンプレートが作るボリューム 1 つ(既定の容量) */
+export interface TemplateVolume {
+  name: string
+  size_mb: number
+}
+
 /** テンプレートの詳細 */
 export interface TemplateDetail extends TemplateItem {
   variables: TemplateVariable[]
   notes: string
   readme: string
   needs_name: boolean
+  workloads: TemplateWorkload[]
+  volumes: TemplateVolume[]
+}
+
+/** 「詳しい設定」(ワークロードごと、ボリュームごと。キーはテンプレートの中の名前) */
+export interface TemplateOverrides {
+  workloads: Record<string, { cpu?: number; memory_mb?: number; env?: { name: string; value: string }[]; files?: { path: string; content: string }[] }>
+  volumes: Record<string, { size_mb?: number }>
 }
 
 /** テンプレートを適用する要求 */
@@ -285,6 +318,7 @@ export interface ApplyTemplateRequest {
   template_id: string
   name?: string
   values?: Record<string, string>
+  overrides?: TemplateOverrides
 }
 
 /** 適用の手順 1 つ */

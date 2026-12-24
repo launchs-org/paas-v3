@@ -117,5 +117,5 @@ func (svc *WorkloadService) view(ctx context.Context, project model.Project, wor
 	if routeError != nil {
 		return View{}, runtime.ToAppError(routeError)
 	}
-	return svc.viewOf(ctx, workload, routes)
+	return svc.viewOf(ctx, project.ID, workload, routes)
 }

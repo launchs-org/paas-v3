@@ -1,21 +1,21 @@
 "use client"
 
 // 自分のコード(GitHub)から追加する、9 つの質問の画面(見本の wizard)。
-// 段階 3 の API ができるまでは「準備中」と書いて、押せなくする(API の呼び出しは ./api.ts だけ)。
+// GitHub につながっていなければ、つなぐ操作を出す。設定が無いときは、理由を書いて押せなくする(API の呼び出しは ./api.ts だけ)。
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import useSWR from "swr"
-import { Terms } from "@/components/Dialog"
+import { Terms, useDialogs } from "@/components/Dialog"
 import { publicUrl, useAppConfig } from "@/components/Providers"
-import { ComingSoon, ErrorLine, Loading, SizeBox } from "@/components/ui"
+import { ErrorLine, Loading, SizeBox } from "@/components/ui"
 import { errorText } from "@/lib/api"
-import { cpuOk, hostNameOk, memOk, parseEnvLines, pathOk, portOk } from "@/lib/format"
+import { cpuOk, hostNameOk, memOk, parseEnvLines, pathOk, portOk, workloadNameOk } from "@/lib/format"
 import { useProjectId } from "@/lib/project"
 import { FileEditor, filesBad, readDropped, type FileDraft } from "@/features/workloads/SpecFields"
 import { Stepper } from "@/features/workloads/Stepper"
-import { githubApi, type GithubSource } from "./api"
+import { githubApi, rememberReturn, type CreateLinkRequest } from "./api"
 
 /** 質問の見出し */
 const TITLES = [
@@ -51,6 +51,24 @@ function Choices<T extends string>({ value, options, onPick }: { value: T; optio
   )
 }
 
+/** ワークロードの名前に使える形にする(リポジトリの名前から作る初期値) */
+function nameFromRepo(repo: string): string {
+  const base = (repo.split("/")[1] ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^[^a-z]+/, "").replace(/-+$/, "")
+  return base.slice(0, 40) || "app"
+}
+
+/** 新しいボリュームの容量が、1024 の倍数で 1024 〜 5120 か */
+function mountSizeOk(value: string): boolean {
+  return /^[0-9]{1,4}$/.test(value) && Number(value) % 1024 === 0 && Number(value) >= 1024 && Number(value) <= 5120
+}
+
+/** GitHub から戻ってきたときの知らせ(?github=...)の文 */
+const RETURN_NOTES: Record<string, { text: string; good: boolean }> = {
+  connected: { text: "GitHub につながりました。リポジトリを選んでください。", good: true },
+  denied: { text: "GitHub で許可されませんでした。つなぐには、GitHub の画面で「許可」を押してください。", good: false },
+  error: { text: "GitHub につなげませんでした。もう一度試してください。直らないときは、時間をおいてからやり直してください。", good: false },
+}
+
 /** ボリュームの行 */
 interface MountDraft {
   kind: "new" | "old"
@@ -65,9 +83,15 @@ export function CodeWizard() {
   const projectId = useProjectId()
   const base = "/projects/" + projectId
   const config = useAppConfig()
-  const ready = githubApi.available
+  const dialogs = useDialogs()
+  const returned = useSearchParams().get("github")
+  const { data: status, error: statusError, mutate: reloadStatus } = useSWR("github-status", () => githubApi.status(), { refreshInterval: 0 })
+  const ready = !!status?.available && status.connected
   const [step, setStep] = useState(1)
   const [repo, setRepo] = useState("")
+  const [branch, setBranch] = useState("")
+  const [workloadName, setWorkloadName] = useState<string | null>(null)
+  const [connecting, setConnecting] = useState(false)
   const [folder, setFolder] = useState("/")
   const [build, setBuild] = useState<"dockerfile" | "railpack" | null>(null)
   const [hasEnv, setHasEnv] = useState<"yes" | "no">("no")
@@ -75,8 +99,8 @@ export function CodeWizard() {
   const [hasFiles, setHasFiles] = useState<"yes" | "no">("no")
   const [files, setFiles] = useState<FileDraft[]>([{ path: "", content: "" }])
   const [publish, setPublish] = useState<"yes" | "no">("yes")
-  const [port, setPort] = useState("8000")
-  const [host, setHost] = useState("")
+  const [portInput, setPortInput] = useState<string | null>(null)
+  const [host, setHost] = useState<string | null>(null)
   const [internal, setInternal] = useState<"yes" | "no">("no")
   const [protocol, setProtocol] = useState<"tcp" | "udp">("tcp")
   const [internalPort, setInternalPort] = useState("")
@@ -85,43 +109,67 @@ export function CodeWizard() {
   const [cpu, setCpu] = useState("0.25")
   const [memory, setMemory] = useState("256")
   const [failure, setFailure] = useState("")
-  const { data: repos, error: reposError } = useSWR(ready ? "github-repos" : null, () => githubApi.listRepos(), { refreshInterval: 0 })
-  const { data: folders } = useSWR(ready && repo ? ["github-folders", repo] : null, () => githubApi.listFolders(repo), { refreshInterval: 0 })
-  const hasDockerfile = folders?.find((item) => item.path === folder)?.dockerfile ?? false
+  const { data: repos, error: reposError } = useSWR(ready ? "github-repos" : null, () => githubApi.repos(), { refreshInterval: 0 })
+  const { data: source, error: sourceError } = useSWR(ready && repo ? ["github-source", repo, branch] : null, () => githubApi.source(repo, branch || undefined), { refreshInterval: 0 })
+  // 画面の「一番上(/)」は、backend では "."
+  const folders = (source?.folders ?? []).map((item) => ({ path: item.path === "." ? "/" : item.path, dockerfile: item.kinds.includes("Dockerfile") }))
+  const backendFolder = folder === "/" ? "." : folder
+  const dockerfilePath = (source?.dockerfiles ?? []).find((path) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ".") === backendFolder) ?? ""
+  const hasDockerfile = dockerfilePath !== ""
+  const exposedPort = dockerfilePath ? source?.ports[dockerfilePath] : undefined
+  const effectiveName = workloadName ?? nameFromRepo(repo)
+  const port = portInput ?? String(exposedPort ?? 8000)
   const buildKind = hasDockerfile ? (build ?? "dockerfile") : "railpack"
-  const hostName = host
+  const hostName = host ?? effectiveName
   const envBad = hasEnv === "yes" && parseEnvLines(env) === null
-  const mountsBad = mounts.some((mount, index) => !mount.path.trim() || mounts.findIndex((other) => other.path.trim() === mount.path.trim()) !== index || (mount.kind === "new" ? !/^[0-9]{1,4}$/.test(mount.size) : !mount.volume))
+  const mountsBad = mounts.some((mount, index) => !mount.path.trim() || !pathOk(mount.path.trim()) || mounts.findIndex((other) => other.path.trim() === mount.path.trim()) !== index || !mountSizeOk(mount.size))
   const blocked =
     !ready ||
-    (step === 1 && !repo) ||
+    (step === 1 && (!repo || !source)) ||
     (step === 5 && hasFiles === "yes" && filesBad(files)) ||
     (step === 6 && publish === "yes" && (!portOk(port) || !hostNameOk(hostName))) ||
     (step === 7 && internal === "yes" && !portOk(internalPort)) ||
     (step === 4 && envBad) ||
     (step === 8 && keep === "yes" && mountsBad) ||
-    (step === 9 && (!cpuOk(cpu) || !memOk(memory)))
+    (step === 9 && (!cpuOk(cpu) || !memOk(memory) || !workloadNameOk(effectiveName)))
 
   const submit = async () => {
     setFailure("")
-    const source: GithubSource = {
-      repo,
-      folder,
-      build: buildKind,
-      env: hasEnv === "yes" ? env : "",
-      files: hasFiles === "yes" ? files : [],
-      publicName: publish === "yes" ? hostName : null,
-      port,
-      internal: internal === "yes" ? { protocol, port: internalPort } : null,
-      volumes: keep === "yes" ? mounts.map((mount) => ({ kind: mount.kind, sizeMb: mount.size, volume: mount.volume, path: mount.path.trim() })) : [],
-      cpu,
-      memoryMb: memory,
+    const request: CreateLinkRequest = {
+      repository: repo,
+      branch: source?.branch ?? branch,
+      name: effectiveName,
+      folder: backendFolder,
+      method: buildKind,
+      ...(buildKind === "dockerfile" ? { dockerfile: dockerfilePath } : {}),
+      env: hasEnv === "yes" ? (parseEnvLines(env) ?? []) : [],
+      files: hasFiles === "yes" ? files.filter((file) => file.path) : [],
+      public: publish === "yes" ? { port: Number(port), host: hostName } : null,
+      internal: internal === "yes" ? { port: Number(internalPort), protocol } : null,
+      data: keep === "yes" ? mounts.map((mount) => ({ path: mount.path.trim(), size_mb: Number(mount.size) })) : [],
+      cpu: Number(cpu),
+      memory_mb: Number(memory),
+      auto_update: true,
     }
     try {
-      const created = await githubApi.create(projectId, source)
-      router.push(base + "/workloads/" + created.workloadId)
+      const link = await githubApi.create(projectId, request)
+      router.push(base + "/add/code/" + link.id)
     } catch (caught) {
       setFailure(errorText(caught))
+    }
+  }
+
+  /** GitHub の許可の画面へ移る。戻ってきたとき、この画面に戻れるように、戻り先を覚えておく */
+  const connect = async () => {
+    setConnecting(true)
+    setFailure("")
+    try {
+      const url = await githubApi.authorize()
+      rememberReturn(base + "/add/code")
+      window.location.assign(url)
+    } catch (caught) {
+      setFailure(errorText(caught))
+      setConnecting(false)
     }
   }
 
@@ -133,30 +181,91 @@ export function CodeWizard() {
         steps={SHORT.concat(["準備中", "追加完了"]).map((title, index) => ({ title, answer: index === 0 ? repo : "", go: index < 9 && index + 1 < step ? () => setStep(index + 1) : undefined }))}
         current={step}
       />
-      {!ready && (
-        <ComingSoon title="GitHub との連携">
-          使えるようになったら、リポジトリを選んで、質問に答えるだけで公開できます。いまは、イメージの名前かテンプレートから追加してください。
-        </ComingSoon>
+      {returned && RETURN_NOTES[returned] && (
+        <div className={RETURN_NOTES[returned].good ? "notice" : "fail"} role={RETURN_NOTES[returned].good ? "status" : "alert"}>
+          {RETURN_NOTES[returned].text}
+        </div>
       )}
       <div className="wizard">
-        <fieldset disabled={!ready} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <fieldset disabled={!ready && step > 1} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <section className="card pad question">
             <div className="lbl">質問 {step} / 9</div>
             <h2 className="qtitle">{TITLES[step - 1]}</h2>
             {step === 1 && (
               <>
                 <Terms items={[{ term: "repo" }]} />
-                <p className="sub">GitHub のあなたのリポジトリです。</p>
-                {ready && !repos && !reposError && <Loading />}
-                {reposError && <ErrorLine>{errorText(reposError)}</ErrorLine>}
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {(repos ?? []).map((item) => (
-                    <button key={item.fullName} className="choice" aria-pressed={repo === item.fullName} onClick={() => { setRepo(item.fullName); setFolder("/"); setBuild(null) }}>
-                      <span aria-hidden="true" className="dot" />
-                      <strong>{item.fullName}</strong>
-                    </button>
-                  ))}
-                </div>
+                {!status && !statusError && <Loading />}
+                {statusError && <ErrorLine>{errorText(statusError)}</ErrorLine>}
+                {status && !status.available && (
+                  <div className="notice" role="status">
+                    <strong>この PaaS では、GitHub との連携が設定されていません。</strong>
+                    <p className="sub">管理する人が、GitHub の OAuth の設定(GITHUB_CLIENT_ID など)を入れると使えるようになります。それまでは、イメージの名前かテンプレートから追加してください。</p>
+                  </div>
+                )}
+                {status?.available && !status.connected && (
+                  <div className="panel">
+                    <p>GitHub のリポジトリを選ぶには、まず GitHub とつなぎます。GitHub の画面で、このサービスに許可を出してください。</p>
+                    <p className="sub">許可すると、公開のリポジトリの一覧を読み、自動更新用のファイルを 1 つ追加できます。許可は、あとから GitHub の設定で取り消せます。</p>
+                    <div>
+                      <button className="btn primary" disabled={connecting} onClick={connect}>
+                        GitHub につなぐ
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {ready && (
+                  <>
+                    <p className="sub">GitHub の {status?.login} さんのリポジトリです。(公開のリポジトリだけ選べます)</p>
+                    {!repos && !reposError && <Loading />}
+                    {reposError && <ErrorLine>{errorText(reposError)}</ErrorLine>}
+                    {repos && repos.length === 0 && <p className="notice">書き込める公開のリポジトリが見つかりませんでした。</p>}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {(repos ?? []).map((item) => (
+                        <button key={item.full_name} className="choice" aria-pressed={repo === item.full_name} disabled={item.archived} onClick={() => { setRepo(item.full_name); setBranch(""); setFolder("/"); setBuild(null); setWorkloadName(null) }}>
+                          <span aria-hidden="true" className="dot" />
+                          <span>
+                            <strong>{item.full_name}</strong>
+                            <br />
+                            <span className="sub">{item.archived ? "アーカイブされているので選べません" : "ブランチ " + item.default_branch}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    {repo && !source && !sourceError && <Loading text="リポジトリの中を読んでいます..." />}
+                    {sourceError && <ErrorLine>{errorText(sourceError)}</ErrorLine>}
+                    {source && source.branches.length > 1 && (
+                      <div>
+                        <div className="lbl">どのブランチを動かしますか?</div>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          {source.branches.map((name) => (
+                            <button key={name} className="btn chip" aria-pressed={source.branch === name} onClick={() => { setBranch(name); setFolder("/"); setBuild(null) }}>
+                              {name}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="sub">このブランチへ push するたびに、自動で入れ替わります。</p>
+                      </div>
+                    )}
+                    <div>
+                      <button
+                        className="link"
+                        onClick={async () => {
+                          const ok = await dialogs.confirm({ title: "GitHub との接続を解除しますか?", body: "作ったワークロードは、そのまま動き続けます。自動更新は、つなぎ直すまで止まります。", label: "解除する" })
+                          if (!ok) return
+                          try {
+                            await githubApi.disconnect()
+                            setRepo("")
+                            await reloadStatus()
+                          } catch (caught) {
+                            await dialogs.alert("解除できませんでした", errorText(caught))
+                          }
+                        }}
+                      >
+                        GitHub との接続を解除する
+                      </button>
+                    </div>
+                  </>
+                )}
               </>
             )}
             {step === 2 && (
@@ -164,7 +273,7 @@ export function CodeWizard() {
                 <p className="sub">アプリのコードがあるフォルダを選びます。</p>
                 <div className="tree">
                   <div className="treehead">{repo}</div>
-                  {(folders ?? []).map((item) => (
+                  {folders.map((item) => (
                     <button key={item.path} className="row" aria-pressed={folder === item.path} onClick={() => { setFolder(item.path); setBuild(null) }}>
                       <span aria-hidden="true" className="dot" />
                       <span>{item.path === "/" ? "一番上(/)" : item.path}</span>
@@ -225,19 +334,19 @@ export function CodeWizard() {
                     </p>
                     <label>
                       どのポートで待ち受けていますか?
-                      <input className="short" inputMode="numeric" value={port} onChange={(event) => setPort(event.target.value.trim())} />
+                      <input className="short" inputMode="numeric" value={port} onChange={(event) => setPortInput(event.target.value.trim())} />
                     </label>
                     {!portOk(port) && <ErrorLine>1 〜 65535 の数字を入れてください。</ErrorLine>}
                     <label>
                       公開 URL
                       <span className="domain">
                         <span>{config.scheme}://</span>
-                        <input aria-label="ドメインの前の部分" value={host} onChange={(event) => setHost(event.target.value.trim().toLowerCase())} />
+                        <input aria-label="ドメインの前の部分" value={hostName} onChange={(event) => setHost(event.target.value.trim().toLowerCase())} />
                         <span>{"-run." + config.appDomain}</span>
                       </span>
                     </label>
-                    {host && !hostNameOk(host) && <ErrorLine>小文字の英数字とハイフンだけ使えます(先頭と末尾はハイフン以外)</ErrorLine>}
-                    {hostNameOk(host) && <p className="sub">{publicUrl(config, host)}</p>}
+                    {!hostNameOk(hostName) && <ErrorLine>小文字の英数字とハイフンだけ使えます(先頭と末尾はハイフン以外)</ErrorLine>}
+                    {hostNameOk(hostName) && <p className="sub">{publicUrl(config, hostName)}</p>}
                   </div>
                 )}
               </>
@@ -305,6 +414,11 @@ export function CodeWizard() {
             )}
             {step === 9 && (
               <>
+                <label>
+                  ワークロードの名前
+                  <input value={effectiveName} onChange={(event) => setWorkloadName(event.target.value.trim().toLowerCase())} />
+                </label>
+                {!workloadNameOk(effectiveName) && <ErrorLine>小文字の英字で始めて、英数字とハイフンで入れてください。</ErrorLine>}
                 <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => { setCpu(nextCpu); setMemory(nextMemory) }} />
                 <div style={{ overflowX: "auto" }}>
                   <table>
@@ -317,7 +431,7 @@ export function CodeWizard() {
                     </thead>
                     <tbody>
                       {[
-                        ["リポジトリ", repo],
+                        ["リポジトリ", repo + "(ブランチ " + (source?.branch ?? branch) + ")"],
                         ["フォルダ", folder === "/" ? "一番上(/)" : folder],
                         ["組み立て方", buildKind === "railpack" ? "おまかせ(Railpack)" : "Dockerfile"],
                         [".env", hasEnv === "yes" ? (parseEnvLines(env)?.length ?? 0) + " 件" : "なし"],

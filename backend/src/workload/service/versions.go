@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
@@ -23,6 +26,9 @@ type Version struct {
 	Current bool `json:"current"`
 	// CreatedAt は、この版を作った時刻。
 	CreatedAt time.Time `json:"created_at"`
+	// Changes は、1 つ前の版から何を変えたか(イメージ、CPU、メモリ、環境変数の名前、設定ファイルの場所、ポート、ボリューム)。
+	// 環境変数の値と設定ファイルの中身は含めない。最初の版は空。
+	Changes []model.Change `json:"changes"`
 }
 
 // Versions は、反映した版を新しい方から返す(「履歴」タブ)。
@@ -35,16 +41,85 @@ func (svc *WorkloadService) Versions(ctx context.Context, userID string, project
 	if listError != nil {
 		return nil, runtime.ToAppError(listError)
 	}
+	ascending := slices.Clone(specs)
+	slices.SortFunc(ascending, func(left runtime.Spec, right runtime.Spec) int { return left.Version - right.Version })
+	snapshots := map[int]model.Snapshot{}
+	for _, spec := range ascending {
+		snapshots[spec.Version] = svc.snapshotOf(ctx, workload.ID, spec)
+	}
 	versions := make([]Version, 0, len(specs))
 	for _, spec := range specs {
-		version := Version{Version: spec.Version, Image: spec.Image, Current: spec.Version == workload.SpecVersion, CreatedAt: spec.CreatedAt}
+		version := Version{Version: spec.Version, Image: spec.Image, Current: spec.Version == workload.SpecVersion, CreatedAt: spec.CreatedAt, Changes: []model.Change{}}
 		if spec.Resources != nil {
 			version.CPU = model.MillisToCores(spec.Resources.CPUMillis)
 			version.MemoryMB = spec.Resources.MemoryMiB
 		}
+		if previous, found := previousOf(ascending, spec.Version); found {
+			version.Changes = model.DescribeChanges(snapshots[previous.Version], snapshots[spec.Version])
+		}
 		versions = append(versions, version)
 	}
 	return versions, nil
+}
+
+// previousOf は、昇順に並べた版の中で、指定の版の 1 つ前の版を返す(最初の版なら無い)。
+func previousOf(ascending []runtime.Spec, version int) (runtime.Spec, bool) {
+	var previous runtime.Spec
+	found := false
+	for _, spec := range ascending {
+		if spec.Version >= version {
+			break
+		}
+		previous, found = spec, true
+	}
+	return previous, found
+}
+
+// snapshotOf は、版を比べるための中身を作る。runtime が返す名前と場所に加え、暗号化して持っている控えが読めれば、値の書きかえも分かるように値を持つ(値は文に出さない)。
+func (svc *WorkloadService) snapshotOf(ctx context.Context, workloadID string, spec runtime.Spec) model.Snapshot {
+	snapshot := model.Snapshot{Image: spec.Image, Env: map[string]string{}, Files: map[string]string{}}
+	if spec.Resources != nil {
+		snapshot.CPUMillis, snapshot.MemoryMB = spec.Resources.CPUMillis, spec.Resources.MemoryMiB
+	}
+	for _, env := range spec.Env {
+		snapshot.Env[env.Name] = ""
+	}
+	for _, file := range spec.Files {
+		snapshot.Files[file.Path] = ""
+	}
+	for _, port := range spec.Ports {
+		snapshot.Ports = append(snapshot.Ports, fmt.Sprintf("%s %d/%s", port.Name, port.Port, port.Protocol))
+	}
+	for _, mount := range spec.Mounts {
+		snapshot.Mounts = append(snapshot.Mounts, mount.Volume+"("+mount.Path+")")
+	}
+	if saved, readable := svc.savedSpec(ctx, workloadID, spec.Version); readable {
+		for _, env := range saved.Env {
+			snapshot.Env[env.Name] = env.Value
+		}
+		for _, file := range saved.Files {
+			snapshot.Files[file.Path] = file.Content
+		}
+		snapshot.ValuesKnown = true
+	}
+	return snapshot
+}
+
+// savedSpec は、暗号化して持っている控えの Spec を読む。無い、読めない、のときは false(値の比べを諦めるだけで、エラーにしない)。
+func (svc *WorkloadService) savedSpec(ctx context.Context, workloadID string, version int) (runtime.SpecInput, bool) {
+	sealed, loadError := svc.store.LoadSpec(ctx, workloadID, version)
+	if loadError != nil {
+		return runtime.SpecInput{}, false
+	}
+	plain, openError := svc.box.Open(sealed)
+	if openError != nil {
+		return runtime.SpecInput{}, false
+	}
+	var spec runtime.SpecInput
+	if json.Unmarshal(plain, &spec) != nil {
+		return runtime.SpecInput{}, false
+	}
+	return spec, true
 }
 
 // Rollback は、古い版に戻す。新しい版は作らず、今の版をその番号に向け直す。大きさが変わるので、上限を確かめる。

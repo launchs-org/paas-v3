@@ -4,6 +4,7 @@
 
 import { createContext, useContext, type ReactNode } from "react"
 import useSWR, { SWRConfig } from "swr"
+import { api } from "@/lib/api"
 import { DialogProvider } from "./Dialog"
 
 /** 公開 URL の組み立てに要る設定 */
@@ -26,7 +27,8 @@ export function publicUrl(config: AppConfig, name: string): string {
 
 /** 設定を 1 回だけ読んで配る */
 function ConfigLoader({ children }: { children: ReactNode }) {
-  const { data } = useSWR<AppConfig>("/config", (url: string) => fetch(url).then((response) => response.json()), {
+  // backend の /auth/config が、公開 URL の組み立て方を返す(画面に同じ設定を二重に持たない)
+  const { data } = useSWR<AppConfig>("/api/v1/auth/config", () => api.get<{ app_domain: string; url_scheme: string }>("/auth/config").then((config) => ({ appDomain: config.app_domain, scheme: config.url_scheme })), {
     revalidateOnFocus: false,
     refreshInterval: 0,
   })

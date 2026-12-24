@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Terms } from "@/components/Dialog"
 import { LoadFailed, Loading, StatusBadge } from "@/components/ui"
 import { errorText } from "@/lib/api"
+import { ago, originText } from "@/lib/format"
 import { useProject, useWorkloads } from "@/lib/project"
 
 /** ワークロードの一覧の画面 */
@@ -46,7 +47,7 @@ export function WorkloadList() {
                   <th scope="col">状態</th>
                   <th scope="col">公開 URL</th>
                   <th scope="col">中身</th>
-                  <th scope="col">スペックの版</th>
+                  <th scope="col">最後の反映</th>
                 </tr>
               </thead>
               <tbody>
@@ -73,8 +74,8 @@ export function WorkloadList() {
                         "外には公開していません"
                       )}
                     </td>
-                    <td style={{ overflowWrap: "anywhere" }}>{workload.image}</td>
-                    <td>{"v" + workload.spec_version + (workload.reflected ? "" : "(反映中)")}</td>
+                    <td style={{ overflowWrap: "anywhere" }}>{originText(workload)}</td>
+                    <td>{workload.reflected ? ago(workload.last_reflected_at) || "-" : "反映しています"}</td>
                   </tr>
                 ))}
               </tbody>

@@ -33,6 +33,7 @@ func (svc *WorkloadService) List(ctx context.Context, userID string, projectID s
 	for _, workload := range workloads {
 		byID[workload.ID] = workload
 	}
+	origins := svc.originsOf(ctx, project.ID)
 	views := make([]View, 0, len(entries))
 	for _, entry := range entries {
 		workload, found := byID[entry.ID]
@@ -43,7 +44,7 @@ func (svc *WorkloadService) List(ctx context.Context, userID string, projectID s
 			}
 			continue
 		}
-		view, viewError := svc.viewOf(ctx, workload, routes)
+		view, viewError := svc.viewWith(ctx, workload, routes, origins)
 		if viewError != nil {
 			return nil, viewError
 		}
