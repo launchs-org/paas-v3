@@ -57,6 +57,15 @@ function TabIcon({ name }: { name: string }) {
           <path d="M3 11 12 4l9 7v9h-6v-6H9v6H3Z" />
         </svg>
       )
+    case "diagram":
+      return (
+        <svg {...common}>
+          <rect x="3" y="9" width="6" height="6" />
+          <rect x="15" y="3" width="6" height="6" />
+          <rect x="15" y="15" width="6" height="6" />
+          <path d="M9 12h3V6h3M12 12v6h3" />
+        </svg>
+      )
     case "apps":
       return (
         <svg {...common}>
@@ -121,6 +130,7 @@ function TabIcon({ name }: { name: string }) {
 /** プロジェクトの中のメニュー */
 const PROJECT_TABS = [
   { key: "", label: "ワークロード", icon: "apps" },
+  { key: "/diagram", label: "構成図", icon: "diagram" },
   { key: "/volumes", label: "ボリューム", icon: "volumes" },
   { key: "/services", label: "サービス", icon: "services" },
   { key: "/routes", label: "ルート", icon: "routes" },
