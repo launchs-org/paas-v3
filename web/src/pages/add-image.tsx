@@ -4,47 +4,77 @@ import { useRouter } from '@/lib/router'
 import { useParams } from '@/lib/router'
 import { useState } from 'react'
 import { Field, SizePicker, TermLink, Toggle } from '@/components/launchs/controls'
-import { NoticeDialog } from '@/components/launchs/dialog'
 import { Callout, Card, PageHeader, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { CURRENT_PROJECT_ID, DOMAIN_SUFFIX, workloads } from '@/lib/mock'
-import { cn, randomSuffix } from '@/lib/utils'
+import { api, errorText } from '@/api/client'
+import { useApi, useRefresh } from '@/api/hooks'
+import { ALIAS_PATTERN, routeApi } from '@/api/routes'
+import { useAuthConfig, useHostSuffix } from '@/api/session'
+import type { Workload } from '@/api/types'
+import { workloadNameOk } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
-const NAME = /^[a-z0-9][a-z0-9-]{1,31}$/
 const ENV_NAME = /^[A-Z_][A-Z0-9_]*$/
 
 export default function AddImagePage() {
-  const params = useParams<{ id: string }>()
-  const projectId = params?.id ?? CURRENT_PROJECT_ID
+  const projectId = useParams<{ id: string }>().id as string
   const router = useRouter()
+  const base = `/projects/${projectId}`
+  const refresh = useRefresh(projectId)
+  const suffix = useHostSuffix()
+  const scheme = useAuthConfig().data?.url_scheme ?? 'https'
+  const workloads = useApi<{ items: Workload[] }>(base + '/workloads').data?.items ?? []
 
   const [name, setName] = useState('')
   const [image, setImage] = useState('')
   const [port, setPort] = useState('')
   const [publish, setPublish] = useState(true)
-  const [hostName, setHostName] = useState(`${`app-${randomSuffix(4)}`}`)
+  const [hostName, setHostName] = useState('')
   const [cpu, setCpu] = useState(0.25)
   const [memoryMb, setMemoryMb] = useState(256)
   const [envs, setEnvs] = useState<{ name: string; value: string }[]>([])
   const [touched, setTouched] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [done, setDone] = useState(false)
+  const [failure, setFailure] = useState('')
+  // ワークロードは作れたが URL が作れなかったときは、二重に作らないように覚えておく。
+  const [created, setCreated] = useState<Workload | null>(null)
 
   const portNum = Number(port)
   const nameError =
-    name.trim() === '' ? '名前を入れてください。' : !NAME.test(name.trim()) ? '英小文字と数字、ハイフンで 2〜32 文字にしてください。' : workloads.some((w) => w.name === name.trim()) ? '同じ名前のワークロードがすでにあります。' : ''
+    name.trim() === '' ? '名前を入れてください。' : !workloadNameOk(name.trim()) ? '英小文字で始めて、英数字とハイフンで入れてください。' : !created && workloads.some((w) => w.name === name.trim()) ? '同じ名前のワークロードがすでにあります。' : ''
   const imageError = image.trim() === '' ? 'イメージの名前を入れてください。' : /\s/.test(image.trim()) ? 'イメージの名前に空白は入れられません。' : ''
   const portError = port.trim() !== '' && (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) ? '1〜65535 の数字で入れてください。' : ''
-  const hostError = publish ? (hostName.trim() === '' ? '公開 URL の名前を入れてください。' : !/^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/.test(hostName.trim()) ? '英小文字と数字、ハイフンで 3〜32 文字にしてください。' : '') : ''
-  const hasError = Boolean(nameError || imageError || portError || hostError)
+  const publishes = publish && port.trim() !== ''
+  const alias = hostName.trim()
+  const hostError = publishes && alias !== '' && !ALIAS_PATTERN.test(alias) ? '英小文字と数字、ハイフンで入れてください(先頭と末尾はハイフン以外)。' : ''
+  const envError = envs.some((env) => env.name.trim() === '' ? env.value !== '' : !ENV_NAME.test(env.name.trim()))
+  const hasError = Boolean(nameError || imageError || portError || hostError || envError)
 
   async function submit() {
     setTouched(true)
     if (hasError || submitting) return
     setSubmitting(true)
-    await new Promise((resolve) => setTimeout(resolve, 900))
-    setSubmitting(false)
-    setDone(true)
+    setFailure('')
+    try {
+      const workload =
+        created ??
+        (await api.post<Workload>(base + '/workloads', {
+          name: name.trim(),
+          image: image.trim(),
+          cpu,
+          memory_mb: memoryMb,
+          env: envs.filter((env) => env.name.trim() !== '').map((env) => ({ name: env.name.trim(), value: env.value })),
+          ports: port.trim() === '' ? [] : [{ name: 'http', port: portNum, protocol: 'http' }],
+        }))
+      setCreated(workload)
+      if (publishes) await routeApi(projectId).create({ path: '/', workload_id: workload.id, port: 'http', alias })
+      await refresh()
+      router.push(`${base}/workloads/${workload.id}`)
+    } catch (caught) {
+      await refresh()
+      setFailure(errorText(caught))
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -114,30 +144,25 @@ export default function AddImagePage() {
                 <Toggle checked={publish} onChange={setPublish} label="外に公開する" />
                 外に公開する
               </label>
-              {publish && (
+              {publishes && (
                 <div>
+                  <p className="mb-1.5 text-[11.5px] leading-relaxed text-muted-foreground">URL は自動で決まります。好きな名前の URL も足せます(任意)。</p>
                   <div className="flex items-center gap-1.5">
+                    <span className="shrink-0 font-mono text-[11.5px] text-muted-foreground">{scheme}://</span>
                     <input
-                      aria-label="公開 URL の名前"
+                      aria-label="好きな名前の URL"
                       value={hostName}
                       spellCheck={false}
-                      onChange={(e) => setHostName(e.target.value)}
-                      className={cn(inputClass, 'h-8 font-mono text-[12px]')}
+                      placeholder="好きな名前"
+                      onChange={(e) => setHostName(e.target.value.toLowerCase())}
+                      className={cn(inputClass, 'h-8 min-w-0 font-mono text-[12px]')}
                     />
-                    <span className="shrink-0 font-mono text-[11.5px] text-muted-foreground">.{DOMAIN_SUFFIX}</span>
-                    <button
-                      type="button"
-                      aria-label="別のランダムな名前にする"
-                      title="別のランダムな名前にする"
-                      onClick={() => setHostName(`app-${randomSuffix(4)}`)}
-                      className="grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-subtle hover:text-foreground"
-                    >
-                      <LoaderCircle className="size-3.5 ls-spin" aria-hidden style={{ animation: 'none' }} />
-                    </button>
                   </div>
-                  {touched && hostError && <p className="mt-1.5 text-[12px] text-danger">{hostError}</p>}
+                  <p className="mt-1 truncate font-mono text-[11.5px] text-muted-foreground">{suffix}</p>
+                  {hostError && <p className="mt-1.5 text-[12px] text-danger">{hostError}</p>}
                 </div>
               )}
+              {publish && !publishes && <p className="text-[11.5px] text-muted-foreground">公開するには、ポートを入れてください。</p>}
             </div>
           </div>
 
@@ -204,6 +229,13 @@ export default function AddImagePage() {
           </Callout>
         </Card>
 
+        {failure && (
+          <p role="alert" className="mt-3 text-[12.5px] text-danger">
+            {created ? 'ワークロードは作れましたが、公開 URL を作れませんでした。' : ''}
+            {failure}
+          </p>
+        )}
+
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <Link
             href={`/projects/${projectId}/add`}
@@ -218,23 +250,6 @@ export default function AddImagePage() {
         </div>
       </form>
 
-      <NoticeDialog
-        open={done}
-        onOpenChange={(open) => {
-          if (!open) router.push(`/projects/${projectId}`)
-        }}
-        title="追加を受け付けました"
-        closeLabel="構成図を見る"
-      >
-        <span className="font-mono">{name.trim()}</span> を起動しています。
-        {publish && (
-          <>
-            {' '}
-            公開 URL は <span className="font-mono">https://{hostName.trim()}.{DOMAIN_SUFFIX}</span> です。
-          </>
-        )}{' '}
-        起動が終わると、構成図で「稼働中」に変わります。
-      </NoticeDialog>
     </div>
   )
 }

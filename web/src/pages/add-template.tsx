@@ -1,119 +1,121 @@
 import { ArrowLeft, Check, Eye, EyeOff, LoaderCircle, RefreshCw } from 'lucide-react'
 import { Link } from '@/lib/router'
-import { useParams, useRouter } from '@/lib/router'
-import { useEffect, useMemo, useState } from 'react'
+import { useParams, useRouter, useSearchParams } from '@/lib/router'
+import { useState } from 'react'
 import { CopyButton, Field, Select, Toggle } from '@/components/launchs/controls'
 import { EmptyState, Mono, TableWrap, Td, Th, inputClass } from '@/components/launchs/ui'
 import { Button, buttonClass } from '@/components/ui/button'
-import { DOMAIN_SUFFIX, templateDetail } from '@/lib/mock'
-import type { TemplateVariable } from '@/lib/types'
+import { api, errorText } from '@/api/client'
+import { useApi, useRefresh } from '@/api/hooks'
+import { ALIAS_PATTERN } from '@/api/routes'
+import { useAuthConfig, useHostSuffix } from '@/api/session'
+import type { ApplyStep, Route, Service, TemplateApply, TemplateApplyValues, TemplateDetail, TemplateOverrides, TemplateVariable, Workload } from '@/api/types'
 import { cn, formatSize, randomSuffix } from '@/lib/utils'
-
-type Stage = 'confirm' | 'applying' | 'done'
 
 const STEPS = ['選ぶ', '確かめる', '準備中', '追加完了']
 
-function randomPassword(length: number) {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-  let out = ''
-  for (let i = 0; i < length; i += 1) out += chars[Math.floor(Math.random() * chars.length)]
-  return out
-}
+const PATTERNS_HINT = '使えない文字か、形が合いません。'
 
 export default function TemplateConfirmPage() {
   const params = useParams<{ id: string; tid: string }>()
+  const projectId = params.id as string
+  const tid = params.tid as string
   const router = useRouter()
-  const projectId = params?.id ?? 'prj-attendance'
-  const tid = params?.tid ?? ''
-  const detail = useMemo(() => templateDetail(tid), [tid])
+  const base = `/projects/${projectId}`
+  // 適用の番号は URL に持つ。再読み込みしても、進み具合の画面に戻れる。
+  const applyId = useSearchParams().get('apply') ?? ''
+  const refresh = useRefresh(projectId)
+  const suffix = useHostSuffix()
+  const scheme = useAuthConfig().data?.url_scheme ?? 'https'
+  const { data: detail, error } = useApi<TemplateDetail>('/templates/' + tid, { refreshInterval: 0 })
+  const routes = useApi<{ items: Route[] }>(base + '/routes').data?.items ?? []
 
-  const [stage, setStage] = useState<Stage>('confirm')
   const [values, setValues] = useState<Record<string, string>>({})
-  const [autoValues, setAutoValues] = useState<Record<string, string>>({})
-  const [generated, setGenerated] = useState<Record<string, boolean>>({})
-  const [hostName, setHostName] = useState(`${params?.tid ?? 'app'}-run`)
+  const [own, setOwn] = useState<Record<string, boolean>>({})
+  const [nameInput, setNameInput] = useState<string | null>(null)
+  const [randomPart, setRandomPart] = useState(() => randomSuffix(4))
   const [sizes, setSizes] = useState<Record<string, { cpu: number; memory_mb: number }>>({})
   const [volumeSizes, setVolumeSizes] = useState<Record<string, number>>({})
   const [touched, setTouched] = useState(false)
-  const [doneCount, setDoneCount] = useState(0)
-  const [showPasswords, setShowPasswords] = useState(false)
-
-  useEffect(() => {
-    if (!detail) return
-    const initial: Record<string, string> = {}
-    const auto: Record<string, string> = {}
-    const gen: Record<string, boolean> = {}
-    detail.variables.forEach((variable) => {
-      if (variable.type === 'password' && variable.generate) {
-        auto[variable.name] = randomPassword(variable.length ?? 20)
-        gen[variable.name] = true
-        initial[variable.name] = ''
-      } else {
-        initial[variable.name] = variable.default ?? ''
-        gen[variable.name] = false
-      }
-    })
-    setValues(initial)
-    setAutoValues(auto)
-    setGenerated(gen)
-    setSizes(Object.fromEntries(detail.workloads.map((w) => [w.name, { cpu: w.cpu, memory_mb: w.memory_mb }])))
-    setVolumeSizes(Object.fromEntries(detail.volumes.map((v) => [v.name, v.size_mb])))
-  }, [detail])
-
-  const steps = useMemo(() => {
-    if (!detail) return []
-    const list: { group: string; name: string }[] = []
-    detail.volumes.forEach((volume) => list.push({ group: '準備', name: `ボリューム ${volume.name} を作る` }))
-    detail.workloads.forEach((workload) => list.push({ group: '起動', name: `${workload.name} を起動する` }))
-    list.push({ group: 'ネットワーク', name: '公開 URL をつなぐ' })
-    return list
-  }, [detail])
-
-  useEffect(() => {
-    if (stage !== 'applying') return
-    if (doneCount >= steps.length) {
-      const timer = window.setTimeout(() => setStage('done'), 500)
-      return () => window.clearTimeout(timer)
-    }
-    const timer = window.setTimeout(() => setDoneCount((n) => n + 1), 650)
-    return () => window.clearTimeout(timer)
-  }, [stage, doneCount, steps.length])
+  const [submitting, setSubmitting] = useState(false)
+  const [failure, setFailure] = useState('')
 
   if (!detail) {
     return (
       <div className="mx-auto max-w-[760px] px-4 py-10 lg:px-6">
-        <EmptyState title="テンプレートが見つかりません。" description="追加の最初から選び直してください。" />
+        <EmptyState title={error ? errorText(error) : '読み込んでいます...'} />
       </div>
     )
   }
 
+  const hostName = nameInput ?? `${detail.id}-${randomPart}`
+  const valueOf = (variable: TemplateVariable) => values[variable.name] ?? variable.default ?? ''
+  // 自動で作れるパスワードは、自分で決めると選んだときだけ送る。
+  const generatedOf = (variable: TemplateVariable) => variable.type === 'password' && variable.generate && !own[variable.name]
+
   function variableError(variable: TemplateVariable): string {
-    const value = values[variable.name] ?? ''
-    if (generated[variable.name]) return ''
+    const value = valueOf(variable)
+    if (generatedOf(variable)) return ''
     if (variable.type === 'string') {
       if (value.trim() === '') return '入れてください。'
+      if (variable.pattern && !new RegExp(variable.pattern).test(value)) return PATTERNS_HINT
+      if (variable.min_length && value.length < variable.min_length) return `${variable.min_length} 文字以上で入れてください。`
       if (variable.max_length && value.length > variable.max_length) return `${variable.max_length} 文字までにしてください。`
-      return ''
     }
     if (variable.type === 'integer') {
       const num = Number(value)
       if (value.trim() === '' || !Number.isInteger(num)) return '数字で入れてください。'
       if (variable.min !== undefined && num < variable.min) return `${variable.min} 以上にしてください。`
       if (variable.max !== undefined && num > variable.max) return `${variable.max} 以下にしてください。`
-      return ''
     }
-    if (variable.type === 'password') {
-      if (value.length < (variable.min_length ?? 12)) return `${variable.min_length ?? 12} 文字以上で入れてください。`
-      return ''
-    }
+    if (variable.type === 'password' && value.length < (variable.min_length ?? 12)) return `${variable.min_length ?? 12} 文字以上で入れてください。`
     return ''
   }
 
-  const hasErrors = detail.variables.some((variable) => variableError(variable) !== '')
-  const host = `${hostName.trim()}.${DOMAIN_SUFFIX}`
-  const firstWorkload = detail.workloads[0]
-  const internalAddress = firstWorkload ? `${firstWorkload.name}.attendance.cluster.local:${firstWorkload.ports[0]?.port ?? 80}` : '—'
-  const stageIndex = STEPS.indexOf(stage === 'confirm' ? '確かめる' : stage === 'applying' ? '準備中' : '追加完了')
+  const nameError = !detail.needs_name
+    ? ''
+    : !ALIAS_PATTERN.test(hostName)
+      ? '小文字の英数字とハイフンで入れてください(先頭と末尾はハイフン以外)。'
+      : !applyId && routes.some((route) => route.name === hostName)
+        ? 'この名前はすでに使われています。'
+        : ''
+  const volumeError = detail.volumes.some((volume) => {
+    const size = volumeSizes[volume.name] ?? volume.size_mb
+    return !Number.isInteger(size) || size % 1024 !== 0 || size < 1024
+  })
+  const hasErrors = Boolean(nameError) || volumeError || detail.variables.some((variable) => variableError(variable) !== '')
+
+  async function submit() {
+    if (!detail) return
+    setTouched(true)
+    if (hasErrors || submitting) return
+    setSubmitting(true)
+    setFailure('')
+    // 既定から変えたところだけを送る。
+    const overrides: TemplateOverrides = { workloads: {}, volumes: {} }
+    for (const workload of detail.workloads) {
+      const size = sizes[workload.name]
+      if (size && (size.cpu !== workload.cpu || size.memory_mb !== workload.memory_mb)) overrides.workloads[workload.name] = size
+    }
+    for (const volume of detail.volumes) {
+      const size = volumeSizes[volume.name]
+      if (size !== undefined && size !== volume.size_mb) overrides.volumes[volume.name] = { size_mb: size }
+    }
+    const send = Object.fromEntries(detail.variables.filter((variable) => !generatedOf(variable)).map((variable) => [variable.name, valueOf(variable)]))
+    try {
+      const apply = await api.post<TemplateApply>(base + '/template-applies', {
+        template_id: detail.id,
+        ...(detail.needs_name ? { name: hostName } : {}),
+        values: send,
+        overrides,
+      })
+      await refresh()
+      router.push(`${base}/add/template/${detail.id}?apply=${apply.id}`)
+    } catch (caught) {
+      setFailure(errorText(caught))
+    }
+    setSubmitting(false)
+  }
 
   return (
     <div className="mx-auto max-w-[860px] px-4 py-6 lg:px-6">
@@ -125,28 +127,9 @@ export default function TemplateConfirmPage() {
         テンプレートを選び直す
       </Link>
 
-      <ol className="mb-5 flex flex-wrap items-center gap-1.5 text-[12px]">
-        {STEPS.map((step, index) => (
-          <li key={step} className="flex items-center gap-1.5">
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium',
-                index < stageIndex
-                  ? 'border-success/30 bg-success-soft text-success'
-                  : index === stageIndex
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-line bg-surface text-muted-foreground',
-              )}
-            >
-              {index < stageIndex && <Check className="size-3" aria-hidden />}
-              {step}
-            </span>
-            {index < STEPS.length - 1 && <span className="text-faint" aria-hidden>→</span>}
-          </li>
-        ))}
-      </ol>
-
-      {stage === 'confirm' && (
+      {applyId ? (
+        <TemplateProgress projectId={projectId} template={detail} applyId={applyId} />
+      ) : (
         <>
           <h1 className="text-[22px] leading-tight font-semibold tracking-tight">{detail.name} を追加します</h1>
           <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
@@ -154,30 +137,34 @@ export default function TemplateConfirmPage() {
           </p>
 
           <div className="mt-5 space-y-4">
-            <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <h2 className="mb-2 text-[13.5px] font-semibold tracking-tight">公開 URL</h2>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  aria-label="公開 URL の名前"
-                  value={hostName}
-                  spellCheck={false}
-                  onChange={(e) => setHostName(e.target.value)}
-                  className={cn(inputClass, 'max-w-[220px] font-mono text-[12.5px]')}
-                />
-                <span className="font-mono text-[12px] text-muted-foreground">.{DOMAIN_SUFFIX}</span>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => setHostName(`${detail.id}-${randomSuffix(4)}`)}
-                >
-                  <RefreshCw className="size-3" aria-hidden />
-                  別の名前にする
-                </Button>
-              </div>
-              <p className="mt-1.5 text-[11.5px] text-muted-foreground">
-                この URL で外から開けるようにします（HTTP）。あとからルートの画面で変えられます。
-              </p>
-            </section>
+            {detail.needs_name && (
+              <section className="rounded-card border border-line bg-surface p-4 shadow-card">
+                <h2 className="mb-2 text-[13.5px] font-semibold tracking-tight">公開 URL</h2>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[12px] text-muted-foreground">{scheme}://</span>
+                  <input
+                    aria-label="公開 URL の名前"
+                    value={hostName}
+                    spellCheck={false}
+                    onChange={(e) => setNameInput(e.target.value.trim().toLowerCase())}
+                    className={cn(inputClass, 'max-w-[220px] font-mono text-[12.5px]')}
+                  />
+                  <span className="font-mono text-[12px] text-muted-foreground">{suffix}</span>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      setRandomPart(randomSuffix(4))
+                      setNameInput(null)
+                    }}
+                  >
+                    <RefreshCw className="size-3" aria-hidden />
+                    別の名前にする
+                  </Button>
+                </div>
+                {nameError && <p className="mt-1.5 text-[12px] text-danger">{nameError}</p>}
+              </section>
+            )}
 
             <section className="rounded-card border border-line bg-surface p-4 shadow-card">
               <h2 className="mb-3 text-[13.5px] font-semibold tracking-tight">{detail.name} の質問</h2>
@@ -187,16 +174,16 @@ export default function TemplateConfirmPage() {
                     {variable.type === 'boolean' ? (
                       <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
                         <Toggle
-                          checked={(values[variable.name] ?? '') === 'true'}
+                          checked={valueOf(variable) === 'true'}
                           onChange={(checked) => setValues((prev) => ({ ...prev, [variable.name]: String(checked) }))}
                           label={variable.label}
                         />
-                        {(values[variable.name] ?? '') === 'true' ? 'はい' : 'いいえ'}
+                        {valueOf(variable) === 'true' ? 'はい' : 'いいえ'}
                       </label>
                     ) : variable.type === 'choice' ? (
                       <Select
                         id={`var-${variable.name}`}
-                        value={values[variable.name] ?? ''}
+                        value={valueOf(variable)}
                         onChange={(e) => setValues((prev) => ({ ...prev, [variable.name]: e.target.value }))}
                       >
                         {variable.options?.map((option) => (
@@ -207,32 +194,26 @@ export default function TemplateConfirmPage() {
                       </Select>
                     ) : variable.type === 'password' ? (
                       <div className="space-y-2">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            aria-pressed={generated[variable.name]}
-                            onClick={() => setGenerated((prev) => ({ ...prev, [variable.name]: true }))}
-                            className={cn(
-                              'h-7 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors',
-                              generated[variable.name] ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-muted-foreground',
-                            )}
-                          >
-                            自動で作る
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={!generated[variable.name]}
-                            onClick={() => setGenerated((prev) => ({ ...prev, [variable.name]: false }))}
-                            className={cn(
-                              'h-7 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors',
-                              !generated[variable.name] ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-muted-foreground',
-                            )}
-                          >
-                            自分で決める
-                          </button>
-                        </div>
-                        {generated[variable.name] ? (
-                          <p className="text-[11.5px] text-muted-foreground">追加が終わったあと、作ったパスワードを 1 回だけ表示します。</p>
+                        {variable.generate && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {[false, true].map((mine) => (
+                              <button
+                                key={String(mine)}
+                                type="button"
+                                aria-pressed={Boolean(own[variable.name]) === mine}
+                                onClick={() => setOwn((prev) => ({ ...prev, [variable.name]: mine }))}
+                                className={cn(
+                                  'h-7 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors',
+                                  Boolean(own[variable.name]) === mine ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-muted-foreground',
+                                )}
+                              >
+                                {mine ? '自分で決める' : '自動で作る'}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {generatedOf(variable) ? (
+                          <p className="text-[11.5px] text-muted-foreground">追加が終わった画面で、作ったパスワードを確かめられます。</p>
                         ) : (
                           <input
                             id={`var-${variable.name}`}
@@ -248,7 +229,7 @@ export default function TemplateConfirmPage() {
                       <input
                         id={`var-${variable.name}`}
                         type={variable.type === 'integer' ? 'number' : 'text'}
-                        value={values[variable.name] ?? ''}
+                        value={valueOf(variable)}
                         onChange={(e) => setValues((prev) => ({ ...prev, [variable.name]: e.target.value }))}
                         className={cn(inputClass, variable.type === 'integer' && 'tnum')}
                       />
@@ -339,12 +320,13 @@ export default function TemplateConfirmPage() {
                       </tr>
                     ))}
                     {detail.workloads
-                      .filter((w) => w.ports.some((p) => p.protocol === 'http'))
+                      .filter((w) => detail.needs_name && w.ports.some((p) => p.protocol === 'http'))
+                      .slice(0, 1)
                       .map((w) => (
                         <tr key={`route-${w.name}`} className="border-t border-line">
                           <Td className="text-[12.5px]">公開 URL</Td>
                           <Td>
-                            <Mono className="font-medium">{host}</Mono>
+                            <Mono className="font-medium">{hostName + suffix}</Mono>
                             <span className="ml-2 text-[11.5px] text-muted-foreground">→ {w.name}</span>
                           </Td>
                         </tr>
@@ -355,153 +337,182 @@ export default function TemplateConfirmPage() {
             </section>
           </div>
 
+          {failure && (
+            <p role="alert" className="mt-4 text-[12.5px] text-danger">
+              {failure}
+            </p>
+          )}
+
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
             <Link href={`/projects/${projectId}/add`} className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground">
               戻る
             </Link>
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() => {
-                setTouched(true)
-                if (hasErrors) return
-                setDoneCount(0)
-                setStage('applying')
-              }}
-            >
+            <Button variant="primary" size="lg" disabled={submitting} onClick={() => void submit()}>
+              {submitting && <LoaderCircle className="size-4 ls-spin" aria-hidden />}
               この内容で追加する
             </Button>
           </div>
         </>
       )}
+    </div>
+  )
+}
 
-      {stage === 'applying' && (
-        <div className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-[20px] font-semibold tracking-tight">プロビジョニングしています</h1>
-              <p className="mt-1 text-[12.5px] text-muted-foreground">ボリュームやワークロードを、順番に用意しています。</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[11.5px] text-muted-foreground">済み / 全部</p>
-              <p className="text-[26px] leading-none font-semibold tnum">
-                {Math.min(doneCount, steps.length)}
-                <span className="text-[16px] text-muted-foreground"> / {steps.length}</span>
-              </p>
-            </div>
+const STEP_TEXT: Record<ApplyStep['kind'], { group: string; text: (name: string) => string }> = {
+  volume: { group: '準備', text: (name) => `ボリューム ${name} を作る` },
+  workload: { group: '起動', text: (name) => `${name} を起動する` },
+  route: { group: 'ネットワーク', text: (name) => `公開 URL をつなぐ(${name})` },
+}
+
+/** 適用の進み具合と、終わった画面 */
+function TemplateProgress({ projectId, template, applyId }: { projectId: string; template: TemplateDetail; applyId: string }) {
+  const router = useRouter()
+  const base = `/projects/${projectId}`
+  const scheme = useAuthConfig().data?.url_scheme ?? 'https'
+  const suffix = useHostSuffix()
+  const { data: apply, error } = useApi<TemplateApply>(`${base}/template-applies/${applyId}`, { refreshInterval: 2000 })
+  // 適用の記録は「作り終えた」時点で成功になる。コンテナが受け付けられるまでは URL がつながらないので、
+  // 作ったワークロードが全部動き始めるまで、完了と言わない。
+  const created = apply?.status === 'succeeded'
+  const workloads = useApi<{ items: Workload[] }>(created ? base + '/workloads' : null, { refreshInterval: 2000 }).data?.items
+  const starting = (apply?.steps ?? [])
+    .filter((step) => step.kind === 'workload' && step.resource_id)
+    .filter((step) => {
+      const workload = workloads?.find((item) => item.id === step.resource_id)
+      return !workload || (workload.ready_count === 0 && workload.status !== 'stopped')
+    })
+  const finished = created && Boolean(workloads) && starting.length === 0
+  const applied = useApi<TemplateApplyValues>(finished ? `${base}/template-applies/${applyId}/values` : null, { refreshInterval: 0 }).data
+  const services = useApi<{ items: Service[] }>(finished ? base + '/services' : null, { refreshInterval: 0 }).data?.items ?? []
+  const [showPasswords, setShowPasswords] = useState(false)
+
+  if (!apply) {
+    return <EmptyState title={error ? errorText(error) : '読み込んでいます...'} />
+  }
+
+  if (!finished) {
+    const failed = apply.status === 'failed'
+    const waiting = new Set(starting.map((step) => step.resource_id))
+    const steps = apply.steps.map((step) =>
+      created && step.kind === 'workload' && (!workloads || waiting.has(step.resource_id)) ? { ...step, status: 'running' as const } : step,
+    )
+    const done = steps.filter((step) => step.status === 'done').length
+    return (
+      <div className="rounded-card border border-line bg-surface p-5 shadow-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-[20px] font-semibold tracking-tight">{failed ? '途中で止まりました' : 'プロビジョニングしています'}</h1>
+            <p className="mt-1 text-[12.5px] text-muted-foreground">
+              {failed ? apply.error || '理由は分かりません。' : '受け付けられるようになるまで、少し時間がかかります。'}
+            </p>
           </div>
-
-          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-subtle">
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-500"
-              style={{ width: `${(Math.min(doneCount, steps.length) / Math.max(1, steps.length)) * 100}%` }}
-            />
-          </div>
-
-          <div className="mt-4 space-y-3">
-            {['準備', '起動', 'ネットワーク'].map((group) => {
-              const items = steps.filter((step) => step.group === group)
-              if (items.length === 0) return null
-              return (
-                <div key={group}>
-                  <p className="mb-1.5 text-[11.5px] font-semibold tracking-wide text-muted-foreground">{group}</p>
-                  <ul className="space-y-1">
-                    {items.map((step) => {
-                      const index = steps.indexOf(step)
-                      const done = index < doneCount
-                      const running = index === doneCount
-                      return (
-                        <li key={step.name} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-2.5 py-1.5 text-[12.5px]">
-                          {done ? (
-                            <Check className="size-3.5 text-success" aria-hidden />
-                          ) : running ? (
-                            <LoaderCircle className="size-3.5 ls-spin text-accent" aria-hidden />
-                          ) : (
-                            <span className="size-3.5 rounded-full border border-line-strong" aria-hidden />
-                          )}
-                          <span className={cn('flex-1', done ? 'text-foreground' : running ? 'text-foreground' : 'text-muted-foreground')}>{step.name}</span>
-                          <span className={cn('text-[11.5px]', done ? 'text-success' : running ? 'text-accent' : 'text-muted-foreground')}>
-                            {done ? '終わりました' : running ? '実行中' : '待っています'}
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              )
-            })}
-          </div>
-
-          <p className="mt-4 text-[11.5px] text-muted-foreground">この画面を閉じても、準備は続きます。</p>
+          <p className="text-[26px] leading-none font-semibold tnum">
+            {done}
+            <span className="text-[16px] text-muted-foreground"> / {steps.length}</span>
+          </p>
         </div>
-      )}
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-subtle">
+          <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(done / Math.max(1, steps.length)) * 100}%` }} />
+        </div>
+        <ul className="mt-4 space-y-1">
+          {steps.map((step) => (
+            <li key={step.kind + step.name} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-2.5 py-1.5 text-[12.5px]">
+              {step.status === 'done' ? (
+                <Check className="size-3.5 text-success" aria-hidden />
+              ) : step.status === 'running' && !failed ? (
+                <LoaderCircle className="size-3.5 ls-spin text-accent" aria-hidden />
+              ) : (
+                <span className="size-3.5 rounded-full border border-line-strong" aria-hidden />
+              )}
+              <span className="flex-1">{STEP_TEXT[step.kind].text(step.name)}</span>
+              <span className="text-[11.5px] text-muted-foreground">
+                {step.status === 'done' ? '終わりました' : step.status === 'failed' ? '失敗しました' : step.status === 'running' && !failed ? '実行中' : '待っています'}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {failed ? (
+          <p className="mt-4 text-[12.5px] leading-relaxed text-muted-foreground">
+            できたものは残っています。<Link href={base + '/workloads'} className="text-accent underline">ワークロードの一覧</Link>で確かめてください。
+          </p>
+        ) : (
+          <p className="mt-4 text-[11.5px] text-muted-foreground">この画面を閉じても、準備は続きます。うまく進まないときは、ワークロードのログを確かめてください。</p>
+        )}
+      </div>
+    )
+  }
 
-      {stage === 'done' && (
-        <div className="space-y-4">
-          <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
-            <h1 className="flex items-center gap-2 text-[20px] font-semibold tracking-tight">
-              <Check className="size-5 text-success" aria-hidden />
-              追加が終わりました
-            </h1>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">{detail.name} を用意しました。すぐに使い始められます。</p>
+  const url = template.needs_name ? `${scheme}://${apply.name}${suffix}` : ''
+  const ids = new Set(apply.steps.filter((step) => step.kind === 'workload').map((step) => step.resource_id))
+  const addresses = services.filter((service) => ids.has(service.workload_id))
+  const passwords = template.variables.filter((variable) => variable.type === 'password' && applied?.values[variable.name])
+  return (
+    <div className="space-y-4">
+      <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
+        <h1 className="flex items-center gap-2 text-[20px] font-semibold tracking-tight">
+          <Check className="size-5 text-success" aria-hidden />
+          追加が終わりました
+        </h1>
+        <p className="mt-1 text-[12.5px] text-muted-foreground">{template.name} を用意しました。すぐに使い始められます。</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {url && (
+          <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+            <p className="text-[11.5px] text-muted-foreground">公開 URL</p>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <a href={url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-accent hover:underline">
+                {url}
+              </a>
+              <CopyButton value={url} />
+            </div>
           </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <p className="text-[11.5px] text-muted-foreground">公開 URL</p>
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <Mono className="min-w-0 flex-1 truncate">https://{host}</Mono>
-                <CopyButton value={`https://${host}`} />
-              </div>
-            </div>
-            <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <p className="text-[11.5px] text-muted-foreground">内部の接続先</p>
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <Mono className="min-w-0 flex-1 truncate">{internalAddress}</Mono>
-                <CopyButton value={internalAddress} />
-              </div>
+        )}
+        {addresses.map((service) => (
+          <div key={service.workload_id + service.name} className="rounded-card border border-line bg-surface p-4 shadow-card">
+            <p className="text-[11.5px] text-muted-foreground">内部の接続先({service.workload_name})</p>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <Mono className="min-w-0 flex-1 truncate">{service.address}</Mono>
+              <CopyButton value={service.address} />
             </div>
           </div>
+        ))}
+      </div>
 
-          {Object.keys(autoValues).length > 0 && (
-            <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] font-medium">自動で作ったパスワード</p>
-                <Button variant="ghost" size="xs" onClick={() => setShowPasswords((v) => !v)}>
-                  {showPasswords ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
-                  {showPasswords ? '隠す' : '見る'}
-                </Button>
-              </div>
-              <ul className="mt-2 space-y-1.5">
-                {detail.variables
-                  .filter((variable) => generated[variable.name] && autoValues[variable.name])
-                  .map((variable) => (
-                    <li key={variable.name} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-2.5 py-1.5">
-                      <Mono className="shrink-0 text-[12px] text-muted-foreground">{variable.label}</Mono>
-                      <Mono className="min-w-0 flex-1 truncate">{showPasswords ? autoValues[variable.name] : '••••••••••••'}</Mono>
-                      {showPasswords && <CopyButton value={autoValues[variable.name]} />}
-                    </li>
-                  ))}
-              </ul>
-              <p className="mt-2 text-[11.5px] text-muted-foreground">メモしてから、この画面を閉じてください。</p>
-            </div>
-          )}
-
-          <p className="text-[12.5px] leading-relaxed text-muted-foreground">{detail.notes}</p>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/projects/${projectId}/workloads`} className={buttonClass('primary', 'md')}>
-              ワークロードの一覧を見る
-            </Link>
-            <Link href={`/projects/${projectId}`} className={buttonClass('outline', 'md')}>
-              構成図を見る
-            </Link>
-            <Button variant="ghost" size="md" onClick={() => router.push(`/projects/${projectId}/add`)}>
-              続けて追加する
+      {passwords.length > 0 && (
+        <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-medium">パスワード</p>
+            <Button variant="ghost" size="xs" onClick={() => setShowPasswords((v) => !v)}>
+              {showPasswords ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+              {showPasswords ? '隠す' : '見る'}
             </Button>
           </div>
+          <ul className="mt-2 space-y-1.5">
+            {passwords.map((variable) => (
+              <li key={variable.name} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-2.5 py-1.5">
+                <span className="shrink-0 text-[12px] text-muted-foreground">{variable.label}</span>
+                <Mono className="min-w-0 flex-1 truncate">{showPasswords ? applied?.values[variable.name] : '••••••••••••'}</Mono>
+                {showPasswords && <CopyButton value={applied?.values[variable.name] ?? ''} />}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
+
+      {applied?.notes && <p className="text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground">{applied.notes}</p>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`${base}/workloads`} className={buttonClass('primary', 'md')}>
+          ワークロードの一覧を見る
+        </Link>
+        <Link href={base} className={buttonClass('outline', 'md')}>
+          構成図を見る
+        </Link>
+        <Button variant="ghost" size="md" onClick={() => router.push(`${base}/add`)}>
+          続けて追加する
+        </Button>
+      </div>
     </div>
   )
 }

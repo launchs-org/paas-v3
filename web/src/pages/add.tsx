@@ -4,7 +4,6 @@ import {
   ChartLine,
   Database,
   FileText,
-  Gauge,
   GitBranch,
   Lock,
   Newspaper,
@@ -13,7 +12,6 @@ import {
   Search,
   SquareTerminal,
   Workflow,
-  Zap,
 } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useParams } from '@/lib/router'
@@ -21,39 +19,54 @@ import { useMemo, useState } from 'react'
 import { Segmented, TermLink } from '@/components/launchs/controls'
 import { Card, PageHeader, inputClass } from '@/components/launchs/ui'
 import { buttonClass } from '@/components/ui/button'
-import { CURRENT_PROJECT_ID, TEMPLATE_CATEGORIES, templates } from '@/lib/mock'
+import { errorText } from '@/api/client'
+import { useApi } from '@/api/hooks'
+import type { TemplateItem } from '@/api/types'
 import { cn } from '@/lib/utils'
 
+// backend のテンプレートが持つ icon の名前と、画面の絵の対応。
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  PenLine,
-  Newspaper,
-  FileText,
-  Workflow,
-  NotebookPen,
-  Lock,
-  Database,
-  Zap,
-  Activity,
-  ChartLine,
-  Gauge,
-  GitBranch,
-  SquareTerminal,
+  activity: Activity,
+  chart: ChartLine,
+  code: SquareTerminal,
+  database: Database,
+  draw: PenLine,
+  git: GitBranch,
+  globe: Newspaper,
+  mail: FileText,
+  note: NotebookPen,
+  shield: Lock,
+  workflow: Workflow,
+}
+
+const CATEGORY_NAMES: Record<string, string> = {
+  all: 'すべて',
+  web: 'Web',
+  database: 'データベース',
+  cache: 'キャッシュ',
+  tool: '道具',
+  dev: '開発',
+  monitoring: '監視',
 }
 
 export default function AddPage() {
   const params = useParams<{ id: string }>()
-  const projectId = params?.id ?? CURRENT_PROJECT_ID
-  const [category, setCategory] = useState('すべて')
+  const projectId = params.id as string
+  const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
+
+  const { data, error } = useApi<{ items: TemplateItem[] }>('/templates', { refreshInterval: 0 })
+  const templates = useMemo(() => data?.items ?? [], [data])
+  const categories = ['all', ...new Set(templates.map((item) => item.category))]
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return templates.filter((t) => {
-      if (category !== 'すべて' && t.category !== category) return false
-      if (q && !`${t.name} ${t.description} ${t.category}`.toLowerCase().includes(q)) return false
+      if (category !== 'all' && t.category !== category) return false
+      if (q && !`${t.name} ${t.description} ${CATEGORY_NAMES[t.category] ?? t.category}`.toLowerCase().includes(q)) return false
       return true
     })
-  }, [category, query])
+  }, [templates, category, query])
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 py-6 lg:px-6">
@@ -107,7 +120,7 @@ export default function AddPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-          {TEMPLATE_CATEGORIES.map((item) => (
+          {categories.map((item) => (
             <button
               key={item}
               type="button"
@@ -118,7 +131,7 @@ export default function AddPage() {
                 category === item ? 'border-foreground bg-foreground text-background' : 'border-line bg-surface text-muted-foreground hover:text-foreground',
               )}
             >
-              {item}
+              {CATEGORY_NAMES[item] ?? item}
             </button>
           ))}
         </div>
@@ -136,7 +149,11 @@ export default function AddPage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      {!data ? (
+        <p role="status" className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[13px] text-muted-foreground">
+          {error ? errorText(error) : '読み込んでいます...'}
+        </p>
+      ) : filtered.length === 0 ? (
         <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[13px] text-muted-foreground">
           見つかりませんでした。言葉を短くするか、「すべて」を選んでください。
         </p>
@@ -157,7 +174,7 @@ export default function AddPage() {
                     <span className="min-w-0">
                       <span className="block text-[13.5px] font-semibold tracking-tight">{template.name}</span>
                       <span className="mt-0.5 block text-[11.5px] text-muted-foreground">
-                        {template.category} · v{template.version}
+                        {CATEGORY_NAMES[template.category] ?? template.category}・v{template.version}
                       </span>
                     </span>
                   </span>
