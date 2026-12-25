@@ -11,6 +11,3 @@ deploys:
       - configmap: site
         key: index.html
         path: /usr/share/nginx/html/index.html
-      - configmap: site
-        key: favicon.gif
-        path: /usr/share/nginx/html/favicon.gif

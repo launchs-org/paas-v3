@@ -6,5 +6,3 @@ configmaps:
         from: files/default.conf
       - key: index.html
         from: files/index.html
-      - key: favicon.gif        # バイナリは、自動で判定して、そのまま渡す(base64 を手で書かない)
-        from: files/favicon.gif

@@ -68,7 +68,8 @@ func Load(root fs.FS) (*Registry, error) {
 }
 
 // unavailableReason は、このテンプレートが runtime で動かせない理由(動かせるなら空)。
-// manifest に書いた理由が先で、書いていなくても、ボリュームの所有グループ(fsGroup)の指定があれば使えない扱いにする。
+// manifest に書いた理由が先で、書いていなくても、バイナリのファイルがあれば使えない扱いにする。
+// ボリュームの所有グループ(fsGroup)は、runtime が共通のグループを付けるので、テンプレートでは指定しない。
 func (template Template) unavailableReason() string {
 	if template.Manifest.Unavailable != "" {
 		return template.Manifest.Unavailable
@@ -78,11 +79,6 @@ func (template Template) unavailableReason() string {
 			if file.Binary {
 				return "バイナリのファイル(" + file.Key + ")を置く必要がありますが、runtime はテキストのファイルしか置けないため、動かせません"
 			}
-		}
-	}
-	for _, deploy := range template.Deploys {
-		if deploy.FSGroup != 0 {
-			return "ボリュームの所有グループ(fsGroup)の指定が要りますが、runtime に無いため、動かせません"
 		}
 	}
 	return ""

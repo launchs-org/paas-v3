@@ -2,10 +2,10 @@
 deploys:
   - name: n8n
     image: n8nio/n8n:latest
-    spec: medium
+    # medium(512 MB)では、最初の起動の途中でメモリが足りずに落ち続ける(2026-12-25 に確認)。
+    spec: large
     replicas: 1
-    # イメージは、ユーザー 1000(node)で動く。ボリュームに書けるよう、所有グループを 1000 にする。
-    fsGroup: 1000
+    # イメージは、ユーザー 1000(node)で動く。ボリュームには、runtime が付ける共通のグループで書ける。
     env:
       N8N_ENCRYPTION_KEY: ${encryption_key}
       N8N_PROXY_HOPS: "1"
