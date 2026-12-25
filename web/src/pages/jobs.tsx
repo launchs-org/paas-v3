@@ -1,6 +1,11 @@
 import { Check, ChevronDown, LoaderCircle, Play, Plus, Square, Timer, TriangleAlert } from 'lucide-react'
 import { useParams } from '@/lib/router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { errorText } from '@/api/client'
+import { useApi, useRefresh } from '@/api/hooks'
+import { jobErrorText, jobsApi, runActive, type JobDef, type JobInput, type JobLogs, type JobRun, type RunState, type ScheduleKind, type Weekday } from '@/api/jobs'
+import type { SpecTemplate } from '@/api/specs'
+import { dateTime } from '@/lib/format'
 import { CopyButton, Field, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import {
@@ -14,8 +19,6 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { jobs as seedJobs, jobRuns as seedRuns, specs } from '@/lib/mock'
-import type { JobDef, JobRun, RunState, ScheduleKind } from '@/lib/types'
 import { cn, formatSize } from '@/lib/utils'
 
 const SCHEDULE_KINDS: { value: ScheduleKind; label: string }[] = [
@@ -103,31 +106,11 @@ function JobStateMark({ state }: { state: JobState }) {
   )
 }
 
-const SAMPLE_LOG: Record<RunState, string[]> = {
-  succeeded: [
-    '> python send_digest.py',
-    '接続先を確かめています... ok',
-    '対象: 2026-12-25 の出欠 18 件',
-    'まとめを作りました: 12 人ぶん',
-    '送信しました（12 通）',
-    'おわりました（終了コード 0）',
-  ],
-  failed: [
-    '> node scripts/cleanup.mjs',
-    'uploads を走査しています...',
-    'Error: EACCES: permission denied, unlink \'/app/public/uploads/old/2024-04.jpg\'',
-    '    at async unlink (node:fs/promises:123:14)',
-    'おわりました（終了コード 1）',
-  ],
-  running: ['> sh backup.sh', 'mysqldump: 書き出しています... 42%'],
-  starting: ['> コンテナを起動しています...'],
-  queued: ['> 順番を待っています...'],
-  skipped: ['前の回がまだ動いていたため、この回は飛ばしました。'],
-  cancelled: ['手で止めました。'],
-}
-
-function RunLogConsole({ run }: { run: JobRun }) {
-  const lines = SAMPLE_LOG[run.state] ?? []
+function RunLogConsole({ run, projectId }: { run: JobRun; projectId: string }) {
+  const { data, error } = useApi<JobLogs>(`/projects/${projectId}/jobs/${run.job_id}/runs/${run.id}/logs`, { refreshInterval: runActive(run.state) ? 3000 : 0 })
+  const lines = (data?.items ?? []).map((line) => line.message)
+  if (!data) lines.push(error ? errorText(error) : '読み込んでいます...')
+  else if (lines.length === 0) lines.push('記録された行はありません。')
   const live = run.state === 'running' || run.state === 'starting' || run.state === 'queued'
   const tone =
     run.state === 'succeeded'
@@ -213,7 +196,7 @@ function RunLogConsole({ run }: { run: JobRun }) {
 
       {/* 窓の下の帯 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[11px] text-terminal-muted">
-        <span>{run.created_at}</span>
+        <span>{dateTime(run.created_at)}</span>
         <span aria-hidden>・</span>
         <span>{run.trigger === 'manual' ? '手で動かした' : '予定どおり'}</span>
         {typeof run.exit_code === 'number' && (
@@ -231,9 +214,14 @@ function RunLogConsole({ run }: { run: JobRun }) {
 }
 
 export default function JobsPage() {
-  const params = useParams<{ id: string }>()
-  const [jobs, setJobs] = useState<JobDef[]>(seedJobs)
-  const [runs, setRuns] = useState<JobRun[]>(seedRuns)
+  const projectId = useParams<{ id: string }>().id as string
+  const refresh = useRefresh(projectId)
+  const { data: jobList, error } = useApi<{ items: JobDef[] }>(`/projects/${projectId}/jobs`)
+  const { data: runList } = useApi<{ items: JobRun[] }>(`/projects/${projectId}/job-runs`)
+  const { data: specList } = useApi<{ items: SpecTemplate[] }>(`/projects/${projectId}/specs`)
+  const jobs = jobList?.items ?? []
+  const runs = runList?.items ?? []
+  const specs = specList?.items ?? []
   const [dialog, setDialog] = useState<{ mode: 'create' } | { mode: 'edit'; job: JobDef } | null>(null)
   const [runTarget, setRunTarget] = useState<JobDef | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<JobDef | null>(null)
@@ -243,50 +231,27 @@ export default function JobsPage() {
   const [stateFilter, setStateFilter] = useState<'all' | JobState>('all')
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
 
-  const jobsWithState = useMemo(() => jobs.map((job) => ({ job, state: jobStateOf(job, runs) })), [jobs, runs])
-  const stateCounts = useMemo(
-    () => ({
-      running: jobsWithState.filter((item) => item.state === 'running').length,
-      ready: jobsWithState.filter((item) => item.state === 'ready').length,
-      failed: jobsWithState.filter((item) => item.state === 'failed').length,
-      blocked: jobsWithState.filter((item) => item.state === 'blocked').length,
-    }),
-    [jobsWithState],
-  )
+  const jobsWithState = jobs.map((job) => ({ job, state: jobStateOf(job, runs) }))
+  const stateCounts = {
+    running: jobsWithState.filter((item) => item.state === 'running').length,
+    ready: jobsWithState.filter((item) => item.state === 'ready').length,
+    failed: jobsWithState.filter((item) => item.state === 'failed').length,
+    blocked: jobsWithState.filter((item) => item.state === 'blocked').length,
+  }
   const visibleJobs = jobsWithState.filter((item) => stateFilter === 'all' || item.state === stateFilter)
-
-  const sortedRuns = useMemo(
-    () => [...runs].sort((a, b) => b.created_at.localeCompare(a.created_at, 'ja')),
-    [runs],
-  )
+  const sortedRuns = [...runs].sort((a, b) => b.created_at.localeCompare(a.created_at))
   const visibleRuns = sortedRuns.slice(0, limit)
 
-  function startRun(job: JobDef) {
-    const id = `run-${Date.now().toString(36)}`
-    const run: JobRun = {
-      id,
-      job_id: job.id,
-      job_name: job.name,
-      spec_name: job.spec_name,
-      trigger: 'manual',
-      state: 'starting',
-      reason: '',
-      exit_code: null,
-      created_at: 'たった今',
+  /** 操作を送る。うまくいかなければ、次にすることを窓で知らせる */
+  async function send(action: () => Promise<unknown>, done?: { title: string; body: string }) {
+    try {
+      await action()
+      await refresh()
+      if (done) setNotice(done)
+    } catch (caught) {
+      await refresh()
+      setNotice({ title: 'うまくいきませんでした', body: jobErrorText(caught) })
     }
-    setRuns((prev) => [run, ...prev])
-    setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, last_run: { id, state: 'starting', reason: '', exit_code: null, created_at: 'たった今' } } : j)))
-    window.setTimeout(() => setRuns((prev) => prev.map((r) => (r.id === id ? { ...r, state: 'running' } : r))), 1400)
-    window.setTimeout(() => {
-      setRuns((prev) => prev.map((r) => (r.id === id ? { ...r, state: 'succeeded', exit_code: 0 } : r)))
-      setJobs((prev) =>
-        prev.map((j) => (j.id === job.id ? { ...j, last_run: { id, state: 'succeeded', reason: '', exit_code: 0, created_at: 'たった今' } } : j)),
-      )
-    }, 4200)
-  }
-
-  function stopRun(run: JobRun) {
-    setRuns((prev) => prev.map((r) => (r.id === run.id ? { ...r, state: 'cancelled', reason: '手で止めました' } : r)))
   }
 
   return (
@@ -303,7 +268,9 @@ export default function JobsPage() {
         }
       />
 
-      {jobs.length === 0 ? (
+      {!jobList ? (
+        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+      ) : jobs.length === 0 ? (
         <EmptyState
           icon={<Timer className="size-5" aria-hidden />}
           title="ジョブはまだありません。"
@@ -404,7 +371,7 @@ export default function JobsPage() {
                         <Td className="text-[12.5px]">
                           <span className="block text-foreground">{job.schedule.text}</span>
                           <span className="mt-0.5 block text-[11.5px] text-muted-foreground">
-                            次: {job.next_run_at ?? '予定はありません'}
+                            次: {job.next_run_at ? dateTime(job.next_run_at) : '予定はありません'}
                           </span>
                         </Td>
                         <Td className="text-[12.5px]">
@@ -424,7 +391,7 @@ export default function JobsPage() {
                             <>
                               <RunStateMark state={last.state} />
                               <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">
-                                {last.created_at}
+                                {dateTime(last.created_at)}
                                 {last.reason ? `・${last.reason}` : ''}
                               </span>
                             </>
@@ -449,7 +416,7 @@ export default function JobsPage() {
                               size="xs"
                               disabled={job.schedule.kind === 'manual'}
                               title={job.schedule.kind === 'manual' ? '手で動かすジョブに予定はありません' : undefined}
-                              onClick={() => setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, enabled: !j.enabled } : j)))}
+                              onClick={() => void send(() => (job.enabled ? jobsApi.pause(projectId, job.id) : jobsApi.resume(projectId, job.id)))}
                             >
                               {job.enabled ? '予定を休む' : '予定を再開する'}
                             </Button>
@@ -503,7 +470,7 @@ export default function JobsPage() {
                   const stoppable = run.state === 'queued' || run.state === 'starting' || run.state === 'running'
                   return (
                     <tr key={run.id} className="border-t border-line hover:bg-inset/70">
-                      <Td className="text-[12px] text-muted-foreground tnum">{run.created_at}</Td>
+                      <Td className="text-[12px] text-muted-foreground tnum">{dateTime(run.created_at)}</Td>
                       <Td>
                         <span className="block font-mono text-[12px] font-medium">{run.job_name}</span>
                         <span className="block font-mono text-[11px] text-muted-foreground">{run.spec_name}</span>
@@ -522,7 +489,7 @@ export default function JobsPage() {
                             ログ
                           </Button>
                           {stoppable && (
-                            <Button variant="ghost" size="xs" className="text-danger hover:bg-danger-soft" onClick={() => stopRun(run)}>
+                            <Button variant="ghost" size="xs" className="text-danger hover:bg-danger-soft" onClick={() => void send(() => jobsApi.cancel(projectId, run.job_id, run.id))}>
                               止める
                             </Button>
                           )}
@@ -547,14 +514,15 @@ export default function JobsPage() {
       {dialog && (
         <JobDialog
           job={dialog.mode === 'edit' ? dialog.job : null}
+          specs={specs}
           existingNames={jobs.map((j) => j.name)}
           onClose={() => setDialog(null)}
-          onSave={(job) => {
-            setJobs((prev) => (dialog.mode === 'edit' ? prev.map((j) => (j.id === job.id ? job : j)) : [...prev, job]))
+          onSave={(input) => {
+            const editing = dialog.mode === 'edit' ? dialog.job : null
             setDialog(null)
-            setNotice({
-              title: dialog.mode === 'edit' ? 'ジョブを変えました' : 'ジョブを作りました',
-              body: job.schedule.kind === 'manual' ? '「今すぐ動かす」から実行できます。' : `次は ${job.next_run_at ?? '予定どおり'} に動きます。`,
+            void send(() => (editing ? jobsApi.replace(projectId, editing.id, input) : jobsApi.create(projectId, input)), {
+              title: editing ? 'ジョブを変えました' : 'ジョブを作りました',
+              body: input.schedule.kind === 'manual' ? '「今すぐ動かす」から実行できます。' : '予定どおりに動きます。',
             })
           }}
         />
@@ -567,12 +535,12 @@ export default function JobsPage() {
         confirmLabel="動かす"
         tone="primary"
         onConfirm={() => {
-          if (runTarget) startRun(runTarget)
+          if (runTarget) void send(() => jobsApi.run(projectId, runTarget.id))
         }}
       >
         {runTarget && (
           <p>
-            実行の記録に 1 行増えます。前の回がまだ動いているときは、終わるのを待たずに新しい回が始まります。
+            実行の記録に 1 行増えます。前の回がまだ動いているときは、始められません。
           </p>
         )}
       </ConfirmDialog>
@@ -584,8 +552,7 @@ export default function JobsPage() {
         confirmLabel="削除する"
         onConfirm={() => {
           if (!deleteTarget) return
-          setJobs((prev) => prev.filter((j) => j.id !== deleteTarget.id))
-          setNotice({ title: 'ジョブを削除しました', body: 'これまでの実行の記録は残ります。' })
+          void send(() => jobsApi.remove(projectId, deleteTarget.id), { title: 'ジョブを削除しました', body: 'これまでの実行の記録は残ります。' })
         }}
       >
         予定もコマンドもなくなります。これまでの実行の記録は残りますが、新しい実行はされません。
@@ -595,14 +562,13 @@ export default function JobsPage() {
         open={Boolean(logRun)}
         onOpenChange={(open) => !open && setLogRun(null)}
         title={logRun ? `${logRun.job_name} のログ` : ''}
-        description={logRun ? `${logRun.created_at} ・ ${logRun.spec_name}` : undefined}
+        description={logRun ? `${dateTime(logRun.created_at)} ・ ${logRun.spec_name}` : undefined}
         width="3xl"
         bodyClassName="px-3 pb-3 pt-0"
         footer={
           logRun ? (
             <>
-              <CopyButton value={(SAMPLE_LOG[logRun.state] ?? []).join('\n')} label />
-              <Button variant="primary" size="md" onClick={() => setLogRun(null)}>
+                            <Button variant="primary" size="md" onClick={() => setLogRun(null)}>
                 閉じる
               </Button>
             </>
@@ -611,7 +577,7 @@ export default function JobsPage() {
       >
         {logRun && (
           <div className="space-y-2">
-            <RunLogConsole run={logRun} />
+            <RunLogConsole run={logRun} projectId={projectId} />
             <p className="px-1 text-[11.5px] text-muted-foreground">
               長いときは、最後の部分だけを出しています。
               {logRun.reason && `（${logRun.reason}）`}
@@ -629,23 +595,26 @@ export default function JobsPage() {
 
 function JobDialog({
   job,
+  specs,
   existingNames,
   onClose,
   onSave,
 }: {
   job: JobDef | null
+  specs: SpecTemplate[]
   existingNames: string[]
   onClose: () => void
-  onSave: (job: JobDef) => void
+  onSave: (input: JobInput) => void
 }) {
   const [name, setName] = useState(job?.name ?? '')
-  const [specId, setSpecId] = useState(job?.spec_id ?? specs[0]?.id ?? '')
+  const [picked, setSpecId] = useState(job?.spec_id ?? '')
+  const specId = picked || (specs[0]?.id ?? '')
   const [cpu, setCpu] = useState(job?.cpu ?? 0.25)
   const [memoryMb, setMemoryMb] = useState(job?.memory_mb ?? 256)
   const [command, setCommand] = useState(job?.command ?? '')
   const [kind, setKind] = useState<ScheduleKind>(job?.schedule.kind ?? 'daily')
-  const [time, setTime] = useState('07:00')
-  const [weekday, setWeekday] = useState('sun')
+  const [time, setTime] = useState(job?.schedule.time ?? '07:00')
+  const [weekday, setWeekday] = useState<Weekday>(job?.schedule.weekday ?? 'sun')
   const [touched, setTouched] = useState(false)
 
   const nameError =
@@ -660,30 +629,27 @@ function JobDialog({
 
   function scheduleText() {
     if (kind === 'manual') return '手で動かす'
+    if (kind === 'once' || kind === 'cron') return job?.schedule.text ?? ''
     if (kind === 'hourly') return '毎時 0 分（日本時間）'
     if (kind === 'daily') return `毎日 ${time}（日本時間）`
     const days: Record<string, string> = { sun: '日', mon: '月', tue: '火', wed: '水', thu: '木', fri: '金', sat: '土' }
     return `毎週 ${days[weekday]}曜日 ${time}（日本時間）`
   }
 
+  /** 予定の種類に合う項目だけを送る。画面で作れない種類(1 回だけ、cron)は、そのまま送り直す */
+  function scheduleInput(): JobInput['schedule'] {
+    if (kind === 'once') return { kind, at: job?.schedule.at ?? undefined }
+    if (kind === 'cron') return { kind, cron: job?.schedule.cron ?? undefined }
+    if (kind === 'hourly') return { kind, minute: job?.schedule.minute ?? 0 }
+    if (kind === 'daily') return { kind, time }
+    if (kind === 'weekly') return { kind, time, weekday }
+    return { kind }
+  }
+
   function submit() {
     setTouched(true)
-    if (nameError || commandError) return
-    const spec = specs.find((s) => s.id === specId)
-    onSave({
-      id: job?.id ?? `job-${Date.now().toString(36)}`,
-      name: name.trim(),
-      spec_id: specId,
-      spec_name: spec?.name ?? 'unknown',
-      spec_exists: Boolean(spec),
-      cpu,
-      memory_mb: memoryMb,
-      command: command.trim(),
-      schedule: { kind, text: scheduleText() },
-      enabled: job?.enabled ?? true,
-      next_run_at: kind === 'manual' ? null : '12月26日 07:00',
-      last_run: job?.last_run ?? null,
-    })
+    if (nameError || commandError || !specId) return
+    onSave({ name: name.trim(), spec_id: specId, command: command.trim(), cpu, memory_mb: memoryMb, volumes: job?.volumes ?? {}, schedule: scheduleInput() })
   }
 
   return (
@@ -721,7 +687,7 @@ function JobDialog({
             <Select id="job-spec" value={specId} onChange={(e) => setSpecId(e.target.value)}>
               {specs.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}（v{s.version}）
+                  {s.name}
                 </option>
               ))}
             </Select>
@@ -772,7 +738,7 @@ function JobDialog({
             <div className="mt-3 flex flex-wrap gap-3">
               {kind === 'weekly' && (
                 <Field label="曜日" htmlFor="job-weekday" className="w-[120px]">
-                  <Select id="job-weekday" value={weekday} onChange={(e) => setWeekday(e.target.value)}>
+                  <Select id="job-weekday" value={weekday} onChange={(e) => setWeekday(e.target.value as Weekday)}>
                     <option value="sun">日曜日</option>
                     <option value="mon">月曜日</option>
                     <option value="tue">火曜日</option>

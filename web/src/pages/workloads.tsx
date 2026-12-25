@@ -1,7 +1,11 @@
 import { Plus, Search } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useParams } from '@/lib/router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { errorText } from '@/api/client'
+import { useApi } from '@/api/hooks'
+import type { Project, Route, Workload, WorkloadStatus } from '@/api/types'
+import { dateTime } from '@/lib/format'
 import { Segmented, TermLink } from '@/components/launchs/controls'
 import {
   Callout,
@@ -13,31 +17,23 @@ import {
   Th,
   inputClass,
 } from '@/components/launchs/ui'
-import { Button, buttonClass } from '@/components/ui/button'
-import { CURRENT_PROJECT_ID, getProject, routes, workloads } from '@/lib/mock'
-import type { WorkloadStatus } from '@/lib/types'
+import { buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type Filter = 'all' | WorkloadStatus
 
 export default function WorkloadsPage() {
-  const params = useParams<{ id: string }>()
-  const projectId = params?.id ?? CURRENT_PROJECT_ID
-  const project = getProject(projectId)
-  const own = projectId === CURRENT_PROJECT_ID ? workloads : []
+  const projectId = useParams<{ id: string }>().id as string
+  const { data: project } = useApi<Project>(`/projects/${projectId}`)
+  const { data, error } = useApi<{ items: Workload[] }>(`/projects/${projectId}/workloads`)
+  const { data: routeList } = useApi<{ items: Route[] }>(`/projects/${projectId}/routes`)
+  const own = data?.items ?? []
+  const routes = routeList?.items ?? []
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
 
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return own.filter((w) => {
-      if (filter !== 'all' && w.status !== filter) return false
-      if (q && !`${w.name} ${w.image}`.toLowerCase().includes(q)) return false
-      return true
-    })
-  }, [own, query, filter])
-
-  const urlOf = (id: string) => routes.flatMap((r) => r.paths).find((p) => p.workload_id === id)
+  const q = query.trim().toLowerCase()
+  const rows = own.filter((w) => (filter === 'all' || w.status === filter) && (!q || `${w.name} ${w.image}`.toLowerCase().includes(q)))
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
@@ -58,13 +54,15 @@ export default function WorkloadsPage() {
         }
       />
 
-      {project.status === 'creating' && (
+      {project?.status === 'creating' && (
         <Callout tone="info" className="mb-4">
           このプロジェクトは準備中です。準備が終わると、ワークロードを追加できるようになります。
         </Callout>
       )}
 
-      {own.length === 0 ? (
+      {!data ? (
+        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+      ) : own.length === 0 ? (
         <EmptyState
           title="まだ何も動いていません。"
           description="自分のコードか、テンプレートから追加します。"
@@ -120,8 +118,8 @@ export default function WorkloadsPage() {
                 </thead>
                 <tbody>
                   {rows.map((w) => {
-                    const path = urlOf(w.id)
                     const route = routes.find((r) => r.paths.some((p) => p.workload_id === w.id))
+                    const path = route?.paths.find((p) => p.workload_id === w.id)
                     const origin =
                       w.origin.kind === 'github'
                         ? w.origin.repository
@@ -147,7 +145,7 @@ export default function WorkloadsPage() {
                         <Td className="text-[12px]">
                           {path && route ? (
                             <Link href={`/projects/${projectId}/routes`} className="font-mono text-accent underline-offset-2 hover:underline">
-                              {route.alias ?? route.host}
+                              {route.alias || route.host}
                               {path.path === '/' ? '' : path.path}
                             </Link>
                           ) : (
@@ -155,7 +153,7 @@ export default function WorkloadsPage() {
                           )}
                         </Td>
                         <Td className="text-[12.5px] text-muted-foreground">{origin}</Td>
-                        <Td className="text-[12px] text-muted-foreground">{w.last_reflected_at ?? 'まだありません'}</Td>
+                        <Td className="text-[12px] text-muted-foreground">{w.last_reflected_at ? dateTime(w.last_reflected_at) : 'まだありません'}</Td>
                       </tr>
                     )
                   })}
@@ -166,11 +164,6 @@ export default function WorkloadsPage() {
         </>
       )}
 
-      <div className="mt-6 flex justify-end">
-        <Button variant="outline" size="sm" onClick={() => setQuery('')}>
-          検索を消す
-        </Button>
-      </div>
     </div>
   )
 }
