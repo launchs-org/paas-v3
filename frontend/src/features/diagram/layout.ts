@@ -21,7 +21,7 @@ export interface CardData {
 
 /** 構成図の中身 */
 export interface DiagramModel {
-  nodes: { id: string; x: number; y: number; data: CardData }[]
+  nodes: { id: string; left: number; top: number; data: CardData }[]
   edges: { id: string; source: string; target: string; label: string; live: boolean }[]
 }
 
@@ -33,11 +33,11 @@ export function buildDiagram(routes: Route[], workloads: Workload[], volumes: Vo
   const live = new Set(workloads.filter((workload) => workload.ready_count > 0).map((workload) => workload.id))
   const known = new Set(workloads.map((workload) => workload.id))
   if (routes.length > 0) {
-    model.nodes.push({ id: INTERNET, x: 0, y: ((routes.length - 1) * ROW_STEP) / 2, data: { kind: "internet", title: "インターネット", subtitle: "外からのアクセス" } })
+    model.nodes.push({ id: INTERNET, left: 0, top: ((routes.length - 1) * ROW_STEP) / 2, data: { kind: "internet", title: "インターネット", subtitle: "外からのアクセス" } })
   }
   routes.forEach((route, row) => {
     const id = "route:" + route.name
-    model.nodes.push({ id, x: COLUMN_STEP, y: row * ROW_STEP, data: { kind: "route", title: route.host, subtitle: "パス " + route.paths.length + " 件", to: "/routes" } })
+    model.nodes.push({ id, left: COLUMN_STEP, top: row * ROW_STEP, data: { kind: "route", title: route.host, subtitle: "パス " + route.paths.length + " 件", to: "/routes" } })
     model.edges.push({ id: INTERNET + ">" + id, source: INTERNET, target: id, label: "", live: route.paths.some((path) => live.has(path.workload_id)) })
     for (const path of route.paths) {
       if (!known.has(path.workload_id)) continue
@@ -48,8 +48,8 @@ export function buildDiagram(routes: Route[], workloads: Workload[], volumes: Vo
     const ports = workload.ports.map((port) => ":" + port.port).join(" ")
     model.nodes.push({
       id: "workload:" + workload.id,
-      x: COLUMN_STEP * 2,
-      y: row * ROW_STEP,
+      left: COLUMN_STEP * 2,
+      top: row * ROW_STEP,
       data: {
         kind: "workload",
         title: workload.name,
@@ -61,7 +61,7 @@ export function buildDiagram(routes: Route[], workloads: Workload[], volumes: Vo
   })
   volumes.forEach((volume, row) => {
     const id = "volume:" + volume.id
-    model.nodes.push({ id, x: COLUMN_STEP * 3, y: row * ROW_STEP, data: { kind: "volume", title: volume.name, subtitle: volume.size_mb + " MB", to: "/volumes" } })
+    model.nodes.push({ id, left: COLUMN_STEP * 3, top: row * ROW_STEP, data: { kind: "volume", title: volume.name, subtitle: volume.size_mb + " MB", to: "/volumes" } })
     for (const mounted of volume.mounted_by) {
       if (!known.has(mounted.workload_id)) continue
       model.edges.push({ id: mounted.workload_id + ">" + id + mounted.path, source: "workload:" + mounted.workload_id, target: id, label: mounted.path, live: live.has(mounted.workload_id) })

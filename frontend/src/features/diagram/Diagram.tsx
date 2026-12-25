@@ -75,7 +75,9 @@ export function Diagram() {
   const loaded = routes.data && workloads.data && volumes.data
   const failure = routes.error ?? workloads.error ?? volumes.error
   const model = useMemo(() => buildDiagram(routes.data?.items ?? [], workloads.data?.items ?? [], volumes.data?.items ?? []), [routes.data, workloads.data, volumes.data])
-  const nodes: Node<CardData>[] = model.nodes.map((node) => ({ id: node.id, type: "card", position: { x: node.x, y: node.y }, data: node.data }))
+  // React Flow の座標の名前は、x と y(1 文字の名前を避ける決まりの、ここだけの例外)
+  // eslint-disable-next-line id-length
+  const nodes: Node<CardData>[] = model.nodes.map((node) => ({ id: node.id, type: "card", position: { x: node.left, y: node.top }, data: node.data }))
   const edges: Edge[] = model.edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target, type: "flow", className: edge.live ? "live" : "", data: { label: edge.label, live: edge.live } }))
   const open = (data: CardData) => {
     if (data.to) router.push(base + data.to)
