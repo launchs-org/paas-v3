@@ -56,6 +56,10 @@ type Ledger interface {
 	// SaveSpec と LoadSpec は、送った Spec(暗号化したもの)の控えを、同じトランザクションで書く、読む。
 	SaveSpec(ctx context.Context, workloadID string, version int, ciphertext []byte) error
 	LoadSpec(ctx context.Context, workloadID string, version int) ([]byte, error)
+	// AttachSpec は、ワークロードに spec を結び付ける(SpecID が空なら、spec も作る)。
+	AttachSpec(ctx context.Context, link SpecLink) error
+	// StopFollowing は、ワークロードを、spec の新しい版に自動で入れ替えないようにする(古い版に戻したとき)。
+	StopFollowing(ctx context.Context, workloadID string) error
 	AddVolume(ctx context.Context, entry VolumeEntry) error
 	SetVolumeSize(ctx context.Context, volumeID string, sizeMB int) error
 	DeleteVolume(ctx context.Context, volumeID string) error

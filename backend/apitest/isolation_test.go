@@ -16,6 +16,7 @@ func TestIsolation_他人のものはどのAPIでも404(test *testing.T) {
 	base := "/api/v1/projects/" + projectID
 	workload := owner.must(http.StatusAccepted, "POST", base+"/workloads", workloadBody("web"))
 	workloadID := text(workload, "id")
+	specID := text(items(owner.must(http.StatusOK, "GET", base+"/specs", nil))[0], "id")
 	volume := owner.must(http.StatusAccepted, "POST", base+"/volumes", map[string]any{"name": "data", "size_mb": 1024})
 	volumeID := text(volume, "id")
 	owner.must(http.StatusAccepted, "POST", base+"/routes", map[string]any{"name": "mine", "path": "/", "workload_id": workloadID, "port": "http"})
@@ -41,6 +42,9 @@ func TestIsolation_他人のものはどのAPIでも404(test *testing.T) {
 		{"PUT", base + "/workloads/" + workloadID + "/mounts/data", map[string]any{"path": "/data"}}, {"DELETE", base + "/workloads/" + workloadID + "/mounts/data", nil},
 		{"GET", base + "/services", nil}, {"POST", base + "/services", map[string]any{"workload_id": workloadID, "name": "m", "port": 9100, "protocol": "tcp"}},
 		{"DELETE", base + "/services/" + workloadID + "/http", nil},
+		{"GET", base + "/specs", nil}, {"POST", base + "/specs", map[string]any{"name": "x", "image": "nginx:1"}},
+		{"GET", base + "/specs/" + specID, nil}, {"PATCH", base + "/specs/" + specID, map[string]any{"image": "nginx:2"}}, {"DELETE", base + "/specs/" + specID, nil},
+		{"GET", base + "/specs/" + specID + "/values", nil}, {"POST", base + "/specs/" + specID + "/launch", map[string]any{"name": "x"}}, {"POST", base + "/specs/" + specID + "/apply", map[string]any{"workload_id": workloadID}},
 		{"GET", base + "/routes", nil}, {"POST", base + "/routes", map[string]any{"name": "steal", "path": "/", "workload_id": workloadID, "port": "http"}},
 		{"GET", base + "/routes/mine", nil}, {"DELETE", base + "/routes/mine", nil},
 		{"POST", base + "/routes/mine/paths", map[string]any{"path": "/x", "workload_id": workloadID, "port": "http"}},

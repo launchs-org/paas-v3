@@ -10,6 +10,7 @@ import (
 	quotarepo "github.com/launchs-org/paas-v3/src/quota/repository"
 	quotaservice "github.com/launchs-org/paas-v3/src/quota/service"
 	"github.com/launchs-org/paas-v3/src/runtime"
+	specmodel "github.com/launchs-org/paas-v3/src/spec/model"
 	workloadmodel "github.com/launchs-org/paas-v3/src/workload/model"
 )
 
@@ -21,6 +22,9 @@ type CreateInput struct {
 	Spec runtime.SpecInput
 	// Count は、台数(省くと 1)。
 	Count int
+	// SpecID と SpecVersion は、元にした spec と版。SpecID が空なら、ワークロードの名前で spec を作る。
+	SpecID      string
+	SpecVersion int
 }
 
 // Create は、ワークロードを作る。上限を確かめて、runtime に作り、台帳に足し、送った Spec を保存する。
@@ -55,6 +59,9 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 		if saveError == nil {
 			saveError = ledger.SaveSpec(ctx, workload.ID, workload.SpecVersion, sealed)
 		}
+		if saveError == nil {
+			saveError = svc.attachSpec(ctx, ledger, input, entry, workload.SpecVersion)
+		}
 		if saveError != nil {
 			svc.undoCreate(ctx, workload.ID)
 			return saveError
@@ -65,6 +72,20 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 		return View{}, svc.convert(lockError)
 	}
 	return svc.view(ctx, project, created)
+}
+
+// attachSpec は、作ったワークロードに spec を結び付ける。元の spec が無ければ、送った中身からひな形を作る。
+func (svc *WorkloadService) attachSpec(ctx context.Context, ledger quotamodel.Ledger, input CreateInput, entry quotamodel.WorkloadEntry, runtimeVersion int) error {
+	link := quotamodel.SpecLink{WorkloadID: entry.ID, ProjectID: entry.ProjectID, UserID: entry.UserID, Name: entry.Name,
+		SpecID: input.SpecID, SpecVersion: input.SpecVersion, RuntimeVersion: runtimeVersion, Image: input.Spec.Image}
+	if link.SpecID == "" {
+		sealed, sealError := svc.sealSpec(specmodel.Template(input.Spec))
+		if sealError != nil {
+			return sealError
+		}
+		link.Ciphertext, link.SpecVersion = sealed, 1
+	}
+	return ledger.AttachSpec(ctx, link)
 }
 
 // checkCreateInput は、作る入力を確かめて、大きさの既定値を補う。

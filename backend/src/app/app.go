@@ -35,6 +35,9 @@ import (
 	routeservice "github.com/launchs-org/paas-v3/src/route/service"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	"github.com/launchs-org/paas-v3/src/server"
+	speccontroller "github.com/launchs-org/paas-v3/src/spec/controller"
+	specrepository "github.com/launchs-org/paas-v3/src/spec/repository"
+	specservice "github.com/launchs-org/paas-v3/src/spec/service"
 	templatecontroller "github.com/launchs-org/paas-v3/src/template/controller"
 	templatemodel "github.com/launchs-org/paas-v3/src/template/model"
 	templaterepository "github.com/launchs-org/paas-v3/src/template/repository"
@@ -92,6 +95,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	projects := projectservice.NewProjectService(projectStore, ledger, client)
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
 	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry, Clock: clock})
+	specs := specservice.NewSpecService(projects, specrepository.NewSpecRepository(database, clock), workloads, box)
 	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
 	routes := routeservice.NewRouteService(projects, client, workloadStore, routerepository.NewHostRepository(database, clock), routeservice.Settings{AppDomain: settings.AppDomain, URLScheme: settings.URLScheme, Clock: clock})
 	ports := portservice.NewPortService(projects, client, workloads)
@@ -110,6 +114,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		quotacontroller.NewQuotaController(quotaservice.NewQuotaService(ledger)),
 		projectcontroller.NewProjectController(projects),
 		workloadcontroller.NewWorkloadController(workloads),
+		speccontroller.NewSpecController(specs),
 		volumecontroller.NewVolumeController(volumes),
 		portcontroller.NewPortController(ports),
 		routecontroller.NewRouteController(routes),

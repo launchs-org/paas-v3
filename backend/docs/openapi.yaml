@@ -2428,6 +2428,451 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/specs":
+    get:
+      summary: "spec の一覧"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SpecTemplateList"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    post:
+      summary: "spec を作る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CreateSpecTemplateRequest"
+      responses:
+        "201":
+          description: "作った"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SpecTemplate"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/specs/{spec_id}":
+    get:
+      summary: "spec を 1 つ"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "spec_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SpecTemplate"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    patch:
+      summary: "中身を変えて新しい版を作り、使っているワークロードに反映する"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "spec_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/UpdateSpecTemplateRequest"
+      responses:
+        "202":
+          description: "受け付けた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/UpdateSpecTemplateResult"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "使われていない spec を消す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "spec_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "消した"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/specs/{spec_id}/values":
+    get:
+      summary: "環境変数と設定ファイルを、値つきで返す(Cache-Control: no-store)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "spec_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WorkloadValues"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/specs/{spec_id}/launch":
+    post:
+      summary: "ワークロードとして起動する"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "spec_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/LaunchSpecRequest"
+      responses:
+        "202":
+          description: "受け付けた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/specs/{spec_id}/apply":
+    post:
+      summary: "今あるワークロードを、この spec にする"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "spec_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ApplySpecRequest"
+      responses:
+        "202":
+          description: "受け付けた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり、使われている、上限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
   "/api/v1/templates":
     get:
       summary: "使えるテンプレートの一覧(runtime で動かせないものは出ない)"
@@ -5883,6 +6328,164 @@ components:
         - "duration_ms"
         - "sent_bytes"
         - "client_ip"
+      additionalProperties: false
+    SpecTemplate:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+        version:
+          type: "integer"
+        image:
+          type: "string"
+        command:
+          type: "array"
+          items:
+            type: "string"
+        args:
+          type: "array"
+          items:
+            type: "string"
+        ports:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Port"
+        data_paths:
+          type: "array"
+          items:
+            type: "string"
+        env_names:
+          type: "array"
+          items:
+            type: "string"
+        file_paths:
+          type: "array"
+          items:
+            type: "string"
+        workloads:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/SpecWorkloadRef"
+        updated_at:
+          type: "string"
+      required:
+        - "id"
+        - "name"
+        - "version"
+        - "image"
+        - "command"
+        - "args"
+        - "ports"
+        - "data_paths"
+        - "env_names"
+        - "file_paths"
+        - "workloads"
+        - "updated_at"
+      additionalProperties: false
+    SpecWorkloadRef:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+        follow:
+          type: "boolean"
+      required:
+        - "id"
+        - "name"
+        - "follow"
+      additionalProperties: false
+    SpecTemplateList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/SpecTemplate"
+      required:
+        - "items"
+      additionalProperties: false
+    CreateSpecTemplateRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+        image:
+          type: "string"
+        command:
+          type: "array"
+          items:
+            type: "string"
+        args:
+          type: "array"
+          items:
+            type: "string"
+        env:
+          type: "array"
+          items:
+            type: "object"
+        files:
+          type: "array"
+          items:
+            type: "object"
+        ports:
+          type: "array"
+          items:
+            type: "object"
+        data_paths:
+          type: "array"
+          items:
+            type: "string"
+      required:
+        - "name"
+        - "image"
+      additionalProperties: false
+    UpdateSpecTemplateRequest:
+      type: "object"
+      properties:
+        image:
+          type: "string"
+    UpdateSpecTemplateResult:
+      type: "object"
+      properties:
+        spec:
+          "$ref": "#/components/schemas/SpecTemplate"
+        failed:
+          type: "array"
+          items:
+            type: "string"
+      required:
+        - "spec"
+        - "failed"
+      additionalProperties: false
+    LaunchSpecRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+        cpu:
+          type: "number"
+        memory_mb:
+          type: "integer"
+        count:
+          type: "integer"
+        volumes:
+          type: "object"
+          additionalProperties:
+            type: "string"
+      required:
+        - "name"
+      additionalProperties: false
+    ApplySpecRequest:
+      type: "object"
+      properties:
+        workload_id:
+          type: "string"
+      required:
+        - "workload_id"
       additionalProperties: false
     LogEntry:
       type: "object"

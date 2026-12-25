@@ -153,6 +153,9 @@ func (svc *WorkloadService) Rollback(ctx context.Context, userID string, project
 			return rollbackError
 		}
 		rolled = result
+		if followError := ledger.StopFollowing(ctx, entry.ID); followError != nil {
+			return followError
+		}
 		return ledger.SetWorkloadShape(ctx, entry.ID, cpuMillis, memoryMB, entry.Count)
 	})
 	if lockError != nil {
