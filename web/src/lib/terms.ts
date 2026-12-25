@@ -1,4 +1,10 @@
-import type { Term } from './types'
+/** 用語の説明 1 件 */
+export interface Term {
+  name: string
+  description: string
+  why: string
+  example: string
+}
 
 /**
  * 用語の辞書。`?` リンクを押したときに開く 1 文の説明と、

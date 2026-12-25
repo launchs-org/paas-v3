@@ -1,37 +1,13 @@
-import { Link } from '@/lib/router'
-import { useParams, useSearchParams } from '@/lib/router'
-import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
-import { GithubProgress, type ProgressInitial } from '@/components/launchs/github-progress'
-import { getActiveLink, type WizardLink } from '@/lib/github-wizard-store'
-import { githubLink } from '@/lib/mock'
+// GitHub から追加したあとの、準備の進み具合の画面
 
-const DEFAULT_LINK: WizardLink = {
-  id: githubLink.id,
-  name: githubLink.workload_name,
-  repository: githubLink.repository,
-  branch: githubLink.branch,
-  publish: true,
-  hostName: 'attendance',
-  runMode: 'workload',
-}
+import { ArrowLeft } from 'lucide-react'
+import { GithubProgress } from '@/components/launchs/github-progress'
+import { Link, useParams } from '@/lib/router'
 
 export default function GithubBuildPage() {
   const params = useParams<{ id: string; linkId: string }>()
-  const searchParams = useSearchParams()
-  const projectId = params?.id ?? 'prj-attendance'
-  const linkId = params?.linkId ?? githubLink.id
-
-  const [link, setLink] = useState<WizardLink>(DEFAULT_LINK)
-  useEffect(() => {
-    const active = getActiveLink(linkId)
-    if (active) setLink(active)
-  }, [linkId])
-
-  const stateParam = searchParams.get('state')
-  const initialState: ProgressInitial =
-    stateParam === 'failed' ? 'failed' : stateParam === 'starting-failed' ? 'starting-failed' : 'building'
-
+  const projectId = params.id as string
+  const linkId = params.linkId as string
   return (
     <div className="mx-auto max-w-[860px] px-4 py-6 lg:px-6">
       <Link
@@ -41,22 +17,8 @@ export default function GithubBuildPage() {
         <ArrowLeft className="size-3.5" aria-hidden />
         追加の最初に戻る
       </Link>
-
-      <div className="mb-3">
-        <h1 className="text-[20px] leading-tight font-semibold tracking-tight">ワークロードを追加する</h1>
-      </div>
-
-      <GithubProgress
-        key={`${linkId}-${stateParam ?? 'building'}`}
-        projectId={projectId}
-        name={link.name}
-        repository={link.repository}
-        branch={link.branch}
-        publish={link.publish}
-        hostName={link.hostName}
-        runMode={link.runMode}
-        initialState={initialState}
-      />
+      <h1 className="mb-3 text-[20px] leading-tight font-semibold tracking-tight">ワークロードを追加する</h1>
+      <GithubProgress key={linkId} projectId={projectId} linkId={linkId} />
     </div>
   )
 }

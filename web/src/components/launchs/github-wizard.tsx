@@ -11,11 +11,16 @@ import {
   Unlink,
   X,
 } from 'lucide-react'
-import { Link } from '@/lib/router'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useRouter, useSearchParams } from '@/lib/router'
+import { useMemo, useState } from 'react'
+import useSWR from 'swr'
+import { errorText } from '@/api/client'
+import { useDraft } from '@/api/drafts'
+import { githubApi, rememberReturn, type GithubRepo } from '@/api/github'
+import { useRefresh } from '@/api/hooks'
+import { useAuthConfig, useHostSuffix, useQuota } from '@/api/session'
 import { Field, ReplicaPicker, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog } from '@/components/launchs/dialog'
-import { GithubProgress } from '@/components/launchs/github-progress'
 import {
   Callout,
   FieldError,
@@ -26,21 +31,11 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { Button, buttonClass } from '@/components/ui/button'
-import {
-  clearWizardDraft,
-  emptyDraft,
-  loadWizardDraft,
-  presetDraft,
-  saveWizardDraft,
-  setActiveLink,
-  type WizardDraft,
-} from '@/lib/github-wizard-store'
-import { DOMAIN_SUFFIX, currentUser, githubBranches, githubFolders, githubRepos, myLimits, myUsage } from '@/lib/mock'
-import type { GithubRepo } from '@/lib/types'
+import { ago, parseEnvLines, workloadNameOk } from '@/lib/format'
+import { emptyDraft, type WizardDraft } from '@/lib/github-wizard'
 import { cn, formatCpu, randomSuffix } from '@/lib/utils'
 
-export type GithubWizardState = 'loading' | 'error' | 'unconfigured' | 'disconnected' | 'connected'
-export type GithubReturnNotice = 'connected' | 'denied' | 'failed' | null
+type GithubWizardState = 'loading' | 'error' | 'unconfigured' | 'disconnected' | 'connected'
 
 const STEP_LABELS = [
   'リポジトリ',
@@ -57,13 +52,13 @@ const STEP_LABELS = [
   '追加完了',
 ]
 
-const NOTICE_TEXT: Record<Exclude<GithubReturnNotice, null>, string> = {
+// GitHub から戻ってきたときの知らせ(?github=...)の文。
+const NOTICE_TEXT: Record<string, string> = {
   connected: 'GitHub につながりました。リポジトリを選んでください。',
   denied: 'GitHub で許可されませんでした。つなぐには、GitHub の画面で「許可」を押してください。',
-  failed: 'GitHub につなげませんでした。もう一度試してください。直らないときは、時間をおいてからやり直してください。',
+  error: 'GitHub につなげませんでした。もう一度試してください。直らないときは、時間をおいてからやり直してください。',
 }
 
-const NAME_RULE = /^[a-z][a-z0-9-]*$/
 const HOST_RULE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 const ENV_LINE = /^[^=#\s][^=]*=.*$/
 const CAPACITY_OPTIONS = [1024, 2048, 3072, 4096, 5120]
@@ -134,7 +129,7 @@ function RepoRow({
         <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
           {repo.language && <span>{repo.language}</span>}
           <span>ブランチ {repo.default_branch}</span>
-          {repo.pushed_at && <span>{repo.pushed_at}に更新</span>}
+          {repo.pushed_at && <span>{ago(repo.pushed_at)}に更新</span>}
         </span>
       </span>
     </button>
@@ -209,85 +204,81 @@ const QUESTION_TITLES = [
   'この設定で大丈夫ですか?',
 ]
 
-export function GithubWizard({
-  projectId,
-  initialGithubState = 'connected',
-  initialNotice = null,
-  resumeDraftId = null,
-}: {
-  projectId: string
-  initialGithubState?: GithubWizardState
-  initialNotice?: GithubReturnNotice
-  resumeDraftId?: string | null
-}) {
-  const [draft, setDraft] = useState<WizardDraft>(() => {
-    if (resumeDraftId) {
-      const preset = presetDraft(resumeDraftId)
-      if (preset) return preset
-    }
-    const saved = loadWizardDraft()
-    if (saved) return saved
-    return emptyDraft()
-  })
-  const [githubState, setGithubState] = useState<GithubWizardState>(initialGithubState)
-  const [returnNotice, setReturnNotice] = useState<GithubReturnNotice>(initialNotice)
-  const [readingRepo, setReadingRepo] = useState(false)
+export function GithubWizard({ projectId }: { projectId: string }) {
+  const router = useRouter()
+  const search = useSearchParams()
+  const base = `/projects/${projectId}`
+  const refresh = useRefresh(projectId)
+  const suffix = useHostSuffix()
+  const scheme = useAuthConfig().data?.url_scheme ?? 'https'
+  const quota = useQuota().data
+
+  const [draft, setDraft] = useState<WizardDraft>(() => ({ ...emptyDraft(), hostName: `app-${randomSuffix(6)}` }))
+  const [returnNotice, setReturnNotice] = useState(search.get('github') ?? '')
   const [query, setQuery] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('すべて')
   const [languageFilter, setLanguageFilter] = useState('すべて')
   const [disconnectOpen, setDisconnectOpen] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [progressKey, setProgressKey] = useState(0)
-  const [railStep, setRailStep] = useState<number>(Math.min(11, Math.max(0, draft.step)))
-  const [submitted, setSubmitted] = useState<{
-    name: string
-    repository: string
-    branch: string
-    publish: boolean
-    hostName: string
-    runMode: 'workload' | 'job' | 'spec'
-  } | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  const step = railStep
-  const questionStep = Math.min(9, Math.max(0, step))
+  const questionStep = Math.min(9, Math.max(0, draft.step))
+  const setStep = (step: number) => setDraft((current) => ({ ...current, step }))
 
-  /* 初回だけ、ランダムな公開 URL の名前を入れる */
-  useEffect(() => {
-    if (!draft.hostName) {
-      setDraft((current) => ({ ...current, hostName: `app-${randomSuffix(6)}` }))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // 途中の内容は backend に自動で保存する。閉じても、spec の一覧の「作成中」から続きを開ける。
+  const discardDraft = useDraft({
+    projectId,
+    draftId: search.get('draft') ?? '',
+    active: draft.repoName !== '',
+    title: draft.workloadName || draft.repoName,
+    state: draft,
+    restore: (saved: WizardDraft) => setDraft({ ...emptyDraft(), ...saved, step: saved.repoName ? saved.step : 0 }),
+  })
 
-  /* 入力は自動で下書きに保存する */
-  useEffect(() => {
-    if (railStep <= 9) saveWizardDraft({ ...draft, step: railStep })
-  }, [draft, railStep])
-
-  /* GitHub の読み込み中は、少し待ってから接続済みにする */
-  useEffect(() => {
-    if (githubState !== 'loading') return
-    const timer = window.setTimeout(() => {
-      setGithubState((current) => (current === 'loading' ? 'connected' : current))
-    }, 900)
-    return () => window.clearTimeout(timer)
-  }, [githubState])
+  const connection = useSWR('github-status', () => githubApi.status(), { refreshInterval: 0 })
+  const connected = Boolean(connection.data?.available && connection.data.connected)
+  const repoList = useSWR(connected ? 'github-repos' : null, () => githubApi.repos(), { refreshInterval: 0 })
+  const githubRepos = useMemo(() => repoList.data ?? [], [repoList.data])
+  const githubState: GithubWizardState =
+    connection.error || repoList.error
+      ? 'error'
+      : !connection.data
+        ? 'loading'
+        : !connection.data.available
+          ? 'unconfigured'
+          : !connection.data.connected
+            ? 'disconnected'
+            : repoList.data
+              ? 'connected'
+              : 'loading'
+  const sourceResult = useSWR(
+    connected && draft.repoName ? ['github-source', draft.repoName, draft.branch] : null,
+    () => githubApi.source(draft.repoName, draft.branch || undefined),
+    { refreshInterval: 0 },
+  )
+  const source = sourceResult.data
+  const readingRepo = draft.repoName !== '' && connected && !source && !sourceResult.error
 
   const repo = githubRepos.find((item) => item.full_name === draft.repoName)
-  const branches = repo ? (githubBranches[repo.full_name] ?? [repo.default_branch]) : []
-  const folders = repo ? (githubFolders[repo.full_name] ?? [{ path: '', kinds: [] }]) : []
-  const selectedFolder = folders.find((folder) => draft.folderPath !== null && (folder.path || '') === draft.folderPath)
-  const hasDockerfile = selectedFolder?.kinds.includes('Dockerfile') ?? false
-  const exposePort = repo && repo.full_name === 'yui/attendance-app' ? '3000' : '8000'
+  const branches = source?.branches ?? (draft.branch ? [draft.branch] : [])
+  // backend の「一番上」は "."。画面では空文字で持つ。
+  const folders = (source?.folders ?? []).map((item) => ({ path: item.path === '.' ? '' : item.path, kinds: item.kinds }))
+  const backendFolder = draft.folderPath || '.'
+  const dockerfilePath =
+    (source?.dockerfiles ?? []).find((path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.') === backendFolder) ?? ''
+  const hasDockerfile = draft.folderPath !== null && dockerfilePath !== ''
+  const exposePort = String(source?.ports[dockerfilePath] ?? 8000)
+  const maxVolumeMb = quota?.limits.volume_mb ?? 1024
+  const capacityOptions = CAPACITY_OPTIONS.filter((size) => size <= maxVolumeMb)
 
   const owners = useMemo(() => {
     const set = new Set(githubRepos.map((item) => item.full_name.split('/')[0]))
     return ['すべて', ...Array.from(set)]
-  }, [])
+  }, [githubRepos])
   const languages = useMemo(() => {
     const set = new Set(githubRepos.map((item) => item.language).filter((value): value is string => Boolean(value)))
     return Array.from(set)
-  }, [])
+  }, [githubRepos])
 
   const matchingRepos = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -298,7 +289,7 @@ export function GithubWizard({
       if (q && !`${item.full_name} ${item.description ?? ''}`.toLowerCase().includes(q)) return false
       return true
     })
-  }, [query, ownerFilter, languageFilter])
+  }, [githubRepos, query, ownerFilter, languageFilter])
 
   const shownRepos = useMemo(() => {
     if (!repo) return matchingRepos
@@ -348,8 +339,8 @@ export function GithubWizard({
 
   const mountError = (mount: { size_mb: string; path: string }) => {
     const size = Number(mount.size_mb)
-    if (mount.size_mb.trim() === '' || !Number.isInteger(size) || size % 1024 !== 0 || size < 1024 || size > 5120) {
-      return '1024 〜 5120 の、1024 の倍数で入れてください。'
+    if (mount.size_mb.trim() === '' || !Number.isInteger(size) || size % 1024 !== 0 || size < 1024 || size > maxVolumeMb) {
+      return `1024 〜 ${maxVolumeMb} の、1024 の倍数で入れてください。`
     }
     if (!mount.path.trim().startsWith('/')) return '/ で始まるフォルダの場所を入れてください。'
     return ''
@@ -358,22 +349,23 @@ export function GithubWizard({
   const replicas = draft.runMode === 'workload' ? (draft.persistData ? 1 : draft.count) : 1
   const requestCpu = draft.cpu * replicas
   const requestMem = draft.memoryMb * replicas
-  const remainingCpuBefore = myLimits.cpu_millis / 1000 - myUsage.cpu_millis / 1000
-  const remainingMemBefore = myLimits.memory_mb - myUsage.memory_mb
-  const overLimit = requestCpu > remainingCpuBefore + 0.0001 || requestMem > remainingMemBefore
+  const remainingCpuBefore = quota ? (quota.limits.cpu_millis - quota.usage.cpu_millis) / 1000 : 0
+  const remainingMemBefore = quota ? quota.limits.memory_mb - quota.usage.memory_mb : 0
+  // ジョブと spec は、今は何も動かさないので、残りを見ない。
+  const overLimit = Boolean(quota) && draft.runMode === 'workload' && (requestCpu > remainingCpuBefore + 0.0001 || requestMem > remainingMemBefore)
 
   const trimmedName = draft.workloadName.trim()
   const nameError =
     trimmedName === ''
       ? '名前を入れてください。'
-      : !NAME_RULE.test(trimmedName)
+      : !workloadNameOk(trimmedName)
         ? '小文字の英字で始めて、英数字とハイフンで入れてください。'
         : ''
 
   const canNext = (() => {
     switch (questionStep) {
       case 0:
-        return githubState === 'connected' && Boolean(repo) && Boolean(draft.branch) && !readingRepo
+        return githubState === 'connected' && Boolean(repo) && Boolean(source)
       case 1:
         return draft.folderPath !== null
       case 2:
@@ -414,92 +406,85 @@ export function GithubWizard({
 
   function selectRepo(item: GithubRepo) {
     setQuery('')
+    const named = !draft.workloadName || draft.workloadName === slugify(draft.repoName.split('/')[1] ?? '')
     update({
       repoName: item.full_name,
       branch: item.default_branch,
       folderPath: null,
       method: null,
+      ...(named ? { workloadName: slugify(item.full_name.split('/')[1] ?? '') } : {}),
     })
-    if (!draft.workloadName || draft.workloadName === slugify(draft.repoName.split('/')[1] ?? '')) {
-      update({ workloadName: slugify(item.full_name.split('/')[1] ?? '') })
-    }
-    setReadingRepo(true)
-    window.setTimeout(() => setReadingRepo(false), 700)
   }
 
-  function connectGithub() {
-    setReturnNotice(null)
-    setGithubState('loading')
-    window.setTimeout(() => {
-      setGithubState('connected')
-      setReturnNotice('connected')
-    }, 800)
-  }
-
-  function submit() {
-    if (nameError) return
-    if (trimmedName.endsWith('-fail') || trimmedName === 'fail') {
-      setSubmitError('この内容では追加できませんでした。時間をおいて、もう一度試してください。')
-      return
-    }
+  /** GitHub の許可の画面へ移る。戻ったときにこの画面へ戻れるように、戻り先を覚えておく */
+  async function connectGithub() {
+    setReturnNotice('')
     setSubmitError(null)
-    const link = {
-      id: `link-${Date.now()}`,
-      name: trimmedName,
-      repository: draft.repoName,
-      branch: draft.branch,
-      publish: draft.publish === true,
-      hostName: hostName || `app-${randomSuffix(6)}`,
-      runMode: (draft.runMode ?? 'workload') as 'workload' | 'job' | 'spec',
+    try {
+      const url = await githubApi.authorize()
+      rememberReturn(base + '/add/code')
+      window.location.assign(url)
+    } catch (caught) {
+      setSubmitError(errorText(caught))
     }
-    setActiveLink(link)
-    clearWizardDraft()
-    setSubmitted({
-      name: link.name,
-      repository: link.repository,
-      branch: link.branch,
-      publish: link.publish,
-      hostName: link.hostName,
-      runMode: link.runMode,
-    })
-    setProgressKey((value) => value + 1)
-    setRailStep(10)
+  }
+
+  async function submit() {
+    if (nameError || submitting || !source) return
+    setSubmitError(null)
+    setSubmitting(true)
+    const runMode = draft.runMode ?? 'workload'
+    const method = hasDockerfile && draft.method === 'dockerfile' ? 'dockerfile' : 'railpack'
+    try {
+      const link = await githubApi.create(projectId, {
+        repository: draft.repoName,
+        branch: source.branch || draft.branch,
+        name: trimmedName,
+        folder: backendFolder,
+        method,
+        ...(method === 'dockerfile' ? { dockerfile: dockerfilePath } : {}),
+        env: draft.envChoice === 'yes' ? (parseEnvLines(draft.envText) ?? []) : [],
+        files: draft.configChoice === 'yes' ? draft.configFiles.filter((file) => file.path.trim()) : [],
+        public: draft.publish ? { port: Number(draft.port), host: hostName } : null,
+        internal: draft.exposeService ? { port: Number(draft.servicePort), protocol: draft.serviceProtocol } : null,
+        data: draft.persistData ? draft.mounts.map((mount) => ({ path: mount.path.trim(), size_mb: Number(mount.size_mb) })) : [],
+        cpu: draft.cpu,
+        memory_mb: draft.memoryMb,
+        count: replicas,
+        launch: runMode,
+        command: runMode === 'job' ? draft.jobCommand.trim() : '',
+        auto_update: true,
+      })
+      await discardDraft()
+      await refresh()
+      router.push(`${base}/add/code/${link.id}`)
+    } catch (caught) {
+      setSubmitError(errorText(caught))
+      setSubmitting(false)
+    }
   }
 
   function goNext() {
     if (!canNext) return
     if (questionStep === 9) {
-      submit()
+      void submit()
       return
     }
     const next = questionStep + 1
     if (next === 2) {
-      const dockerfile = hasDockerfile
-      setDraft((current) => ({ ...current, method: dockerfile ? (current.method ?? 'dockerfile') : 'railpack', step: next }))
+      setDraft((current) => ({ ...current, method: hasDockerfile ? (current.method ?? 'dockerfile') : 'railpack', step: next }))
     } else if (next === 6 && draft.servicePort === '8000' && draft.publish === true && draft.port) {
       setDraft((current) => ({ ...current, servicePort: current.port, step: next }))
     } else {
-      setDraft((current) => ({ ...current, step: next }))
+      setStep(next)
     }
-    setRailStep(next)
   }
 
   function goTo(index: number) {
-    if (index >= railStep) return
+    if (index >= questionStep) return
     setSubmitError(null)
-    if (submitted && index < 10) {
-      setSubmitted(null)
-      setRailStep(index)
-      setDraft((current) => ({ ...current, step: index }))
-      return
-    }
-    setRailStep(index)
-    setDraft((current) => ({ ...current, step: index }))
+    setStep(index)
   }
-
-  const handlePhase = useCallback((phase: 'preparing' | 'done') => {
-    setRailStep((current) => (phase === 'done' ? 11 : current < 10 ? 10 : current))
-  }, [])
 
   /* -------------------------- 共通の枠 -------------------------- */
 
@@ -507,8 +492,8 @@ export function GithubWizard({
     <nav aria-label="追加の段">
       <ol className="no-scrollbar -mx-1 flex items-center gap-0.5 overflow-x-auto px-1 pt-1 pb-1.5">
         {STEP_LABELS.map((label, index) => {
-          const done = index < railStep
-          const current = index === railStep
+          const done = index < questionStep
+          const current = index === questionStep
           return (
             <li key={label} className="flex shrink-0 items-center gap-0.5">
               <button
@@ -543,31 +528,7 @@ export function GithubWizard({
     </nav>
   )
 
-  const noticeText =
-    returnNotice && (returnNotice === 'connected' ? githubState === 'connected' : true) ? NOTICE_TEXT[returnNotice] : null
-
-  /* 準備中・追加完了は、専用の画面を出す */
-  if (submitted && railStep >= 10) {
-    return (
-      <div className="mx-auto max-w-[980px] px-4 py-5 lg:px-6">
-        <h1 className="mb-2 text-[20px] leading-tight font-semibold tracking-tight text-foreground">ワークロードを追加する</h1>
-        {rail}
-        <div className="mt-3">
-          <GithubProgress
-            key={progressKey}
-            projectId={projectId}
-            name={submitted.name}
-            repository={submitted.repository}
-            branch={submitted.branch}
-            publish={submitted.publish}
-            hostName={submitted.hostName}
-            runMode={submitted.runMode}
-            onPhaseChange={handlePhase}
-          />
-        </div>
-      </div>
-    )
-  }
+  const noticeText = NOTICE_TEXT[returnNotice] && (returnNotice !== 'connected' || connected) ? NOTICE_TEXT[returnNotice] : null
 
   /* -------------------------- 質問の中身 -------------------------- */
 
@@ -580,9 +541,12 @@ export function GithubWizard({
         <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft/60 px-3.5 py-3">
           <p className="text-[13px] font-medium text-foreground">GitHub の情報を読み込めませんでした。</p>
           <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-            通信が途中で切れました。時間をおいて、もう一度お試しください。
+            {errorText(connection.error ?? repoList.error)}
           </p>
-          <Button variant="outline" size="xs" className="mt-2" onClick={() => setGithubState('loading')}>
+          <Button variant="outline" size="xs" className="mt-2" onClick={() => {
+            void connection.mutate()
+            void repoList.mutate()
+          }}>
             <RotateCw className="size-3.5" aria-hidden />
             もう一度読む
           </Button>
@@ -605,9 +569,14 @@ export function GithubWizard({
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
             許可すると、公開のリポジトリの一覧を読み、自動更新用のファイルを 1 つ追加できます。許可は、あとから GitHub の設定で取り消せます。
           </p>
-          <Button variant="primary" size="md" className="mt-3" onClick={connectGithub}>
+          <Button variant="primary" size="md" className="mt-3" onClick={() => void connectGithub()}>
             GitHub につなぐ
           </Button>
+          {submitError && (
+            <p role="alert" className="mt-2 text-[12.5px] text-danger">
+              {submitError}
+            </p>
+          )}
         </div>
       )
     }
@@ -615,7 +584,7 @@ export function GithubWizard({
     return (
       <div className="space-y-3">
         <p className="text-[12.5px] text-muted-foreground">
-          GitHub の <span className="font-medium text-foreground">{currentUser.user_name}</span> さんのリポジトリです。(公開のリポジトリだけ選べます)
+          GitHub の <span className="font-medium text-foreground">{connection.data?.login}</span> さんのリポジトリです。(公開のリポジトリだけ選べます)
         </p>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -692,15 +661,20 @@ export function GithubWizard({
             リポジトリの中を読んでいます...
           </p>
         )}
+        {sourceResult.error && (
+          <p role="alert" className="text-[12.5px] text-danger">
+            {errorText(sourceResult.error)}
+          </p>
+        )}
 
-        {repo && branches.length > 1 && !readingRepo && (
+        {repo && branches.length > 1 && (
           <div className="rounded-xl border border-accent-border bg-accent-soft/40 px-3.5 py-3">
             <Field
               label="どのブランチを動かしますか?"
               htmlFor="wizard-branch"
               hint="このブランチへ push するたびに、自動で入れ替わります。"
             >
-              <Select id="wizard-branch" value={draft.branch} onChange={(event) => update({ branch: event.target.value })} className="max-w-xs">
+              <Select id="wizard-branch" value={draft.branch} onChange={(event) => update({ branch: event.target.value, folderPath: null, method: null })} className="max-w-xs">
                 {branches.map((branch) => (
                   <option key={branch} value={branch}>
                     {branch}
@@ -1066,7 +1040,7 @@ export function GithubWizard({
                     hostError ? 'border-danger' : 'border-line hover:border-line-strong focus-within:border-accent',
                   )}
                 >
-                  <span className="shrink-0 font-mono text-muted-foreground select-none">https://</span>
+                  <span className="shrink-0 font-mono text-muted-foreground select-none">{scheme}://</span>
                   <input
                     value={draft.hostName}
                     onChange={(event) => update({ hostName: event.target.value })}
@@ -1076,12 +1050,12 @@ export function GithubWizard({
                     autoComplete="off"
                     className="min-w-0 flex-1 bg-transparent px-0.5 font-mono text-[12.5px] text-foreground outline-none"
                   />
-                  <span className="shrink-0 font-mono text-muted-foreground select-none">-run.{DOMAIN_SUFFIX}</span>
+                  <span className="shrink-0 font-mono text-muted-foreground select-none">{suffix}</span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
                   <p className="text-[12px] text-muted-foreground">
                     できあがる URL:{' '}
-                    <Mono className="text-foreground">https://{hostName || '…'}-run.{DOMAIN_SUFFIX}</Mono>
+                    <Mono className="text-foreground">{`${scheme}://${hostName || '…'}${suffix}`}</Mono>
                   </p>
                   <button
                     type="button"
@@ -1263,7 +1237,7 @@ export function GithubWizard({
                   className="w-[156px] [&>select]:h-7 [&>select]:text-[12px]"
                 >
                   <option value="">よく使う容量を入れる…</option>
-                  {CAPACITY_OPTIONS.map((size) => (
+                  {capacityOptions.map((size) => (
                     <option key={size} value={String(size)}>
                       {size.toLocaleString('ja-JP')} MB
                     </option>
@@ -1399,7 +1373,7 @@ export function GithubWizard({
         label: '外への公開',
         value:
           draft.publish === true
-            ? `https://${hostName}-run.${DOMAIN_SUFFIX}(HTTP・ポート ${draft.port})`
+            ? `${scheme}://${hostName}${suffix}(HTTP・ポート ${draft.port})`
             : '公開しない',
         step: 5,
       },
@@ -1561,7 +1535,7 @@ export function GithubWizard({
                 答えを入れると次へ進めます
               </span>
             )}
-            <Button variant="primary" size="md" onClick={goNext} disabled={!canNext}>
+            <Button variant="primary" size="md" onClick={goNext} disabled={!canNext || submitting}>
               {questionStep === 9 ? 'この内容で追加する' : '次へ'}
             </Button>
           </div>
@@ -1578,9 +1552,12 @@ export function GithubWizard({
         title="GitHub との接続を解除しますか?"
         confirmLabel="解除する"
         onConfirm={() => {
-          setGithubState('disconnected')
-          setReturnNotice(null)
+          setReturnNotice('')
           update({ repoName: '', branch: '', folderPath: null, method: null })
+          void githubApi
+            .disconnect()
+            .then(() => connection.mutate())
+            .catch((caught) => setSubmitError(errorText(caught)))
         }}
       >
         作ったワークロードは、そのまま動き続けます。自動更新は、つなぎ直すまで止まります。

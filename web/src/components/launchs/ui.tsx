@@ -2,7 +2,7 @@ import { ArrowLeft, CircleAlert, Info, LoaderCircle, RotateCw, Square, TriangleA
 import { Link } from '@/lib/router'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import type { WorkloadStatus } from '@/lib/types'
+import type { WorkloadStatus } from '@/api/types'
 
 /* ----------------------------- 状態の印 ----------------------------- */
 

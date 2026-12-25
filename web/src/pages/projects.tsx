@@ -20,7 +20,7 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import type { Project, WorkloadStatus } from '@/lib/types'
+import type { Project, WorkloadStatus } from '@/api/types'
 
 interface Row extends Project {
   names: string[]
