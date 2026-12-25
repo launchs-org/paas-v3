@@ -449,7 +449,7 @@ export function CodeWizard() {
               </>
             )}
             {failure && <ErrorLine>{failure}</ErrorLine>}
-            <div className="actions">
+            <div className="actions stick">
               {step > 1 && (
                 <button className="btn" onClick={() => setStep(step - 1)}>
                   戻る

@@ -17,6 +17,8 @@ const MIB = 1024 * 1024
 
 /** CPU(1000 分の 1 コア)を「0.25 コア」のような文にする。目盛りと値で同じ書き方にする */
 function cpuText(millis: number): string {
+  // ごくわずかに動いているものを「0」と書くと、止まっているように見える。
+  if (millis > 0 && millis < 0.1) return "0.0001 コア未満"
   return Number((millis / 1000).toFixed(millis < 10 ? 4 : 3)) + " コア"
 }
 

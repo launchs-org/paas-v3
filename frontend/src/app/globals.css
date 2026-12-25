@@ -111,3 +111,6 @@ html[data-theme=dark] .k{--bg:#202124;--head:#292a2d;--card:#292a2d;--ink:#e8eae
 /* リポジトリの一覧(数が多くても、「次へ」が画面の下へ押し出されないように、枠の中で動かす) */
 .k .repos{display:flex;flex-direction:column;gap:8px;max-height:clamp(220px,38vh,420px);overflow-y:auto;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.k .repos .choice{flex:none}.k .repos .choice>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .k .repos .about{font-size:14px;overflow-wrap:anywhere}.k .repos .facts{display:flex;gap:2px 16px;flex-wrap:wrap}
+/* 質問の「戻る」「次へ」は、中身が長くても、画面の下にいつも見えるようにする(枠の overflow:hidden は、貼り付けを効かなくするので clip にする) */
+.k .question{overflow:clip}.k .actions.stick{position:sticky;bottom:0;z-index:2;background:var(--card);border-top:1px solid var(--line);margin:0 -28px -28px;padding:14px 28px}
+@media (max-width:640px){.k .actions.stick{margin:0 -18px -18px;padding:12px 18px}}
