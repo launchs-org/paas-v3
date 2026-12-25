@@ -8,7 +8,7 @@ import { KindIcon } from "./KindIcon"
 /** パネルの幅(px)の範囲と初期値、覚えておく名前 */
 const MIN_WIDTH = 420
 const MAX_WIDTH = 1100
-const FIRST_WIDTH = 720
+const FIRST_WIDTH = 780
 const WIDTH_KEY = "launchs-panel-width"
 
 /** 覚えている幅を読む(サーバーと、覚えていないときは初期値) */
