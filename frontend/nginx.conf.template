@@ -1,0 +1,37 @@
+# ${BACKEND_URL} は、起動のときに環境変数で置き換わる
+server {
+    listen 3000;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    # 設定ファイルの中身を送るので、少し大きめにする
+    client_max_body_size 10m;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Frame-Options SAMEORIGIN always;
+
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_http_version 1.1;
+        # backend は、信じる接続元からの X-Forwarded-For を、利用者の IP として使う
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+
+    # 名前に中身の hash が入るので、長く覚えさせてよい
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+    }
+
+    # 画面の中の移動は、ブラウザ側で処理する
+    location / {
+        add_header Cache-Control no-cache;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        try_files $uri /index.html;
+    }
+}

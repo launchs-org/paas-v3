@@ -2,7 +2,7 @@
 
 最終更新: 2026-12-25 04:15 JST
 
-- `frontend/`。Next.js(App Router)、React、TypeScript、pnpm。版は v2 の frontend に合わせる。`127.0.0.1:13000`。`/api` は backend に中継し、同じ origin にする。
+- `frontend/`。React + Vite(2026-12-26 に Next.js から置き換えた。v0 の見本を使うため)。本番は nginx が配信して `/api` を backend へ中継し、同じ origin にする。`127.0.0.1:13000`。下の Playwright のテストは、置き換えで無くなった。
 - 見た目、文言、画面の移り変わりは `design/Main.dc.html` のとおり。CSS はそこから移す。明るい表示と暗い表示。見本の中の仮のデータと、`dc-runtime` への依存は持ち込まない。
 - 見本に無い画面(ログイン、登録、招待コード、アカウント、上限)は、同じ部品で作る。
 - 画面ごとに URL を持つ(再読み込みと戻るで同じ画面に戻る)。部品は機能ごとのフォルダに分ける。

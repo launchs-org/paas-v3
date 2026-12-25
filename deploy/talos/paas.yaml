@@ -195,7 +195,7 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
+        runAsUser: 101
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -216,10 +216,10 @@ spec:
               drop: ["ALL"]
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: 10m
+              memory: 32Mi
             limits:
-              memory: 512Mi
+              memory: 128Mi
 ---
 # launchs-paas に入る通信は、入口の Traefik から画面と backend、画面から backend、backend から DB だけ
 apiVersion: networking.k8s.io/v1

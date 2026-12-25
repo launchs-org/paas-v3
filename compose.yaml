@@ -55,7 +55,7 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  # 画面(Next.js)。/api は backend へ中継するので、ブラウザからは同じ origin(127.0.0.1:13000)に見える
+  # 画面(React)。nginx が配り、/api は backend へ中継するので、ブラウザからは同じ origin(127.0.0.1:13000)に見える
   frontend:
     build:
       context: frontend

@@ -17,7 +17,7 @@
 ## 全体の形
 
 ```
-ブラウザ → frontend(Next.js) → backend(Go) → runtime の API
+ブラウザ → frontend(React) → backend(Go) → runtime の API
                                    └→ PostgreSQL(PaaS の DB)
 GitHub Actions(利用者のリポジトリ) → backend(OIDC で完了の知らせ)
 ```
