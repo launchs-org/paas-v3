@@ -466,7 +466,6 @@ export function CodeWizard() {
                 )}
                 {launch !== "spec" && (
                 <>
-                <Terms items={[{ term: "size" }]} />
                 <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => { setCpu(nextCpu); setMemory(nextMemory) }} />
                 </>
                 )}
