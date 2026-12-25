@@ -1,0 +1,35 @@
+# 外からの入口。cloudflared → クラスタに元からある Traefik(IngressRoute を読む)まで来た通信を振り分ける。
+# Traefik と cloudflared の設定は、ほかのものと共用なので変えず、規則だけを足す。取り消すときは、この 2 つを消す。
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: paas
+  namespace: launchs-paas
+spec:
+  entryPoints: ["web"]
+  routes:
+    - kind: Rule
+      match: Host(`www.@DOMAIN@`) && PathPrefix(`/api/`)
+      services:
+        - name: backend
+          port: 8080
+    - kind: Rule
+      match: Host(`www.@DOMAIN@`)
+      services:
+        - name: frontend
+          port: 3000
+---
+# 利用者のアプリ(<名前>-run.@DOMAIN@)は、runtime の Ingress を読む Traefik に渡す
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: paas-apps
+  namespace: launchs-ingress
+spec:
+  entryPoints: ["web"]
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^[a-z0-9-]+-run\.@DOMAIN_REGEXP@$`)
+      services:
+        - name: traefik
+          port: 80

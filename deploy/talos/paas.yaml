@@ -1,0 +1,294 @@
+# PaaS(DB、backend、画面)を、検証用の Talos に置く。@DOMAIN@ とイメージの digest は、apply.sh が入れる。
+# Datadog の差し込みは、頼んでいない hostPath を足すので、すべての Pod で外す(admission.datadoghq.com/enabled)。
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: launchs-paas
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: launchs-paas
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        admission.datadoghq.com/enabled: "false"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+          env:
+            - name: POSTGRES_USER
+              value: paas
+            - name: POSTGRES_DB
+              value: paas
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: paas-db
+                  key: password
+            # ボリュームの直下には lost+found があり、initdb が断るので、1 つ下に置く
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "paas", "-d", "paas", "-h", "127.0.0.1"]
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: launchs-paas
+spec:
+  selector:
+    app.kubernetes.io/name: backend
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: launchs-paas
+spec:
+  # 見回りとジョブの予定を二重に動かさないよう、1 台だけにし、前のものを止めてから入れ替える
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: backend
+        admission.datadoghq.com/enabled: "false"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # DB の表を、起動の前に作る(何度実行してもよい)
+        - name: migrate
+          image: launchs.invalid/paas-backend
+          args: ["migrate"]
+          envFrom: &backend-env
+            - configMapRef:
+                name: paas-backend
+            - secretRef:
+                name: paas-backend
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: backend
+          image: launchs.invalid/paas-backend
+          envFrom: *backend-env
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          securityContext: *locked
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: paas-backend
+  namespace: launchs-paas
+data:
+  RUNTIME_URL: http://runner.launchs-system.svc:8080
+  APP_DOMAIN: "@DOMAIN@"
+  PUBLIC_ORIGIN: https://www.@DOMAIN@
+  APP_URL_SCHEME: https
+  # 公開の場所なので、招待コードが無ければ登録できないようにする(誰でもコンテナを動かせてしまうため)
+  SIGNUP_MODE: invite
+  # 前にある Traefik と cloudflared(Pod の範囲)が付けた、接続元の印を信じる
+  TRUSTED_PROXY_CIDRS: 10.240.0.0/16
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: launchs-paas
+spec:
+  selector:
+    app.kubernetes.io/name: frontend
+  ports:
+    - port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: launchs-paas
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: frontend
+        admission.datadoghq.com/enabled: "false"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          image: launchs.invalid/paas-frontend
+          env:
+            - name: BACKEND_URL
+              value: http://backend.launchs-paas.svc:8080
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+---
+# launchs-paas に入る通信は、入口の Traefik から画面と backend、画面から backend、backend から DB だけ
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-ingress
+  namespace: launchs-paas
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: from-entrance
+  namespace: launchs-paas
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/name, operator: In, values: ["frontend", "backend"]}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: frontend
+      ports:
+        - port: 3000
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-backend
+  namespace: launchs-paas
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: backend
+      ports:
+        - port: 5432
+---
+# runtime の API を、PaaS の backend からだけ呼べるようにする(runtime 側は、環境ごとに足す決まり)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: runner-from-paas
+  namespace: launchs-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: runner
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: launchs-paas
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: backend
+      ports:
+        - port: 8080

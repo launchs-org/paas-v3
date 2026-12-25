@@ -32,6 +32,11 @@ tasks:
     cmds:
       - docker compose down
 
+  talos:up:
+    desc: "検証用の Talos に PaaS を入れる、更新する(例: DOMAIN=example.com task talos:up。入口の規則も入れるときは PUBLISH=yes)"
+    cmds:
+      - sh deploy/talos/apply.sh
+
   tools:
     desc: 開発の道具(golangci-lint)を .tools/bin に入れる
     status:
