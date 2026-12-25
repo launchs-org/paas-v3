@@ -1,18 +1,23 @@
 "use client"
 
-// 構成図: 公開 URL → ワークロード → ボリュームのつながりを、1 枚の図で見せる。カードを押すと、その画面を開く。
+// 構成図: 公開 URL → ワークロード → ボリュームのつながりを、1 枚の図で見せる。カードを押すと、右にパネルが開く。
 
 import "@xyflow/react/dist/style.css"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useMemo } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useCallback, useMemo, useState } from "react"
 import { Background, BackgroundVariant, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handle, Position, ReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react"
 import { LoadFailed, Loading } from "@/components/ui"
 import { errorText } from "@/lib/api"
 import { useApi } from "@/lib/hooks"
 import { useProjectId } from "@/lib/project"
-import type { Route, Volume, Workload } from "@/lib/types"
+import type { Route, Service, Volume, Workload } from "@/lib/types"
+import { RouteDialog, RouteList, targetsOf } from "@/features/routes/RouteList"
+import { Pending } from "@/features/specs/Pending"
+import { CreateDialog, VolumeList } from "@/features/volumes/VolumeList"
+import { WorkloadDetail } from "@/features/workloads/WorkloadDetail"
 import { buildDiagram, type CardData } from "./layout"
+import { Panel } from "./Panel"
 
 /** 線の上を点が流れる時間(秒)と、3 つの点のずれ */
 const FLOW_SECONDS = 3
@@ -24,7 +29,7 @@ const KIND_NAMES: Record<CardData["kind"], string> = { internet: "", route: "公
 /** カード 1 枚 */
 function Card({ data }: NodeProps<Node<CardData>>) {
   return (
-    <div className={"rf-node " + data.kind} role={data.to ? "button" : undefined} tabIndex={data.to ? 0 : -1} aria-label={(KIND_NAMES[data.kind] + " " + data.title).trim()}>
+    <div className={"rf-node " + data.kind + (data.selected ? " selected" : "")} role={data.opens ? "button" : undefined} tabIndex={data.opens ? 0 : -1} aria-label={(KIND_NAMES[data.kind] + " " + data.title).trim()}>
       {data.kind !== "internet" && <Handle type="target" position={Position.Left} isConnectable={false} />}
       {KIND_NAMES[data.kind] && <div className="kind">{KIND_NAMES[data.kind]}</div>}
       <div className="nm" title={data.title}>
@@ -64,10 +69,66 @@ function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
 const nodeTypes = { card: Card }
 const edgeTypes = { flow: FlowEdge }
 
+/** 開いているもの(URL の ?open=種類:ID)をパネルに出す */
+function Opened({ projectId, open, close }: { projectId: string; open: string; close: () => void }) {
+  const [kind, ...rest] = open.split(":")
+  const id = rest.join(":")
+  const hrefOf = (tab: string) => "/projects/" + projectId + "?open=" + encodeURIComponent(open) + "&tab=" + tab
+  if (kind === "workload") {
+    return (
+      <Panel title="ワークロード" onClose={close}>
+        <WorkloadDetail key={id} projectId={projectId} workloadId={id} panel={{ hrefOf, close }} />
+      </Panel>
+    )
+  }
+  return (
+    <Panel title={kind === "route" ? "公開 URL" : "ボリューム"} onClose={close}>
+      {kind === "route" ? <RouteList key={id} only={id} /> : <VolumeList key={id} only={id} />}
+    </Panel>
+  )
+}
+
+/** 右上の「＋ 追加」。ワークロードは追加の画面へ、ボリュームと公開 URL はその場の窓で作る */
+function AddMenu({ projectId, routes, volumes }: { projectId: string; routes: Route[]; volumes: Volume[] }) {
+  const [menu, setMenu] = useState(false)
+  const [dialog, setDialog] = useState<"" | "volume" | "route">("")
+  const { data: services } = useApi<{ items: Service[] }>(dialog === "route" ? "/projects/" + projectId + "/services" : null)
+  const pick = (value: "volume" | "route") => {
+    setMenu(false)
+    setDialog(value)
+  }
+  return (
+    <div className="add">
+      <button className="btn primary" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+        ＋ 追加
+      </button>
+      {menu && (
+        <div className="addmenu">
+          <Link className="additem" href={"/projects/" + projectId + "/add"}>
+            <strong>ワークロード</strong>
+            <span className="sub">GitHub、テンプレート、イメージから、アプリを作る</span>
+          </Link>
+          <button className="additem" onClick={() => pick("volume")}>
+            <strong>ボリューム</strong>
+            <span className="sub">消えないデータの置き場所</span>
+          </button>
+          <button className="additem" onClick={() => pick("route")}>
+            <strong>公開 URL</strong>
+            <span className="sub">インターネットに公開する入口</span>
+          </button>
+        </div>
+      )}
+      {dialog === "volume" && <CreateDialog projectId={projectId} volumes={volumes} onClose={() => setDialog("")} />}
+      {dialog === "route" && services && <RouteDialog projectId={projectId} routes={routes} targets={targetsOf(services.items)} onClose={() => setDialog("")} />}
+    </div>
+  )
+}
+
 /** 構成図の画面 */
 export function Diagram() {
   const projectId = useProjectId()
   const router = useRouter()
+  const open = useSearchParams().get("open") ?? ""
   const base = "/projects/" + projectId
   const routes = useApi<{ items: Route[] }>(base + "/routes")
   const workloads = useApi<{ items: Workload[] }>(base + "/workloads")
@@ -77,42 +138,47 @@ export function Diagram() {
   const model = useMemo(() => buildDiagram(routes.data?.items ?? [], workloads.data?.items ?? [], volumes.data?.items ?? []), [routes.data, workloads.data, volumes.data])
   // React Flow の座標の名前は、x と y(1 文字の名前を避ける決まりの、ここだけの例外)
   // eslint-disable-next-line id-length
-  const nodes: Node<CardData>[] = model.nodes.map((node) => ({ id: node.id, type: "card", position: { x: node.left, y: node.top }, data: node.data }))
+  const nodes: Node<CardData>[] = model.nodes.map((node) => ({ id: node.id, type: "card", position: { x: node.left, y: node.top }, data: { ...node.data, selected: node.id === open } }))
   const edges: Edge[] = model.edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target, type: "flow", className: edge.live ? "live" : "", data: { label: edge.label, live: edge.live } }))
-  const open = (data: CardData) => {
-    if (data.to) router.push(base + data.to)
+  const show = (id: string) => {
+    if (model.nodes.find((node) => node.id === id)?.data.opens) router.push(base + "?open=" + encodeURIComponent(id), { scroll: false })
   }
+  const close = useCallback(() => router.push("/projects/" + projectId, { scroll: false }), [router, projectId])
   return (
-    <>
-      <div className="titlerow">
-        <h1>構成図</h1>
-        <span style={{ flex: 1 }} />
-        <Link className="btn primary" href={base + "/add"}>
-          ＋ ワークロードを追加する
-        </Link>
-      </div>
-      {failure && !loaded && <LoadFailed message={errorText(failure)} retry={() => Promise.all([routes.mutate(), workloads.mutate(), volumes.mutate()])} />}
-      {!loaded && !failure && <Loading />}
-      {loaded && model.nodes.length === 0 && (
-        <section className="card pad">
-          <p className="sub">まだ何もありません。ワークロードを追加すると、ここにつながりが出ます。</p>
-        </section>
-      )}
-      {loaded && model.nodes.length > 0 && (
-        <div
-          className="diagram card"
-          onKeyDown={(event) => {
-            const id = (event.target as HTMLElement).closest(".react-flow__node")?.getAttribute("data-id")
-            const found = model.nodes.find((node) => node.id === id)
-            if (event.key === "Enter" && found) open(found.data)
-          }}
-        >
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={{ padding: 0.15, maxZoom: 1 }} minZoom={0.2} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} proOptions={{ hideAttribution: true }} onNodeClick={(_event, node) => open(node.data as CardData)}>
+    <div className="mapstage">
+      <div
+        className="diagram"
+        onKeyDown={(event) => {
+          const id = (event.target as HTMLElement).closest(".react-flow__node")?.getAttribute("data-id")
+          if (event.key === "Enter" && id) show(id)
+        }}
+      >
+        <h1 className="mapstage-title">構成図</h1>
+        {loaded && <AddMenu projectId={projectId} routes={routes.data?.items ?? []} volumes={volumes.data?.items ?? []} />}
+        <div className="mapstage-pending">
+          <Pending projectId={projectId} />
+        </div>
+        {failure && !loaded && <LoadFailed message={errorText(failure)} retry={() => Promise.all([routes.mutate(), workloads.mutate(), volumes.mutate()])} />}
+        {!loaded && !failure && <Loading />}
+        {loaded && model.nodes.length === 0 && (
+          <div className="mapstage-empty">
+            <section className="card pad">
+              <h2>最初のワークロードを作りましょう</h2>
+              <p className="sub">GitHub のリポジトリを選ぶだけで、アプリを起動して、インターネットに公開できます。</p>
+              <Link className="btn primary" href={base + "/add"}>
+                ＋ ワークロードを追加する
+              </Link>
+            </section>
+          </div>
+        )}
+        {loaded && model.nodes.length > 0 && (
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={{ padding: 0.3, maxZoom: 1 }} minZoom={0.2} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} proOptions={{ hideAttribution: true }} onNodeClick={(_event, node) => show(node.id)} onPaneClick={() => open && close()}>
             <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="var(--line)" />
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
-        </div>
-      )}
-    </>
+        )}
+      </div>
+      {open && <Opened projectId={projectId} open={open} close={close} />}
+    </div>
   )
 }

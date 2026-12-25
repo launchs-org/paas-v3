@@ -113,7 +113,7 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
             try {
               await api.del("/projects/" + projectId + "/workloads/" + workload.id)
               await refresh()
-              router.push("/projects/" + projectId)
+              router.push("/projects/" + projectId + "/workloads")
             } catch (caught) {
               await dialogs.alert(caught instanceof ApiError && caught.status === 409 ? "まだ削除できません" : "削除できませんでした", errorText(caught))
             }
@@ -126,8 +126,14 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
   )
 }
 
-/** ワークロードの画面全体 */
-export function WorkloadDetail({ projectId, workloadId }: { projectId: string; workloadId: string }) {
+/** 構成図の右のパネルに出すときの、タブの URL と、閉じる動き */
+export interface DetailPanel {
+  hrefOf: (tab: string) => string
+  close: () => void
+}
+
+/** ワークロードの画面全体。panel があれば、構成図の右のパネルとして出す */
+export function WorkloadDetail({ projectId, workloadId, panel }: { projectId: string; workloadId: string; panel?: DetailPanel }) {
   const router = useRouter()
   const search = useSearchParams()
   const tab = TABS.some((item) => item.key === search.get("tab")) ? (search.get("tab") as string) : "info"
@@ -142,7 +148,7 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
         <h2>見つかりません</h2>
         <p className="sub">このワークロードは、もうありません。</p>
         <div>
-          <Link className="btn" href={"/projects/" + projectId}>
+          <Link className="btn" href={"/projects/" + projectId + "/workloads"}>
             ワークロードの一覧へ
           </Link>
         </div>
@@ -153,7 +159,8 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
   }
   if (!workload) return <Loading />
 
-  const goTab = (key: string) => router.push("/projects/" + projectId + "/workloads/" + workloadId + "?tab=" + key)
+  const hrefOf = (key: string) => (panel ? panel.hrefOf(key) : "/projects/" + projectId + "/workloads/" + workloadId + "?tab=" + key)
+  const goTab = (key: string) => router.push(hrefOf(key), { scroll: false })
   const running = workload.status !== "stopped" && workload.status !== "deleting"
   const act = async (title: string, body: string, label: string, path: string) => {
     const ok = await dialogs.confirm({ title, body, label })
@@ -168,11 +175,13 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
 
   return (
     <>
-      <div>
-        <Link className="link" href={"/projects/" + projectId}>
-          ← ワークロードの一覧
-        </Link>
-      </div>
+      {!panel && (
+        <div>
+          <Link className="link" href={"/projects/" + projectId + "/workloads"}>
+            ← ワークロードの一覧
+          </Link>
+        </div>
+      )}
       <div className="titlerow">
         <h1>{workload.name}</h1>
         <StatusBadge status={workload.status} />
@@ -216,7 +225,7 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
       )}
       <nav className="itabs main" aria-label="ワークロードの中のメニュー">
         {TABS.map((item) => (
-          <Link key={item.key} className="itab" href={"/projects/" + projectId + "/workloads/" + workloadId + "?tab=" + item.key} aria-current={tab === item.key ? "page" : undefined}>
+          <Link key={item.key} className="itab" href={hrefOf(item.key)} scroll={false} aria-current={tab === item.key ? "page" : undefined}>
             {item.label}
           </Link>
         ))}

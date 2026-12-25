@@ -14,7 +14,7 @@ import type { Route, Service } from "@/lib/types"
 import { AccessLogTab } from "./AccessLogs"
 
 /** 届け先にできるサービス(HTTP のもの)の、選ぶ値と文 */
-function targetsOf(services: Service[]): { key: string; text: string; workloadId: string; port: string }[] {
+export function targetsOf(services: Service[]): { key: string; text: string; workloadId: string; port: string }[] {
   return services
     .filter((service) => service.protocol === "http")
     .map((service) => ({
@@ -33,7 +33,7 @@ function pathError(path: string, existing: string[]): string {
 }
 
 /** ルートを作る窓か、パスを足す窓 */
-function RouteDialog({ projectId, routes, targets, host, onClose }: { projectId: string; routes: Route[]; targets: ReturnType<typeof targetsOf>; host?: Route; onClose: () => void }) {
+export function RouteDialog({ projectId, routes, targets, host, onClose }: { projectId: string; routes: Route[]; targets: ReturnType<typeof targetsOf>; host?: Route; onClose: () => void }) {
   const refresh = useRefresh(projectId)
   const config = useAppConfig()
   const [hostName, setHostName] = useState("")
@@ -228,16 +228,19 @@ function HostCard({ projectId, route, targets }: { projectId: string; route: Rou
   )
 }
 
-/** ルート一覧の画面 */
-export function RouteList() {
+/** ルート一覧の画面。only があれば、その公開 URL だけを出す(構成図のパネル) */
+export function RouteList({ only }: { only?: string }) {
   const projectId = useProjectId()
   const { data, error, mutate } = useApi<{ items: Route[] }>("/projects/" + projectId + "/routes")
   const { data: services } = useApi<{ items: Service[] }>("/projects/" + projectId + "/services")
   const [form, setForm] = useState(false)
   const routes = data?.items ?? []
+  const shown = only ? routes.filter((route) => route.name === only) : routes
   const targets = targetsOf(services?.items ?? [])
   return (
     <>
+      {!only && (
+      <>
       <div className="titlerow">
         <h1>ルート</h1>
         <span style={{ flex: 1 }} />
@@ -249,6 +252,8 @@ export function RouteList() {
         <Terms items={[{ term: "route" }, { term: "url" }, { term: "http" }]} />
         <p className="sub">公開 URL ごとに、どのパスをどのワークロードに届けるかを決めます。</p>
       </div>
+      </>
+      )}
       {form && <RouteDialog projectId={projectId} routes={routes} targets={targets} onClose={() => setForm(false)} />}
       {error && !data && <LoadFailed message={errorText(error)} retry={() => mutate()} />}
       {!data && !error && <Loading />}
@@ -257,7 +262,7 @@ export function RouteList() {
           <p className="sub">ルートはまだありません。外には何も公開していません。</p>
         </section>
       )}
-      {routes.map((route) => (
+      {shown.map((route) => (
         <HostCard key={route.name} projectId={projectId} route={route} targets={targets} />
       ))}
     </>

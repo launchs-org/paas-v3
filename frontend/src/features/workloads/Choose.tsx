@@ -45,7 +45,7 @@ export function Choose() {
   return (
     <>
       <div>
-        <Link className="link" href={base}>
+        <Link className="link" href={base + "/workloads"}>
           ← ワークロードの一覧
         </Link>
       </div>

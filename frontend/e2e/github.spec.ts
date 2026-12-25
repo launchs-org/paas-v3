@@ -23,8 +23,9 @@ test("GitHub から追加して、失敗をやり直し、push で入れ替え�
   await page.getByRole("button", { name: "＋ プロジェクトを作る" }).click()
   await page.getByLabel("プロジェクトの名前").fill("GitHub の確認")
   await page.getByRole("button", { name: "作る", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "ワークロード", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "構成図" })).toBeVisible()
   const projectUrl = page.url()
+  await page.goto(projectUrl + "/workloads")
 
   // 許可を拒否すると、理由が出て、さっきの画面に戻る
   await request.post(CONTROL + "/control/deny?on=1")
@@ -74,7 +75,7 @@ test("GitHub から追加して、失敗をやり直し、push で入れ替え�
     .toBeLessThan(400)
 
   // ワークロードの一覧: 中身は GitHub のリポジトリ
-  await page.goto(projectUrl)
+  await page.goto(projectUrl + "/workloads")
   await expect(page.getByText("GitHub e2e-owner/site")).toBeVisible()
 
   // push: イメージが入れ替わる

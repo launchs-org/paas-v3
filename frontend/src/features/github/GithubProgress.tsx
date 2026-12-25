@@ -309,7 +309,7 @@ export function GithubProgress({ linkId }: { linkId: string }) {
           <Link className="btn primary" href={link.workload_id ? base + "/workloads/" + link.workload_id : base}>
             ワークロードを開く
           </Link>
-          <Link className="btn" href={base}>
+          <Link className="btn" href={base + "/workloads"}>
             ワークロードの一覧を見る
           </Link>
         </div>

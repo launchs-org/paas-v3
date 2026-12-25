@@ -17,8 +17,9 @@ test("詳しい設定を変えて公開する", async ({ page, request }) => {
   await page.getByRole("button", { name: "＋ プロジェクトを作る" }).click()
   await page.getByLabel("プロジェクトの名前").fill("詳しい設定")
   await page.getByRole("button", { name: "作る", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "ワークロード", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "構成図" })).toBeVisible()
   const projectUrl = page.url()
+  await page.goto(projectUrl + "/workloads")
 
   await page.getByRole("link", { name: "＋ ワークロードを追加する" }).click()
   await page.getByPlaceholder("名前や、やりたいことで探す").fill("Memos")
@@ -42,7 +43,7 @@ test("詳しい設定を変えて公開する", async ({ page, request }) => {
     .toBe(200)
 
   // 一覧の「中身」は、テンプレートの名前。環境変数の名前が、スペックに入っている
-  await page.goto(projectUrl)
+  await page.goto(projectUrl + "/workloads")
   await expect(page.getByText("テンプレート Memos").first()).toBeVisible()
   await page.getByRole("link", { name: /memos/ }).first().click()
   await page.getByRole("link", { name: "スペック", exact: true }).click()

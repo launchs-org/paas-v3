@@ -68,7 +68,7 @@ export function TemplateProgress({ templateId, applyId }: { templateId: string; 
             <p>次にすること:できたものは残っています。ワークロードの一覧で確かめて、足りないものは手で足してください。</p>
           </div>
           <div className="actions">
-            <Link className="btn primary" href={base}>
+            <Link className="btn primary" href={base + "/workloads"}>
               ワークロードの一覧を見る
             </Link>
             <Link className="btn" href={base + "/add"}>
@@ -202,7 +202,7 @@ export function TemplateProgress({ templateId, applyId }: { templateId: string; 
           </div>
         )}
         <div className="actions">
-          <Link className="btn primary" href={base}>
+          <Link className="btn primary" href={base + "/workloads"}>
             ワークロードの一覧を見る
           </Link>
         </div>

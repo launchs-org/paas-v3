@@ -1,6 +1,6 @@
-import { WorkloadList } from "@/features/workloads/WorkloadList"
+import { Diagram } from "@/features/diagram/Diagram"
 
-/** プロジェクトの中のワークロードの一覧 */
+/** プロジェクトを開いたときの画面(構成図) */
 export default function ProjectPage() {
-  return <WorkloadList />
+  return <Diagram />
 }

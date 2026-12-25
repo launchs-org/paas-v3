@@ -27,8 +27,9 @@ test("登録から、公開、変更、巻き戻しまで", async ({ page, reque
   await page.getByRole("button", { name: "＋ プロジェクトを作る" }).click()
   await page.getByLabel("プロジェクトの名前").fill("はじめてのプロジェクト")
   await page.getByRole("button", { name: "作る", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "ワークロード", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "構成図" })).toBeVisible()
   const projectUrl = page.url()
+  await page.goto(projectUrl + "/workloads")
 
   // テンプレート(Memos: ボリュームと公開 URL がある)
   await page.getByRole("link", { name: "＋ ワークロードを追加する" }).click()
@@ -44,7 +45,7 @@ test("登録から、公開、変更、巻き戻しまで", async ({ page, reque
     .toBe(200)
 
   // ワークロードの画面
-  await page.goto(projectUrl)
+  await page.goto(projectUrl + "/workloads")
   await page.getByRole("link", { name: /memos/ }).first().click()
   await expect(page.getByText("稼働中").first()).toBeVisible({ timeout: 3 * 60 * 1000 })
 
@@ -63,14 +64,14 @@ test("登録から、公開、変更、巻き戻しまで", async ({ page, reque
   await expect(page.getByText("2048 MB").first()).toBeVisible({ timeout: 2 * 60 * 1000 })
 
   // 環境変数を変えて反映し、版を巻き戻す
-  await page.goto(projectUrl)
+  await page.goto(projectUrl + "/workloads")
   await page.getByRole("link", { name: /memos/ }).first().click()
   await page.getByRole("link", { name: "スペック", exact: true }).click()
   await page.getByRole("link", { name: "spec を直す" }).click()
   await page.getByLabel("環境変数").fill("E2E_FLAG=1")
   await page.getByRole("button", { name: "新しい版にする" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 60_000 })
-  await page.goto(projectUrl)
+  await page.goto(projectUrl + "/workloads")
   await page.getByRole("link", { name: /memos/ }).first().click()
   await page.getByRole("link", { name: "履歴" }).click()
   await page.getByRole("button", { name: "この版に戻す" }).click()

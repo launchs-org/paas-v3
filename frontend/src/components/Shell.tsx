@@ -135,9 +135,9 @@ function TabIcon({ name }: { name: string }) {
 
 /** プロジェクトの中のメニュー */
 const PROJECT_TABS = [
-  { key: "", label: "ワークロード", icon: "apps" },
+  { key: "", label: "構成図", icon: "diagram" },
+  { key: "/workloads", label: "ワークロード", icon: "apps" },
   { key: "/specs", label: "spec", icon: "spec" },
-  { key: "/diagram", label: "構成図", icon: "diagram" },
   { key: "/volumes", label: "ボリューム", icon: "volumes" },
   { key: "/services", label: "サービス", icon: "services" },
   { key: "/routes", label: "ルート", icon: "routes" },
@@ -173,7 +173,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   const base = projectId ? "/projects/" + projectId : ""
-  const isCurrent = (key: string) => (key === "" ? pathname === base || pathname.startsWith(base + "/workloads") || pathname.startsWith(base + "/add") : pathname.startsWith(base + key))
+  const isCurrent = (key: string) => (key === "" ? pathname === base : pathname.startsWith(base + key) || (key === "/workloads" && pathname.startsWith(base + "/add")))
   return (
     <>
       <a className="skip" href="#main">

@@ -22,8 +22,9 @@ test("ジョブを作って動かし、成功と失敗を確かめる", async ({
   await page.getByRole("button", { name: "＋ プロジェクトを作る" }).click()
   await page.getByLabel("プロジェクトの名前").fill("ジョブの確認")
   await page.getByRole("button", { name: "作る", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "ワークロード", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "構成図" })).toBeVisible()
   const projectUrl = page.url()
+  await page.goto(projectUrl + "/workloads")
   const projectId = projectUrl.split("/projects/")[1]
 
   // プロジェクトが使えるようになってから、ジョブの元になる spec を、ワークロードを作って用意する

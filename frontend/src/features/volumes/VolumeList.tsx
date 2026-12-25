@@ -13,7 +13,7 @@ import type { Quota, Volume } from "@/lib/types"
 import { GrowDialog, MountDialog, sizeOk } from "./dialogs"
 
 /** ボリュームを作る窓 */
-function CreateDialog({ projectId, volumes, onClose }: { projectId: string; volumes: Volume[]; onClose: () => void }) {
+export function CreateDialog({ projectId, volumes, onClose }: { projectId: string; volumes: Volume[]; onClose: () => void }) {
   const refresh = useRefresh(projectId)
   const { data: quota } = useApi<Quota>("/quota", { refreshInterval: 0 })
   const max = quota?.limits.volume_mb ?? 5120
@@ -79,19 +79,20 @@ function CreateDialog({ projectId, volumes, onClose }: { projectId: string; volu
   )
 }
 
-/** ボリューム一覧の画面 */
-export function VolumeList() {
+/** ボリューム一覧の画面。only があれば、その 1 件だけを開いて出す(構成図のパネル) */
+export function VolumeList({ only }: { only?: string }) {
   const projectId = useProjectId()
   const refresh = useRefresh(projectId)
   const dialogs = useDialogs()
   const { data, error, mutate } = useApi<{ items: Volume[] }>("/projects/" + projectId + "/volumes")
   const { data: workloads } = useWorkloads()
   const { data: quota } = useApi<Quota>("/quota", { refreshInterval: 0 })
-  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [open, setOpen] = useState<Record<string, boolean>>(only ? { [only]: true } : {})
   const [form, setForm] = useState(false)
   const [grow, setGrow] = useState<Volume | null>(null)
   const [mount, setMount] = useState<Volume | null>(null)
   const volumes = data?.items ?? []
+  const shown = only ? volumes.filter((volume) => volume.id === only) : volumes
   const max = quota?.limits.volume_mb ?? 5120
 
   const unmount = async (volume: Volume, workloadId: string, workloadName: string, path: string) => {
@@ -121,6 +122,8 @@ export function VolumeList() {
 
   return (
     <>
+      {!only && (
+      <>
       <div className="titlerow">
         <h1>ボリューム</h1>
         <span style={{ flex: 1 }} />
@@ -132,6 +135,8 @@ export function VolumeList() {
         <Terms items={[{ term: "volume" }, { term: "mount" }, { term: "size" }]} />
         <p className="sub">データを残しておく場所です。押すと、つないでいるワークロードが見られます。</p>
       </div>
+      </>
+      )}
       {form && <CreateDialog projectId={projectId} volumes={volumes} onClose={() => setForm(false)} />}
       {grow && <GrowDialog projectId={projectId} volume={grow} onClose={() => setGrow(null)} />}
       {mount && <MountDialog projectId={projectId} volume={mount} workloads={workloads?.items ?? []} volumes={volumes} onClose={() => setMount(null)} />}
@@ -142,9 +147,9 @@ export function VolumeList() {
           <p className="sub">ボリュームはまだありません。</p>
         </section>
       )}
-      {volumes.length > 0 && (
+      {shown.length > 0 && (
         <section className="card">
-          {volumes.map((volume) => {
+          {shown.map((volume) => {
             const free = volume.mounted_by.length === 0
             const opened = !!open[volume.id]
             return (

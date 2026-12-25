@@ -14,8 +14,10 @@ export interface CardData {
   subtitle: string
   /** 状態の印と文(無ければ出さない) */
   status?: { label: string; kind: string }
-  /** 押したときに開く画面(プロジェクトの下のパス) */
-  to?: string
+  /** 押すと、右のパネルが開くか */
+  opens?: boolean
+  /** いま、パネルで開いているか */
+  selected?: boolean
   [key: string]: unknown
 }
 
@@ -37,7 +39,7 @@ export function buildDiagram(routes: Route[], workloads: Workload[], volumes: Vo
   }
   routes.forEach((route, row) => {
     const id = "route:" + route.name
-    model.nodes.push({ id, left: COLUMN_STEP, top: row * ROW_STEP, data: { kind: "route", title: route.host, subtitle: "パス " + route.paths.length + " 件", to: "/routes" } })
+    model.nodes.push({ id, left: COLUMN_STEP, top: row * ROW_STEP, data: { kind: "route", title: route.host, subtitle: "パス " + route.paths.length + " 件", opens: true } })
     model.edges.push({ id: INTERNET + ">" + id, source: INTERNET, target: id, label: "", live: route.paths.some((path) => live.has(path.workload_id)) })
     for (const path of route.paths) {
       if (!known.has(path.workload_id)) continue
@@ -55,13 +57,13 @@ export function buildDiagram(routes: Route[], workloads: Workload[], volumes: Vo
         title: workload.name,
         subtitle: [workload.ready_count + " / " + workload.count + " 台", sizeText(workload.cpu, workload.memory_mb), ports].filter(Boolean).join("・"),
         status: STATUS_VIEW[workload.status] ?? STATUS_VIEW.stopped,
-        to: "/workloads/" + workload.id,
+        opens: true,
       },
     })
   })
   volumes.forEach((volume, row) => {
     const id = "volume:" + volume.id
-    model.nodes.push({ id, left: COLUMN_STEP * 3, top: row * ROW_STEP, data: { kind: "volume", title: volume.name, subtitle: volume.size_mb + " MB", to: "/volumes" } })
+    model.nodes.push({ id, left: COLUMN_STEP * 3, top: row * ROW_STEP, data: { kind: "volume", title: volume.name, subtitle: volume.size_mb + " MB", opens: true } })
     for (const mounted of volume.mounted_by) {
       if (!known.has(mounted.workload_id)) continue
       model.edges.push({ id: mounted.workload_id + ">" + id + mounted.path, source: "workload:" + mounted.workload_id, target: id, label: mounted.path, live: live.has(mounted.workload_id) })
