@@ -3,6 +3,7 @@
 // spec の一覧: 何を動かすかのひな形。ここから起動、適用、直す、削除をする。
 
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { useDialogs } from "@/components/Dialog"
 import { LoadFailed, Loading } from "@/components/ui"
@@ -84,8 +85,16 @@ function SpecCard({ projectId, spec, open }: { projectId: string; spec: SpecTemp
 export function SpecList() {
   const projectId = useProjectId()
   const { data, error, mutate } = useApi<{ items: SpecTemplate[] }>("/projects/" + projectId + "/specs")
-  const [open, setOpen] = useState<Open>(null)
-  const close = () => setOpen(null)
+  // ワークロードの画面の「spec を直す」から来たときは、その spec の窓を開く。
+  const router = useRouter()
+  const wanted = useSearchParams().get("edit")
+  const [chosen, setOpen] = useState<Open>(null)
+  const linked = data?.items.find((spec) => spec.id === wanted)
+  const open: Open = chosen ?? (linked ? { kind: "edit", spec: linked } : null)
+  const close = () => {
+    setOpen(null)
+    if (wanted) router.replace("/projects/" + projectId + "/specs")
+  }
   return (
     <>
       <div className="titlerow">

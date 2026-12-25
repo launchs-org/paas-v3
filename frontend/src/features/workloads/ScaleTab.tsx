@@ -3,9 +3,11 @@
 // スケーリングのタブ: 台数を変える、今動いているコンテナ、台数や状態の移り変わり
 
 import { useState } from "react"
+import { useDialogs } from "@/components/Dialog"
+import { SizeBox } from "@/components/SizeBox"
 import { ErrorLine, Loading } from "@/components/ui"
 import { api, errorText } from "@/lib/api"
-import { ago, STATUS_VIEW } from "@/lib/format"
+import { ago, cpuOk, memOk, sizeText, STATUS_VIEW } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
 import type { TabProps } from "./tabs"
 
@@ -83,6 +85,48 @@ function CountCard({ projectId, workload }: TabProps) {
   )
 }
 
+/** 1 台の大きさを変える枠 */
+function SizeCard({ projectId, workload }: TabProps) {
+  const refresh = useRefresh(projectId)
+  const dialogs = useDialogs()
+  const [picked, setPicked] = useState<{ cpu: string; memory: string } | null>(null)
+  const [failure, setFailure] = useState("")
+  const [busy, setBusy] = useState(false)
+  const cpu = picked?.cpu ?? String(workload.cpu)
+  const memory = picked?.memory ?? String(workload.memory_mb)
+  const changed = Number(cpu) !== workload.cpu || Number(memory) !== workload.memory_mb
+  const save = async () => {
+    const ok = await dialogs.confirm({ title: "大きさを変えますか?", body: sizeText(workload.cpu, workload.memory_mb) + " → " + sizeText(Number(cpu), Number(memory)) + "。ワークロードは起動し直します。", label: "変える" })
+    if (!ok) return
+    setBusy(true)
+    setFailure("")
+    try {
+      await api.patch("/projects/" + projectId + "/workloads/" + workload.id, { cpu: Number(cpu), memory_mb: Number(memory) })
+      await refresh()
+      setPicked(null)
+    } catch (caught) {
+      setFailure(errorText(caught))
+    }
+    setBusy(false)
+  }
+  return (
+    <section className="card">
+      <div className="cardhead">
+        <h2>大きさ</h2>
+      </div>
+      <div className="cardbody">
+        <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => setPicked({ cpu: nextCpu, memory: nextMemory })} />
+        {failure && <ErrorLine>{failure}</ErrorLine>}
+        <div>
+          <button className="btn primary" disabled={busy || !changed || !cpuOk(cpu) || !memOk(memory)} onClick={save}>
+            大きさを変える
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 /** スケーリングのタブ */
 export function ScaleTab({ projectId, workload }: TabProps) {
   const path = "/projects/" + projectId + "/workloads/" + workload.id
@@ -91,6 +135,7 @@ export function ScaleTab({ projectId, workload }: TabProps) {
   return (
     <>
       <CountCard projectId={projectId} workload={workload} />
+      <SizeCard projectId={projectId} workload={workload} />
       <section className="card">
         <div className="cardhead">
           <h2>コンテナ</h2>

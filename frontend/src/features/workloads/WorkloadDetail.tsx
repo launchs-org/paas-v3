@@ -4,17 +4,15 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
-import { Terms, useDialogs } from "@/components/Dialog"
-import { SizeBox } from "@/components/SizeBox"
-import { CopyButton, ErrorLine, LoadFailed, Loading, StatusBadge } from "@/components/ui"
+import { useDialogs } from "@/components/Dialog"
+import { CopyButton, LoadFailed, Loading, StatusBadge } from "@/components/ui"
 import { ApiError, api, errorText } from "@/lib/api"
-import { cpuOk, envToText, memOk, parseEnvLines, portOk, sizeText } from "@/lib/format"
+import { sizeText } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
-import type { Workload, WorkloadValues } from "@/lib/types"
+import type { Workload } from "@/lib/types"
 import { WorkloadGithubCard } from "@/features/github/GithubProgress"
 import { originText } from "@/lib/format"
-import { FileEditor, filesBad, type FileDraft } from "./SpecFields"
+import { SpecTab } from "./SpecTab"
 import { HistoryTab, LogTab, NetworkTab, VolumeTab } from "./tabs"
 import { ScaleTab } from "./ScaleTab"
 import { UsageTab } from "./UsageTab"
@@ -31,15 +29,6 @@ const TABS = [
   { key: "hist", label: "更新履歴" },
 ]
 
-/** まだ反映していない変更(スペックの画面の下書き) */
-interface Draft {
-  cpu?: string
-  memory?: string
-  env?: string
-  files?: FileDraft[]
-  port?: string
-}
-
 /** 概要のタブ */
 function InfoTab({ projectId, workload, go }: { projectId: string; workload: Workload; go: (tab: string) => void }) {
   const router = useRouter()
@@ -47,7 +36,7 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
   const dialogs = useDialogs()
   const rows: [string, string, string?][] = [
     ["中身", workload.image],
-    ["CPU とメモリ", sizeText(workload.cpu, workload.memory_mb), "spec"],
+    ["CPU とメモリ", sizeText(workload.cpu, workload.memory_mb), "scale"],
     ["台数", workload.ready_count + " / " + workload.count + " 台が稼働中"],
     ["スペックの版", "v" + workload.spec_version + (workload.reflected ? "" : "(反映中)"), "hist"],
     ["ボリューム", workload.mounts.length ? workload.mounts.map((mount) => mount.volume).join("、") : "なし", "vol"],
@@ -137,52 +126,6 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
   )
 }
 
-/** スペックのタブ(変えた分は下書きになり、「反映する」で送る) */
-function SpecTab({ workload, values, draft, setDraft }: { workload: Workload; values: WorkloadValues | undefined; draft: Draft; setDraft: (draft: Draft) => void }) {
-  const currentEnv = values ? envToText(values.env) : ""
-  const currentFiles = values ? values.files.map((file) => ({ path: file.path, content: file.content })) : []
-  const cpu = draft.cpu ?? String(workload.cpu)
-  const memory = draft.memory ?? String(workload.memory_mb)
-  const env = draft.env ?? currentEnv
-  const files = draft.files ?? currentFiles
-  const onlyPort = workload.ports.length <= 1
-  const port = draft.port ?? (workload.ports[0] ? String(workload.ports[0].port) : "")
-  const portBad = draft.port !== undefined && draft.port !== "" && !portOk(draft.port)
-  return (
-    <section className="card">
-      <div className="cardhead">
-        <h2>{"スペック(今は v" + workload.spec_version + ")"}</h2>
-      </div>
-      <div className="cardbody">
-        <Terms items={[{ term: "spec" }, { term: "scale" }, { term: "env" }, { term: "config" }, { term: "port" }]} />
-        <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => setDraft({ ...draft, cpu: nextCpu, memory: nextMemory })} />
-        {!values && <p className="sub">環境変数と設定ファイルを読み込んでいます...</p>}
-        {values && (
-          <>
-            <label>
-              環境変数
-              <textarea rows={3} className="mono" value={env} onChange={(event) => setDraft({ ...draft, env: event.target.value })} placeholder="名前=値 を 1 行ずつ" />
-            </label>
-            {parseEnvLines(env) === null && <ErrorLine>「名前=値」の形になっていない行があります。</ErrorLine>}
-            <FileEditor files={files} onChange={(next) => setDraft({ ...draft, files: next })} />
-          </>
-        )}
-        {onlyPort ? (
-          <>
-            <label>
-              ポート(詳しい設定)
-              <input className="short" inputMode="numeric" value={port} onChange={(event) => setDraft({ ...draft, port: event.target.value.trim() })} />
-            </label>
-            {portBad && <ErrorLine>ポートは 1 〜 65535 の数字で入れてください。</ErrorLine>}
-          </>
-        ) : (
-          <p className="sub">ポートが複数あります。ポートの変更は、ネットワークのタブで行います。</p>
-        )}
-      </div>
-    </section>
-  )
-}
-
 /** ワークロードの画面全体 */
 export function WorkloadDetail({ projectId, workloadId }: { projectId: string; workloadId: string }) {
   const router = useRouter()
@@ -192,26 +135,6 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
   const dialogs = useDialogs()
   const base = "/projects/" + projectId + "/workloads/" + workloadId
   const { data: workload, error, mutate } = useApi<Workload>(base)
-  const [draft, setDraft] = useState<Draft>({})
-  // スペックの画面を開いていなくても、下書きに環境変数か設定ファイルがあれば、値を読んでおく
-  const needsValues = tab === "spec" || draft.env !== undefined || draft.files !== undefined
-  const { data: values, mutate: mutateValues } = useApi<WorkloadValues>(needsValues ? base + "/values" : null, { refreshInterval: 0, revalidateOnFocus: false })
-  const [applyFailure, setApplyFailure] = useState("")
-
-  // 下書きの内容を、いまの値と比べて、変えた所の一覧にする
-  const changes = useMemo(() => {
-    if (!workload) return []
-    const list: string[] = []
-    if ((draft.cpu !== undefined && Number(draft.cpu) !== workload.cpu) || (draft.memory !== undefined && Number(draft.memory) !== workload.memory_mb)) {
-      list.push("CPU とメモリ:" + sizeText(workload.cpu, workload.memory_mb) + " → " + sizeText(Number(draft.cpu ?? workload.cpu), Number(draft.memory ?? workload.memory_mb)))
-    }
-    if (values && draft.env !== undefined && draft.env !== envToText(values.env)) list.push("環境変数を書きかえ")
-    if (values && draft.files && JSON.stringify(draft.files) !== JSON.stringify(values.files.map((file) => ({ path: file.path, content: file.content })))) list.push("設定ファイルを書きかえ")
-    const currentPort = workload.ports[0] ? String(workload.ports[0].port) : ""
-    if (draft.port !== undefined && draft.port !== currentPort) list.push("ポート:" + (currentPort || "なし") + " → " + (draft.port || "なし"))
-    return list
-  }, [draft, workload, values])
-
   if (error && !workload) {
     const missing = error instanceof ApiError && error.status === 404
     return missing ? (
@@ -232,13 +155,6 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
 
   const goTab = (key: string) => router.push("/projects/" + projectId + "/workloads/" + workloadId + "?tab=" + key)
   const running = workload.status !== "stopped" && workload.status !== "deleting"
-  const cpuBad = draft.cpu !== undefined && !cpuOk(draft.cpu)
-  const memBad = draft.memory !== undefined && !memOk(draft.memory)
-  const envBad = draft.env !== undefined && parseEnvLines(draft.env) === null
-  const fileBad = !!draft.files && filesBad(draft.files)
-  const portBad = draft.port !== undefined && draft.port !== "" && !portOk(draft.port)
-  const cannotApply = cpuBad || memBad || envBad || fileBad || portBad
-
   const act = async (title: string, body: string, label: string, path: string) => {
     const ok = await dialogs.confirm({ title, body, label })
     if (!ok) return
@@ -247,28 +163,6 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
       await refresh()
     } catch (caught) {
       await dialogs.alert("うまくいきませんでした", errorText(caught))
-    }
-  }
-
-  const apply = async () => {
-    const ok = await dialogs.confirm({ title: "反映しますか?", body: changes.join(" / ") + "。スペックの新しい版ができて、ワークロードが起動し直します。", label: "反映する" })
-    if (!ok) return
-    setApplyFailure("")
-    const body: Record<string, unknown> = {}
-    if (draft.cpu !== undefined) body.cpu = Number(draft.cpu)
-    if (draft.memory !== undefined) body.memory_mb = Number(draft.memory)
-    if (draft.env !== undefined) body.env = parseEnvLines(draft.env)
-    if (draft.files) body.files = draft.files.map((file) => ({ path: file.path, content: file.content }))
-    if (draft.port !== undefined) {
-      const existing = workload.ports[0]
-      body.ports = draft.port === "" ? [] : [{ name: existing?.name ?? "http", port: Number(draft.port), protocol: existing?.protocol ?? "http" }]
-    }
-    try {
-      await api.patch(base, body)
-      setDraft({})
-      await Promise.all([refresh(), mutateValues()])
-    } catch (caught) {
-      setApplyFailure(errorText(caught))
     }
   }
 
@@ -309,22 +203,6 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
           </button>
         )}
       </div>
-      {changes.length > 0 && (
-        <div className="draft" role="status">
-          <div style={{ flex: "1 1 280px" }}>
-            <strong>{changes.length} か所の変更があります</strong>
-            <br />
-            <span className="sub">{changes.join(" / ")}</span>
-          </div>
-          <button className="btn" onClick={() => setDraft({})}>
-            変更をやめる
-          </button>
-          <button className="btn primary" disabled={cannotApply} onClick={apply}>
-            反映する
-          </button>
-        </div>
-      )}
-      {applyFailure && <ErrorLine>{applyFailure}</ErrorLine>}
       {workload.status === "problem" && workload.problems.length > 0 && (
         <div className="fail" role="alert">
           {workload.problems.map((problem) => (
@@ -346,7 +224,7 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
       {tab === "info" && <InfoTab projectId={projectId} workload={workload} go={goTab} />}
       {tab === "usage" && <UsageTab projectId={projectId} workload={workload} />}
       {tab === "scale" && <ScaleTab projectId={projectId} workload={workload} />}
-      {tab === "spec" && <SpecTab workload={workload} values={values} draft={draft} setDraft={setDraft} />}
+      {tab === "spec" && <SpecTab projectId={projectId} workload={workload} />}
       {tab === "vol" && <VolumeTab projectId={projectId} workload={workload} />}
       {tab === "net" && <NetworkTab projectId={projectId} workload={workload} />}
       {tab === "log" && <LogTab projectId={projectId} workload={workload} />}
