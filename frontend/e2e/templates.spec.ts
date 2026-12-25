@@ -46,8 +46,8 @@ test("詳しい設定を変えて公開する", async ({ page, request }) => {
   await page.goto(projectUrl + "/workloads")
   await expect(page.getByText("テンプレート Memos").first()).toBeVisible()
   await page.getByRole("link", { name: /memos/ }).first().click()
-  await page.getByRole("link", { name: "スペック", exact: true }).click()
-  await expect(page.getByText(/E2E_GREETING/)).toBeVisible()
+  await page.getByRole("link", { name: "起動設定" }).click()
+  await expect(page.getByLabel("E2E_GREETING の値")).toBeVisible()
   // 履歴は、最初の版と書く
   await page.getByRole("link", { name: "履歴" }).click()
   await expect(page.getByText("最初の版")).toBeVisible()

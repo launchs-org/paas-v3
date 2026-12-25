@@ -1,18 +1,16 @@
 "use client"
 
-// ワークロードの中の、概要以外のタブ(ボリューム、ネットワーク、ログ、履歴)
+// ワークロードのパネルで使う、ログの表示、データベースへの接続、更新履歴
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import useSWR from "swr"
-import { Terms, useDialogs } from "@/components/Dialog"
-import { CopyButton, Loading } from "@/components/ui"
+import { useDialogs } from "@/components/Dialog"
+import { Loading } from "@/components/ui"
 import { api, errorText } from "@/lib/api"
 import { ago, clock, sizeText } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
-import type { LogEntry, LogPage, Route, Service, Volume, Workload, WorkloadValues, WorkloadVersion } from "@/lib/types"
-import { GrowDialog, MountDialog } from "@/features/volumes/dialogs"
-import { ServiceDialog } from "@/features/services/ServiceList"
+import type { LogEntry, LogPage, Workload, WorkloadValues, WorkloadVersion } from "@/lib/types"
 
 /** タブに渡す、プロジェクトとワークロード */
 export interface TabProps {
@@ -20,132 +18,8 @@ export interface TabProps {
   workload: Workload
 }
 
-/** ボリュームのタブ: つないでいるボリューム */
-export function VolumeTab({ projectId, workload }: TabProps) {
-  const refresh = useRefresh(projectId)
-  const dialogs = useDialogs()
-  const { data } = useApi<{ items: Volume[] }>("/projects/" + projectId + "/volumes")
-  const { data: workloads } = useApi<{ items: Workload[] }>("/projects/" + projectId + "/workloads")
-  const [grow, setGrow] = useState<Volume | null>(null)
-  const [mounting, setMounting] = useState(false)
-  const volumes = data?.items ?? []
-  const mine = volumes.filter((volume) => volume.mounted_by.some((mounted) => mounted.workload_id === workload.id))
-  return (
-    <section className="card">
-      <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <h2 style={{ flex: 1 }}>つないでいるボリューム</h2>
-      </div>
-      <div className="cardbody">
-        <Terms items={[{ term: "volume" }, { term: "mount" }]} />
-        {data && mine.length === 0 && <p className="sub">まだありません。起動し直すと、中に書いたファイルは消えます。</p>}
-        {mine.map((volume) => {
-          const mounted = volume.mounted_by.find((item) => item.workload_id === workload.id)
-          return (
-            <div className="vrow" key={volume.id}>
-              <strong>{volume.name}</strong>
-              <code style={{ flex: "1 1 160px", overflowWrap: "anywhere" }}>{mounted?.path}</code>
-              <span>{volume.size_mb + " MB"}</span>
-              <button className="btn" aria-label={volume.name + " の容量を増やす"} onClick={() => setGrow(volume)}>
-                容量を増やす
-              </button>
-              <button
-                className="btn"
-                aria-label={volume.name + " を外す"}
-                onClick={async () => {
-                  const ok = await dialogs.confirm({
-                    title: volume.name + " を外しますか?",
-                    body: workload.name + " から " + mounted?.path + " が見えなくなり、起動し直します。ボリュームのデータは残ります。",
-                    label: "外す",
-                  })
-                  if (!ok) return
-                  try {
-                    await api.del("/projects/" + projectId + "/workloads/" + workload.id + "/mounts/" + encodeURIComponent(volume.name))
-                    await refresh()
-                  } catch (caught) {
-                    await dialogs.alert("外せませんでした", errorText(caught))
-                  }
-                }}
-              >
-                外す
-              </button>
-            </div>
-          )
-        })}
-        <div>
-          <button className="btn" onClick={() => setMounting(true)}>
-            ＋ ボリュームをつなぐ
-          </button>
-        </div>
-      </div>
-      {grow && <GrowDialog projectId={projectId} volume={grow} onClose={() => setGrow(null)} />}
-      {mounting && <MountDialog projectId={projectId} workload={workload} workloads={workloads?.items ?? []} volumes={volumes} onClose={() => setMounting(false)} />}
-    </section>
-  )
-}
-
-/** ネットワークのタブ: サービスとルート */
-export function NetworkTab({ projectId, workload }: TabProps) {
-  const { data: services } = useApi<{ items: Service[] }>("/projects/" + projectId + "/services")
-  const { data: routes } = useApi<{ items: Route[] }>("/projects/" + projectId + "/routes")
-  const [adding, setAdding] = useState(false)
-  const mine = (services?.items ?? []).filter((service) => service.workload_id === workload.id)
-  const myRoutes = (routes?.items ?? []).flatMap((route) =>
-    route.paths.filter((path) => path.workload_id === workload.id).map((path) => ({ route, path })),
-  )
-  return (
-    <>
-      <section className="card">
-        <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <h2 style={{ flex: 1 }}>サービス(プロジェクトの中での接続先)</h2>
-        </div>
-        <div className="cardbody">
-          <Terms items={[{ term: "service" }, { term: "dns", label: "内部の名前とは" }]} />
-          {services && mine.length === 0 && <p className="sub">サービスはありません。</p>}
-          {mine.map((service) => (
-            <div className="vrow" key={service.name}>
-              <code style={{ flex: 1, overflowWrap: "anywhere" }}>{service.address}</code>
-              <span className="sub">{service.protocol.toUpperCase()}</span>
-              <CopyButton text={service.address} ariaLabel={service.address + " をコピー"} />
-            </div>
-          ))}
-          <div>
-            <button className="btn" onClick={() => setAdding(true)}>
-              ＋ サービスを作る
-            </button>
-          </div>
-        </div>
-      </section>
-      <section className="card">
-        <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <h2 style={{ flex: 1 }}>ルート(外からの公開 URL)</h2>
-        </div>
-        <div className="cardbody">
-          {routes && myRoutes.length === 0 && <p className="sub">外には公開していません。</p>}
-          {myRoutes.map(({ route, path }) => {
-            const url = route.url.replace(/\/$/, "") + (path.path === "/" ? "" : path.path)
-            return (
-              <div className="vrow" key={path.id}>
-                <a href={url} target="_blank" rel="noopener noreferrer" style={{ flex: 1, overflowWrap: "anywhere" }}>
-                  {url}
-                </a>
-              </div>
-            )
-          })}
-          <div>
-            <Link className="btn" href={"/projects/" + projectId + "/routes"}>
-              ルートを開く
-            </Link>
-          </div>
-        </div>
-      </section>
-      {!workload.database && <DatabaseCard projectId={projectId} workload={workload} />}
-      {adding && <ServiceDialog projectId={projectId} workloads={[workload]} fixed={workload} services={services?.items ?? []} onClose={() => setAdding(false)} />}
-    </>
-  )
-}
-
 /** 「データベースにつなぐ」: 同じプロジェクトのデータベースの接続先(DATABASE_HOST と DATABASE_PORT)を、環境変数に足す(見本の canLink) */
-function DatabaseCard({ projectId, workload }: TabProps) {
+export function DatabaseCard({ projectId, workload }: TabProps) {
   const refresh = useRefresh(projectId)
   const dialogs = useDialogs()
   const { data: workloads } = useApi<{ items: Workload[] }>("/projects/" + projectId + "/workloads")
@@ -275,11 +149,6 @@ export function LogView({ path, names }: { path: string; names?: Record<string, 
       )}
     </section>
   )
-}
-
-/** ログのタブ */
-export function LogTab({ projectId, workload }: TabProps) {
-  return <LogView path={"/projects/" + projectId + "/workloads/" + workload.id + "/logs"} />
 }
 
 /** 履歴のタブ: スペックの版と、戻す操作 */

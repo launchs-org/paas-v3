@@ -19,7 +19,7 @@ function savedWidth(): number {
 }
 
 /** 右のパネル。Esc か「閉じる」で閉じる */
-export function Panel({ kind, title, onClose, children }: { kind: "workload" | "route" | "volume"; title: string; onClose: () => void; children: ReactNode }) {
+export function Panel({ kind, title, onClose, children, bare }: { kind: "workload" | "route" | "volume"; title: string; onClose: () => void; children: ReactNode; /** 見出しを中身の側が持つ */ bare?: boolean }) {
   const [width, setWidth] = useState(savedWidth)
   useEffect(() => {
     const close = (event: globalThis.KeyboardEvent) => {
@@ -46,6 +46,7 @@ export function Panel({ kind, title, onClose, children }: { kind: "workload" | "
   return (
     <aside className="side" aria-label={title} style={{ width: "min(" + width + "px, 100%)" }}>
       <div className="side-handle" aria-hidden="true" onPointerDown={drag} />
+      {!bare && (
       <div className="side-head">
         <span className="head-title">
           <KindIcon kind={kind} size={30} />
@@ -57,6 +58,7 @@ export function Panel({ kind, title, onClose, children }: { kind: "workload" | "
           </svg>
         </button>
       </div>
+      )}
       <div className="side-body">{children}</div>
     </aside>
   )

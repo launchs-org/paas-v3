@@ -5,126 +5,33 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useDialogs } from "@/components/Dialog"
-import { CopyButton, LoadFailed, Loading, StatusBadge } from "@/components/ui"
+import { LoadFailed, Loading, StatusBadge } from "@/components/ui"
 import { ApiError, api, errorText } from "@/lib/api"
 import { sizeText } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
 import type { Workload } from "@/lib/types"
-import { WorkloadGithubCard } from "@/features/github/GithubProgress"
-import { originText } from "@/lib/format"
-import { SpecTab } from "./SpecTab"
-import { HistoryTab, LogTab, NetworkTab, VolumeTab } from "./tabs"
+import { KindIcon } from "@/features/diagram/KindIcon"
+import { ConfigTab, FilesTab } from "@/features/panel/ConfigTab"
+import { LogsTab } from "@/features/panel/LogsTab"
+import { MountsTab } from "@/features/panel/MountsTab"
+import { OverviewTab } from "@/features/panel/OverviewTab"
+import { ServiceTab } from "@/features/panel/ServiceTab"
 import { ScaleTab } from "./ScaleTab"
+import { HistoryTab } from "./tabs"
 import { UsageTab } from "./UsageTab"
 
-/** タブの名前と、URL の tab の値 */
+/** タブの名前と、URL の tab の値(並びは v2 のパネルと同じ。最後の 2 つは、あとから足したもの) */
 const TABS = [
   { key: "info", label: "概要" },
-  { key: "usage", label: "使用量" },
-  { key: "scale", label: "スケーリング" },
-  { key: "spec", label: "スペック" },
-  { key: "vol", label: "ボリューム" },
-  { key: "net", label: "ネットワーク" },
+  { key: "spec", label: "起動設定" },
+  { key: "vol", label: "マウント" },
+  { key: "files", label: "設定ファイル" },
+  { key: "net", label: "サービス" },
+  { key: "usage", label: "メトリクス" },
   { key: "log", label: "ログ" },
+  { key: "scale", label: "スケーリング" },
   { key: "hist", label: "更新履歴" },
 ]
-
-/** 概要のタブ */
-function InfoTab({ projectId, workload, go }: { projectId: string; workload: Workload; go: (tab: string) => void }) {
-  const router = useRouter()
-  const refresh = useRefresh(projectId)
-  const dialogs = useDialogs()
-  const rows: [string, string, string?][] = [
-    ["中身", workload.image],
-    ["CPU とメモリ", sizeText(workload.cpu, workload.memory_mb), "scale"],
-    ["台数", workload.ready_count + " / " + workload.count + " 台が稼働中"],
-    ["スペックの版", "v" + workload.spec_version + (workload.reflected ? "" : "(反映中)"), "hist"],
-    ["ボリューム", workload.mounts.length ? workload.mounts.map((mount) => mount.volume).join("、") : "なし", "vol"],
-    ["サービス", workload.ports.length ? workload.ports.map((port) => "ポート " + port.port).join("、") : "なし", "net"],
-  ]
-  return (
-    <>
-      <section className="card">
-        <div className="cardhead">
-          <h2>公開 URL</h2>
-        </div>
-        <div className="cardbody">
-          {workload.urls.length > 0 ? (
-            workload.urls.map((url) => (
-              <div key={url} style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-                <a href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 20, overflowWrap: "anywhere" }}>
-                  {url}
-                </a>
-                <CopyButton text={url} />
-              </div>
-            ))
-          ) : (
-            <p>外には公開していません。</p>
-          )}
-          {workload.urls.length > 0 && workload.ready_count === 0 && <p className="notice">{workload.status === "stopped" ? "止まっているので、今は開けません。" : "まだ動き始めていないので、今は開けません。動き始めると開けます。"}</p>}
-          <p className="sub">{workload.image + "・v" + workload.spec_version + (workload.reflected ? " が稼働中" : " を反映しています")}</p>
-          <p className="sub">{"中身: " + originText(workload)}</p>
-        </div>
-      </section>
-      {workload.origin.kind === "github" && <WorkloadGithubCard workloadId={workload.id} />}
-      <section className="card">
-        <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <h2 style={{ flex: 1 }}>状態</h2>
-        </div>
-        <div className="cardbody">
-          <dl className="addr" style={{ margin: -16 }}>
-            {rows.map(([key, value, target]) => (
-              <div key={key}>
-                <dt style={{ width: 120 }}>{key}</dt>
-                <dd style={{ flex: 1 }}>{value}</dd>
-                {target && (
-                  <button className="link" style={{ minHeight: 0 }} aria-label={key + "を見る"} onClick={() => go(target)}>
-                    見る
-                  </button>
-                )}
-                {key === "台数" && (
-                  <button className="link" style={{ minHeight: 0 }} aria-label="台数を変える" onClick={() => go("scale")}>
-                    変える
-                  </button>
-                )}
-              </div>
-            ))}
-            {workload.internal_address && (
-              <div>
-                <dt style={{ width: 120 }}>内部の名前</dt>
-                <dd style={{ flex: 1, overflowWrap: "anywhere" }}>
-                  <code>{workload.internal_address}</code>
-                </dd>
-              </div>
-            )}
-          </dl>
-        </div>
-      </section>
-      <div>
-        <button
-          className="btn danger"
-          onClick={async () => {
-            const ok = await dialogs.confirm({
-              title: "ワークロードを削除しますか?",
-              body: "消えるもの:" + workload.name + "、そのサービス、スペックの履歴。残るもの:ボリュームのデータ。公開 URL がこのワークロードを向いていると、削除できません。",
-              label: "削除する",
-            })
-            if (!ok) return
-            try {
-              await api.del("/projects/" + projectId + "/workloads/" + workload.id)
-              await refresh()
-              router.push("/projects/" + projectId + "/workloads")
-            } catch (caught) {
-              await dialogs.alert(caught instanceof ApiError && caught.status === 409 ? "まだ削除できません" : "削除できませんでした", errorText(caught))
-            }
-          }}
-        >
-          ワークロードを削除する
-        </button>
-      </div>
-    </>
-  )
-}
 
 /** 構成図の右のパネルに出すときの、タブの URL と、閉じる動き */
 export interface DetailPanel {
@@ -173,6 +80,31 @@ export function WorkloadDetail({ projectId, workloadId, panel }: { projectId: st
     }
   }
 
+  const remove = async () => {
+    const ok = await dialogs.confirm({
+      title: "ワークロードを削除しますか?",
+      body: "消えるもの:" + workload.name + "、そのサービス、スペックの履歴。残るもの:ボリュームのデータ。公開 URL がこのワークロードを向いていると、削除できません。",
+      label: "削除する",
+    })
+    if (!ok) return
+    try {
+      await api.del(base)
+      await refresh()
+      if (panel) panel.close()
+      else router.push("/projects/" + projectId + "/workloads")
+    } catch (caught) {
+      await dialogs.alert(caught instanceof ApiError && caught.status === 409 ? "まだ削除できません" : "削除できませんでした", errorText(caught))
+    }
+  }
+  const start = async () => {
+    try {
+      await api.post(base + "/start")
+      await refresh()
+    } catch (caught) {
+      await dialogs.alert("うまくいきませんでした", errorText(caught))
+    }
+  }
+
   return (
     <>
       {!panel && (
@@ -182,10 +114,16 @@ export function WorkloadDetail({ projectId, workloadId, panel }: { projectId: st
           </Link>
         </div>
       )}
-      <div className="titlerow">
-        <h1>{workload.name}</h1>
-        <StatusBadge status={workload.status} />
-        <span style={{ flex: 1 }} />
+      <header className="phead">
+        <KindIcon kind="workload" />
+        <div className="ptitle">
+          <div className="pname">
+            <h1>{workload.name}</h1>
+            <StatusBadge status={workload.status} />
+            <span className="pill">{sizeText(workload.cpu, workload.memory_mb)}</span>
+          </div>
+          <div className="sub mono">{workload.image}</div>
+        </div>
         {running && (
           <>
             <button className="btn" onClick={() => act("ワークロードを止めますか?", "止めている間は URL を開けません。いつでも、もう一度始められます。", "止める", "/stop")}>
@@ -197,21 +135,21 @@ export function WorkloadDetail({ projectId, workloadId, panel }: { projectId: st
           </>
         )}
         {workload.status === "stopped" && (
-          <button
-            className="btn"
-            onClick={async () => {
-              try {
-                await api.post(base + "/start")
-                await refresh()
-              } catch (caught) {
-                await dialogs.alert("うまくいきませんでした", errorText(caught))
-              }
-            }}
-          >
+          <button className="btn" onClick={start}>
             もう一度始める
           </button>
         )}
-      </div>
+        <button className="btn danger" onClick={remove}>
+          削除
+        </button>
+        {panel && (
+          <button className="btn ghost ico" aria-label="閉じる" onClick={panel.close}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        )}
+      </header>
       {workload.status === "problem" && workload.problems.length > 0 && (
         <div className="fail" role="alert">
           {workload.problems.map((problem) => (
@@ -230,13 +168,14 @@ export function WorkloadDetail({ projectId, workloadId, panel }: { projectId: st
           </Link>
         ))}
       </nav>
-      {tab === "info" && <InfoTab projectId={projectId} workload={workload} go={goTab} />}
+      {tab === "info" && <OverviewTab projectId={projectId} workload={workload} openLogs={() => goTab("log")} />}
+      {tab === "spec" && <ConfigTab key={workload.id} projectId={projectId} workload={workload} />}
+      {tab === "vol" && <MountsTab projectId={projectId} workload={workload} />}
+      {tab === "files" && <FilesTab projectId={projectId} workload={workload} />}
+      {tab === "net" && <ServiceTab projectId={projectId} workload={workload} />}
       {tab === "usage" && <UsageTab projectId={projectId} workload={workload} />}
+      {tab === "log" && <LogsTab projectId={projectId} workload={workload} />}
       {tab === "scale" && <ScaleTab projectId={projectId} workload={workload} />}
-      {tab === "spec" && <SpecTab projectId={projectId} workload={workload} />}
-      {tab === "vol" && <VolumeTab projectId={projectId} workload={workload} />}
-      {tab === "net" && <NetworkTab projectId={projectId} workload={workload} />}
-      {tab === "log" && <LogTab projectId={projectId} workload={workload} />}
       {tab === "hist" && <HistoryTab projectId={projectId} workload={workload} />}
     </>
   )
