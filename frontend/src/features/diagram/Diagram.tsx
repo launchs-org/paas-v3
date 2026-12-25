@@ -5,8 +5,8 @@
 import "@xyflow/react/dist/style.css"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useMemo, useState } from "react"
-import { Background, BackgroundVariant, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handle, Position, ReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Background, BackgroundVariant, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handle, Position, ReactFlow, type Edge, type EdgeProps, type Node, type NodeProps, type ReactFlowInstance } from "@xyflow/react"
 import { LoadFailed, Loading } from "@/components/ui"
 import { errorText } from "@/lib/api"
 import { useApi } from "@/lib/hooks"
@@ -124,6 +124,9 @@ function AddMenu({ projectId, routes, volumes }: { projectId: string; routes: Ro
   )
 }
 
+/** 図を収めるときの余白と、拡大の上限 */
+const FIT = { padding: 0.15, maxZoom: 1 }
+
 /** 構成図の画面 */
 export function Diagram() {
   const projectId = useProjectId()
@@ -144,6 +147,13 @@ export function Diagram() {
     if (model.nodes.find((node) => node.id === id)?.data.opens) router.push(base + "?open=" + encodeURIComponent(id), { scroll: false })
   }
   const close = useCallback(() => router.push("/projects/" + projectId, { scroll: false }), [router, projectId])
+  // パネルの開け閉めで図の幅が変わるので、幅が落ち着いてから、全部が見えるように収め直す。
+  const flow = useRef<ReactFlowInstance<Node<CardData>, Edge> | null>(null)
+  const count = model.nodes.length
+  useEffect(() => {
+    const timer = setTimeout(() => flow.current?.fitView({ ...FIT, duration: 200 }), 100)
+    return () => clearTimeout(timer)
+  }, [open, count])
   return (
     <div className="mapstage">
       <div
@@ -172,7 +182,7 @@ export function Diagram() {
           </div>
         )}
         {loaded && model.nodes.length > 0 && (
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={{ padding: 0.3, maxZoom: 1 }} minZoom={0.2} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} proOptions={{ hideAttribution: true }} onNodeClick={(_event, node) => show(node.id)} onPaneClick={() => open && close()}>
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={FIT} onInit={(instance) => { flow.current = instance }} minZoom={0.2} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} proOptions={{ hideAttribution: true }} onNodeClick={(_event, node) => show(node.id)} onPaneClick={() => open && close()}>
             <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="var(--line)" />
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
