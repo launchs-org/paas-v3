@@ -61,7 +61,7 @@ type Data struct {
 	SizeMB int `json:"size_mb,omitempty"`
 }
 
-// Setup は、画面の 9 つの質問の答え(リポジトリとブランチは、結び付けの側が持つ)。
+// Setup は、画面の質問の答え(リポジトリとブランチは、結び付けの側が持つ)。
 // 環境変数と設定ファイルの値を含むので、DB には暗号化して入れ、最初のワークロードを作ったら消す。
 type Setup struct {
 	// Name は、ワークロードの名前。
@@ -79,9 +79,10 @@ type Setup struct {
 	Internal *InternalAccess `json:"internal,omitempty"`
 	// Data は、データ(質問 8)。
 	Data []Data `json:"data,omitempty"`
-	// CPUMillis と MemoryMB は、大きさ(質問 9)。
+	// CPUMillis と MemoryMB は、1 台の大きさ。Count は、最初に動かす台数(大きさの質問。0 は 1 台として扱う)。
 	CPUMillis int `json:"cpu_millis"`
 	MemoryMB  int `json:"memory_mb"`
+	Count     int `json:"count"`
 }
 
 // PublicPortName は、外へ公開するポートの名前(ルートの届け先に使う)。
@@ -96,14 +97,8 @@ func (setup *Setup) Validate() error {
 	if nameError := workloadmodel.ValidateName(setup.Name); nameError != nil {
 		return nameError
 	}
-	if setup.CPUMillis == 0 {
-		setup.CPUMillis = workloadmodel.DefaultCPUMillis
-	}
-	if setup.MemoryMB == 0 {
-		setup.MemoryMB = workloadmodel.DefaultMemoryMB
-	}
-	if _, shapeError := workloadmodel.NewShape(setup.CPUMillis, setup.MemoryMB, 1); shapeError != nil {
-		return shapeError
+	if sizeError := setup.validateSize(); sizeError != nil {
+		return sizeError
 	}
 	if setup.Folder == "" {
 		setup.Folder = "."
@@ -122,6 +117,27 @@ func (setup *Setup) Validate() error {
 	}
 	if filesError := setup.validateFiles(); filesError != nil {
 		return filesError
+	}
+	return nil
+}
+
+// validateSize は、大きさと台数の既定値を補い、範囲を確かめる。
+func (setup *Setup) validateSize() error {
+	if setup.CPUMillis == 0 {
+		setup.CPUMillis = workloadmodel.DefaultCPUMillis
+	}
+	if setup.MemoryMB == 0 {
+		setup.MemoryMB = workloadmodel.DefaultMemoryMB
+	}
+	if setup.Count == 0 {
+		setup.Count = 1
+	}
+	if _, shapeError := workloadmodel.NewShape(setup.CPUMillis, setup.MemoryMB, setup.Count); shapeError != nil {
+		return shapeError
+	}
+	// 作るボリュームは 1 台だけが使えるもの(専有)なので、2 台目からは動けない。
+	if setup.Count > 1 && len(setup.Data) > 0 {
+		return errors.New("データを残すワークロードは、1 台で動かしてください")
 	}
 	return nil
 }

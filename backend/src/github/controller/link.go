@@ -46,7 +46,7 @@ func (ctrl *LinkController) Register(mux *http.ServeMux, requireUser func(http.H
 	route("DELETE "+base+"/{link_id}", ctrl.unlink)
 }
 
-// createBody は、結び付けを作る本文(画面の 9 つの質問の答え)。
+// createBody は、結び付けを作る本文(画面の質問の答え)。
 type createBody struct {
 	// Repository と Branch は、質問 1(リポジトリ)。
 	Repository string `json:"repository"`
@@ -67,6 +67,8 @@ type createBody struct {
 	// CPU はコアの数、MemoryMB はメモリ(MB)。省くと既定(0.25 コア、256 MB)。
 	CPU      float64 `json:"cpu"`
 	MemoryMB int     `json:"memory_mb"`
+	// Count は、最初に動かす台数(省くと 1)。
+	Count int `json:"count"`
 	// AutoUpdate は、push のたびに入れ替えるか(省くと true)。
 	AutoUpdate *bool `json:"auto_update"`
 }
@@ -74,7 +76,7 @@ type createBody struct {
 // toInput は、本文を service の入力にする。
 func (body createBody) toInput() service.CreateInput {
 	setup := model.Setup{Name: body.Name, Folder: body.Folder, Method: model.BuildMethod(body.Method), Dockerfile: body.Dockerfile, Env: body.Env, Files: body.Files,
-		Public: body.Public, Internal: body.Internal, Data: body.Data, CPUMillis: workloadmodel.CoresToMillis(body.CPU), MemoryMB: body.MemoryMB}
+		Public: body.Public, Internal: body.Internal, Data: body.Data, CPUMillis: workloadmodel.CoresToMillis(body.CPU), MemoryMB: body.MemoryMB, Count: body.Count}
 	return service.CreateInput{Repository: body.Repository, Branch: body.Branch, Setup: setup, AutoUpdate: body.AutoUpdate == nil || *body.AutoUpdate}
 }
 

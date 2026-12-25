@@ -1,4 +1,4 @@
-// Package model は、GitHub 連携の値と規則(リポジトリ、workflow、構成の読み取り、9 つの質問の答え、結び付けの状態、OIDC の確認)を持つ。
+// Package model は、GitHub 連携の値と規則(リポジトリ、workflow、構成の読み取り、質問の答え、結び付けの状態、OIDC の確認)を持つ。
 // DB にも HTTP にも触れない。
 package model
 

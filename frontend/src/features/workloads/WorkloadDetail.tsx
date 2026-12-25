@@ -1,12 +1,13 @@
 "use client"
 
-// ワークロード 1 つの画面(見本の app): 状態、操作、変更の下書き、7 つのタブ
+// ワークロード 1 つの画面(見本の app): 状態、操作、変更の下書き、8 つのタブ
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useMemo, useState } from "react"
-import { Dialog, Terms, useDialogs } from "@/components/Dialog"
-import { CopyButton, ErrorLine, LoadFailed, Loading, SizeBox, StatusBadge } from "@/components/ui"
+import { Terms, useDialogs } from "@/components/Dialog"
+import { SizeBox } from "@/components/SizeBox"
+import { CopyButton, ErrorLine, LoadFailed, Loading, StatusBadge } from "@/components/ui"
 import { ApiError, api, errorText } from "@/lib/api"
 import { cpuOk, envToText, memOk, parseEnvLines, portOk, sizeText } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
@@ -15,17 +16,19 @@ import { WorkloadGithubCard } from "@/features/github/GithubProgress"
 import { originText } from "@/lib/format"
 import { FileEditor, filesBad, type FileDraft } from "./SpecFields"
 import { HistoryTab, LogTab, NetworkTab, VolumeTab } from "./tabs"
+import { ScaleTab } from "./ScaleTab"
 import { UsageTab } from "./UsageTab"
 
 /** タブの名前と、URL の tab の値 */
 const TABS = [
   { key: "info", label: "概要" },
   { key: "usage", label: "使用量" },
+  { key: "scale", label: "スケーリング" },
   { key: "spec", label: "スペック" },
   { key: "vol", label: "ボリューム" },
   { key: "net", label: "ネットワーク" },
   { key: "log", label: "ログ" },
-  { key: "hist", label: "履歴" },
+  { key: "hist", label: "更新履歴" },
 ]
 
 /** まだ反映していない変更(スペックの画面の下書き) */
@@ -37,53 +40,11 @@ interface Draft {
   port?: string
 }
 
-/** 台数を変える窓(0 で止まる) */
-function CountDialog({ projectId, workload, onClose }: { projectId: string; workload: Workload; onClose: () => void }) {
-  const refresh = useRefresh(projectId)
-  const [count, setCount] = useState(workload.count)
-  const [failure, setFailure] = useState("")
-  return (
-    <Dialog label="台数を変える" onClose={onClose}>
-      <h2>台数を変える</h2>
-      <p>同じワークロードを、いくつ動かすかを決めます。0 にすると止まります。</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {[0, 1, 2, 3, 4, 5].map((value) => (
-          <button key={value} className="btn chip" aria-pressed={count === value} onClick={() => setCount(value)}>
-            {value + " 台"}
-          </button>
-        ))}
-      </div>
-      {failure && <ErrorLine>{failure}</ErrorLine>}
-      <div className="actions" style={{ justifyContent: "flex-end" }}>
-        <button className="btn" onClick={onClose}>
-          やめる
-        </button>
-        <button
-          className="btn primary"
-          disabled={count === workload.count}
-          onClick={async () => {
-            try {
-              await api.put("/projects/" + projectId + "/workloads/" + workload.id + "/count", { count })
-              await refresh()
-              onClose()
-            } catch (caught) {
-              setFailure(errorText(caught))
-            }
-          }}
-        >
-          変える
-        </button>
-      </div>
-    </Dialog>
-  )
-}
-
 /** 概要のタブ */
 function InfoTab({ projectId, workload, go }: { projectId: string; workload: Workload; go: (tab: string) => void }) {
   const router = useRouter()
   const refresh = useRefresh(projectId)
   const dialogs = useDialogs()
-  const [counting, setCounting] = useState(false)
   const rows: [string, string, string?][] = [
     ["中身", workload.image],
     ["CPU とメモリ", sizeText(workload.cpu, workload.memory_mb), "spec"],
@@ -111,6 +72,7 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
           ) : (
             <p>外には公開していません。</p>
           )}
+          {workload.urls.length > 0 && workload.ready_count === 0 && <p className="notice">{workload.status === "stopped" ? "止まっているので、今は開けません。" : "まだ動き始めていないので、今は開けません。動き始めると開けます。"}</p>}
           <p className="sub">{workload.image + "・v" + workload.spec_version + (workload.reflected ? " で動いています" : " を反映しています")}</p>
           <p className="sub">{"中身: " + originText(workload)}</p>
         </div>
@@ -132,7 +94,7 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
                   </button>
                 )}
                 {key === "台数" && (
-                  <button className="link" style={{ minHeight: 0 }} aria-label="台数を変える" onClick={() => setCounting(true)}>
+                  <button className="link" style={{ minHeight: 0 }} aria-label="台数を変える" onClick={() => go("scale")}>
                     変える
                   </button>
                 )}
@@ -171,7 +133,6 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
           ワークロードを削除する
         </button>
       </div>
-      {counting && <CountDialog projectId={projectId} workload={workload} onClose={() => setCounting(false)} />}
     </>
   )
 }
@@ -384,6 +345,7 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
       </nav>
       {tab === "info" && <InfoTab projectId={projectId} workload={workload} go={goTab} />}
       {tab === "usage" && <UsageTab projectId={projectId} workload={workload} />}
+      {tab === "scale" && <ScaleTab projectId={projectId} workload={workload} />}
       {tab === "spec" && <SpecTab workload={workload} values={values} draft={draft} setDraft={setDraft} />}
       {tab === "vol" && <VolumeTab projectId={projectId} workload={workload} />}
       {tab === "net" && <NetworkTab projectId={projectId} workload={workload} />}

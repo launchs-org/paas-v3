@@ -361,7 +361,7 @@ func (patrol *Patrol) replaceImage(ctx context.Context, link *model.Link, projec
 	return true, mutateError
 }
 
-// openSetup は、暗号化して持っている 9 つの質問の答えを開く。
+// openSetup は、暗号化して持っている 質問の答えを開く。
 func (patrol *Patrol) openSetup(link model.Link) (model.Setup, error) {
 	var setup model.Setup
 	if len(link.SetupCiphertext) == 0 {

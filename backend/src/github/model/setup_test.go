@@ -21,6 +21,8 @@ func TestSetupValidate(test *testing.T) {
 		{"最小", func(*model.Setup) {}, ""},
 		{"名前が大文字", func(setup *model.Setup) { setup.Name = "Diary" }, "名前"},
 		{"CPU が範囲外", func(setup *model.Setup) { setup.CPUMillis = 10 }, "CPU"},
+		{"台数が範囲外", func(setup *model.Setup) { setup.Count = -1 }, "台"},
+		{"データを残すのに 2 台", func(setup *model.Setup) { setup.Count, setup.Data = 2, []model.Data{{Path: "/data", SizeMB: 1024}} }, "1 台"},
 		{"メモリが範囲外", func(setup *model.Setup) { setup.MemoryMB = 10 }, "メモリ"},
 		{"知らない組み立て方", func(setup *model.Setup) { setup.Method = "x" }, "組み立て方"},
 		{"Dockerfile が空", func(setup *model.Setup) { setup.Method = model.BuildMethodDockerfile }, "Dockerfile"},

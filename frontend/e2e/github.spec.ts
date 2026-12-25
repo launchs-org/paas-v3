@@ -40,7 +40,7 @@ test("GitHub から追加して、失敗をやり直し、push で入れ替え�
   await expect(page.getByText("GitHub につながりました。")).toBeVisible()
   await expect(page.getByText("e2e-owner/site")).toBeVisible()
 
-  // 9 つの質問
+  // 10 の質問
   await page.getByRole("button", { name: /e2e-owner\/site/ }).click()
   await page.getByRole("button", { name: "次へ" }).click()
   await page.getByRole("button", { name: "次へ" }).click()
@@ -53,13 +53,16 @@ test("GitHub から追加して、失敗をやり直し、push で入れ替え�
   await page.getByRole("button", { name: "次へ" }).click()
   await page.getByRole("button", { name: "次へ" }).click()
   await page.getByRole("button", { name: "次へ" }).click()
+  await page.getByRole("button", { name: /0.5 コア.*512 MB/ }).click()
+  await page.getByRole("button", { name: "次へ" }).click()
+  await expect(page.getByText("0.5 コア・512 MB × 1 台")).toBeVisible()
   await page.getByRole("button", { name: "この内容で追加する" }).click()
 
   // ビルドの待ち → 失敗(理由と、失敗した手順が出る) → やり直し
   await expect(page.getByRole("heading", { name: "ビルドしています" })).toBeVisible({ timeout: 60_000 })
   await request.post(CONTROL + "/control/build?success=0&step=build")
   await expect(page.getByText("何が起きたか:ビルドに失敗しました。")).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText("失敗した手順:build")).toBeVisible()
+  await expect(page.getByText("失敗した手順:イメージを組み立てる")).toBeVisible()
   await request.post(CONTROL + "/control/build?success=1")
   await page.getByRole("button", { name: "もう一度やる" }).click()
 

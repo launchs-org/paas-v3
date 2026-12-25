@@ -1,6 +1,6 @@
 "use client"
 
-// 自分のコード(GitHub)から追加する、9 つの質問の画面(見本の wizard)。
+// 自分のコード(GitHub)から追加する、質問の画面(見本の wizard)。
 // GitHub につながっていなければ、つなぐ操作を出す。設定が無いときは、理由を書いて押せなくする(API の呼び出しは ./api.ts だけ)。
 
 import Link from "next/link"
@@ -9,11 +9,14 @@ import { useState } from "react"
 import useSWR from "swr"
 import { Terms, useDialogs } from "@/components/Dialog"
 import { publicUrl, useAppConfig } from "@/components/Providers"
-import { ErrorLine, Loading, SizeBox } from "@/components/ui"
+import { SizeBox } from "@/components/SizeBox"
+import { ErrorLine, Loading } from "@/components/ui"
 import { errorText } from "@/lib/api"
 import { cpuOk, hostNameOk, memOk, parseEnvLines, pathOk, portOk, workloadNameOk } from "@/lib/format"
 import { useProjectId } from "@/lib/project"
 import { FileEditor, filesBad, readDropped, type FileDraft } from "@/features/workloads/SpecFields"
+import { useApi } from "@/lib/hooks"
+import type { Quota } from "@/lib/types"
 import { Stepper } from "@/features/workloads/Stepper"
 import { githubApi, rememberReturn, type CreateLinkRequest } from "./api"
 import { RepoList } from "./RepoList"
@@ -28,11 +31,12 @@ const TITLES = [
   "外に公開する必要はありますか?",
   "同じプロジェクトのほかのワークロードから通信する必要はありますか?",
   "データを残す必要はありますか?",
+  "どのくらいの大きさで動かしますか?",
   "この設定で大丈夫ですか?",
 ]
 
 /** 流れの段の短い名前 */
-const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "確認"]
+const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "サイズ", "確認"]
 
 /** 「はい / いいえ」のような、1 つ選ぶ選択肢 */
 function Choices<T extends string>({ value, options, onPick }: { value: T; options: { value: T; label: string; help?: string }[]; onPick: (value: T) => void }) {
@@ -68,6 +72,15 @@ const RETURN_NOTES: Record<string, { text: string; good: boolean }> = {
   connected: { text: "GitHub につながりました。リポジトリを選んでください。", good: true },
   denied: { text: "GitHub で許可されませんでした。つなぐには、GitHub の画面で「許可」を押してください。", good: false },
   error: { text: "GitHub につなげませんでした。もう一度試してください。直らないときは、時間をおいてからやり直してください。", good: false },
+}
+
+/** 上限に足りないときの文。足りていれば空 */
+function shortage(quota: Quota, cpu: number, memory: number): string {
+  const over = [
+    ...(quota.usage.cpu_millis + Math.round(cpu * 1000) > quota.limits.cpu_millis ? ["CPU"] : []),
+    ...(quota.usage.memory_mb + memory > quota.limits.memory_mb ? ["メモリ"] : []),
+  ]
+  return over.length > 0 ? over.join("と") + "が、使える残りを超えます。小さくするか、使っていないワークロードを止めてください。" : ""
 }
 
 /** ボリュームの行 */
@@ -109,6 +122,8 @@ export function CodeWizard() {
   const [mounts, setMounts] = useState<MountDraft[]>([{ kind: "new", size: "1024", volume: "", path: "" }])
   const [cpu, setCpu] = useState("0.25")
   const [memory, setMemory] = useState("256")
+  const [count, setCount] = useState(1)
+  const { data: quota } = useApi<Quota>("/quota", { refreshInterval: 0 })
   const [failure, setFailure] = useState("")
   const { data: repos, error: reposError } = useSWR(ready ? "github-repos" : null, () => githubApi.repos(), { refreshInterval: 0 })
   const { data: source, error: sourceError } = useSWR(ready && repo ? ["github-source", repo, branch] : null, () => githubApi.source(repo, branch || undefined), { refreshInterval: 0 })
@@ -124,6 +139,9 @@ export function CodeWizard() {
   const hostName = host ?? effectiveName
   const envBad = hasEnv === "yes" && parseEnvLines(env) === null
   const mountsBad = mounts.some((mount, index) => !mount.path.trim() || !pathOk(mount.path.trim()) || mounts.findIndex((other) => other.path.trim() === mount.path.trim()) !== index || !mountSizeOk(mount.size))
+  // 新しく作るボリュームは 1 台だけが使えるものなので、データを残すときは 1 台で動かす。
+  const replicas = keep === "yes" ? 1 : count
+  const lacking = quota && cpuOk(cpu) && memOk(memory) ? shortage(quota, Number(cpu) * replicas, Number(memory) * replicas) : ""
   const blocked =
     !ready ||
     (step === 1 && (!repo || !source)) ||
@@ -132,7 +150,8 @@ export function CodeWizard() {
     (step === 7 && internal === "yes" && !portOk(internalPort)) ||
     (step === 4 && envBad) ||
     (step === 8 && keep === "yes" && mountsBad) ||
-    (step === 9 && (!cpuOk(cpu) || !memOk(memory) || !workloadNameOk(effectiveName)))
+    (step === 9 && (!cpuOk(cpu) || !memOk(memory) || lacking !== "")) ||
+    (step === 10 && !workloadNameOk(effectiveName))
 
   const submit = async () => {
     setFailure("")
@@ -150,6 +169,7 @@ export function CodeWizard() {
       data: keep === "yes" ? mounts.map((mount) => ({ path: mount.path.trim(), size_mb: Number(mount.size) })) : [],
       cpu: Number(cpu),
       memory_mb: Number(memory),
+      count: replicas,
       auto_update: true,
     }
     try {
@@ -179,7 +199,7 @@ export function CodeWizard() {
     <>
       <Stepper
         title="ワークロードを追加する"
-        steps={SHORT.concat(["準備中", "追加完了"]).map((title, index) => ({ title, answer: index === 0 ? repo : "", go: index < 9 && index + 1 < step ? () => setStep(index + 1) : undefined }))}
+        steps={SHORT.concat(["準備中", "追加完了"]).map((title, index) => ({ title, answer: index === 0 ? repo : "", go: index < SHORT.length && index + 1 < step ? () => setStep(index + 1) : undefined }))}
         current={step}
       />
       {returned && RETURN_NOTES[returned] && (
@@ -190,7 +210,7 @@ export function CodeWizard() {
       <div className="wizard">
         <fieldset disabled={!ready && step > 1} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <section className="card pad question">
-            <div className="lbl">質問 {step} / 9</div>
+            <div className="lbl">質問 {step} / {SHORT.length}</div>
             <h2 className="qtitle">{TITLES[step - 1]}</h2>
             {step === 1 && (
               <>
@@ -406,12 +426,35 @@ export function CodeWizard() {
             )}
             {step === 9 && (
               <>
+                <Terms items={[{ term: "size" }]} />
+                <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => { setCpu(nextCpu); setMemory(nextMemory) }} />
+                <div>
+                  <div className="lbl">台数</div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="group" aria-label="台数">
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <button key={value} className="btn chip" aria-pressed={replicas === value} disabled={keep === "yes" && value > 1} onClick={() => setCount(value)}>
+                        {value + " 台"}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="sub">{keep === "yes" ? "データを残すワークロードは、1 台で動かします。" : "2 台以上にすると、1 台が止まっても開けます。同じものが並んで動くので、台数の分だけ CPU とメモリを使います。"}</p>
+                </div>
+                {cpuOk(cpu) && memOk(memory) && (
+                  <p className="notice" role="status">
+                    合わせて {Number((Number(cpu) * replicas).toFixed(3))} コア・{Number(memory) * replicas} MB を使います。
+                    {quota && "使える残りは " + Math.max(0, quota.limits.cpu_millis - quota.usage.cpu_millis) / 1000 + " コア・" + Math.max(0, quota.limits.memory_mb - quota.usage.memory_mb) + " MB です。"}
+                  </p>
+                )}
+                {lacking && <ErrorLine>{lacking}</ErrorLine>}
+              </>
+            )}
+            {step === 10 && (
+              <>
                 <label>
                   ワークロードの名前
                   <input value={effectiveName} onChange={(event) => setWorkloadName(event.target.value.trim().toLowerCase())} />
                 </label>
                 {!workloadNameOk(effectiveName) && <ErrorLine>小文字の英字で始めて、英数字とハイフンで入れてください。</ErrorLine>}
-                <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => { setCpu(nextCpu); setMemory(nextMemory) }} />
                 <div style={{ overflowX: "auto" }}>
                   <table>
                     <thead>
@@ -431,6 +474,7 @@ export function CodeWizard() {
                         ["外への公開", publish === "yes" ? publicUrl(config, hostName) + "(HTTP・ポート " + port + ")" : "公開しない"],
                         ["内部の通信", internal === "yes" ? protocol.toUpperCase() + " " + internalPort : "なし"],
                         ["データ", keep === "yes" ? mounts.map((mount) => mount.size + " MB → " + mount.path).join("、") : "残さない"],
+                        ["サイズ", cpu + " コア・" + memory + " MB × " + replicas + " 台"],
                       ].map(([key, value], index) => (
                         <tr key={key}>
                           <th scope="row">{key}</th>
@@ -461,7 +505,7 @@ export function CodeWizard() {
                 </Link>
               )}
               <span style={{ flex: 1 }} />
-              {step < 9 ? (
+              {step < SHORT.length ? (
                 <button className="btn primary" disabled={blocked} onClick={() => setStep(step + 1)}>
                   次へ
                 </button>

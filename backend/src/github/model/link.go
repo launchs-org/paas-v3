@@ -89,7 +89,7 @@ type Link struct {
 	Method     BuildMethod
 	Context    string
 	Dockerfile string
-	// SetupCiphertext は、9 つの質問の答え(暗号化)。ワークロードを作ったら空にする。
+	// SetupCiphertext は、質問の答え(暗号化)。ワークロードを作ったら空にする。
 	SetupCiphertext []byte
 	// WorkloadName は、作る(作った)ワークロードの名前。WorkloadID は、作ったワークロード(まだなら空)。
 	WorkloadName string

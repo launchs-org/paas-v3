@@ -143,7 +143,11 @@ func (patrol *Patrol) ensureWorkload(ctx context.Context, link *model.Link, proj
 	for _, port := range setup.Ports() {
 		spec.Ports = append(spec.Ports, runtime.Port{Name: port.Name, Port: port.Port, Protocol: port.Protocol})
 	}
-	view, createError := patrol.parts.Workloads.Create(ctx, link.UserID, projectID, workloadservice.CreateInput{Name: setup.Name, Spec: spec, Count: 1})
+	// 公開するポートで受け付けられるようになるまで、「動いている」とみなさない(起動の途中で URL を開いて、つながらないことを防ぐ)。
+	if setup.Public != nil {
+		spec.HealthCheck = &runtime.HealthCheck{Readiness: &runtime.Probe{Type: "tcp", Port: model.PublicPortName}}
+	}
+	view, createError := patrol.parts.Workloads.Create(ctx, link.UserID, projectID, workloadservice.CreateInput{Name: setup.Name, Spec: spec, Count: max(setup.Count, 1)})
 	if createError == nil {
 		return view.ID, nil
 	}

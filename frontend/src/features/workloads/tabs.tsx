@@ -210,7 +210,7 @@ function DatabaseCard({ projectId, workload }: TabProps) {
   )
 }
 
-/** ログの 1 行が、エラーらしいか */
+/** ログの 1 行を、エラーとして目立たせるか */
 export function looksLikeError(message: string): boolean {
   return /error|fatal|panic|exception|failed|refused/i.test(message)
 }
@@ -267,7 +267,7 @@ export function LogView({ path, names }: { path: string; names?: Record<string, 
                 <span className="when">{clock(line.time)}</span>
                 {names && line.workload_id && <span className="sub">{names[line.workload_id] ?? ""}</span>}
                 <span style={{ flex: "1 1 280px", overflowWrap: "anywhere" }}>{line.message}</span>
-                <strong>{bad ? "エラーらしい行" : ""}</strong>
+                <strong>{bad ? "エラー" : ""}</strong>
               </div>
             )
           })}

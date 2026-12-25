@@ -3,7 +3,7 @@
 // 画面で何度も使う小さな部品
 
 import { useEffect, useState, type ReactNode } from "react"
-import { cpuOk, memOk, STATUS_VIEW } from "@/lib/format"
+import { STATUS_VIEW } from "@/lib/format"
 
 /** 状態の印と文(見本の .badge) */
 export function StatusBadge({ status }: { status: string }) {
@@ -120,55 +120,6 @@ export function Chips<T extends string>({
           {option.label}
         </button>
       ))}
-    </div>
-  )
-}
-
-/** CPU とメモリの入力と、よく使う組み合わせ */
-export function SizeBox({ cpu, memory, onChange }: { cpu: string; memory: string; onChange: (cpu: string, memory: string) => void }) {
-  const presets: [string, string][] = [
-    ["0.25", "256"],
-    ["0.5", "512"],
-    ["1", "1024"],
-    ["2", "2048"],
-  ]
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="lbl" style={{ margin: 0 }}>
-        CPU とメモリ
-      </div>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <label>
-          CPU(コア)
-          <input className="short" inputMode="decimal" value={cpu} onChange={(event) => onChange(event.target.value.replace(/\s/g, ""), memory)} />
-        </label>
-        <label>
-          メモリ(MB)
-          <input className="short" inputMode="numeric" value={memory} onChange={(event) => onChange(cpu, event.target.value.replace(/\s/g, ""))} />
-        </label>
-      </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {presets.map(([presetCpu, presetMemory]) => (
-          <button
-            key={presetCpu}
-            className="btn chip"
-            aria-pressed={cpu === presetCpu && memory === presetMemory}
-            onClick={() => onChange(presetCpu, presetMemory)}
-          >
-            {presetCpu + " コア・" + presetMemory + " MB"}
-          </button>
-        ))}
-      </div>
-      {!cpuOk(cpu) && (
-        <p className="err" role="alert">
-          CPU は 0.05 〜 4 の数字で入れてください。
-        </p>
-      )}
-      {!memOk(memory) && (
-        <p className="err" role="alert">
-          メモリは 64 〜 8192 の数字で入れてください。
-        </p>
-      )}
     </div>
   )
 }

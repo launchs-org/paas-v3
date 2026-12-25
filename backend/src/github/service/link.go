@@ -109,7 +109,7 @@ func NewLinkService(parts Parts, settings Settings, clock func() time.Time) *Lin
 	return &LinkService{parts: parts, settings: settings, clock: clock}
 }
 
-// CreateInput は、結び付けを作る入力(画面の 9 つの質問の答え)。
+// CreateInput は、結び付けを作る入力(画面の 質問の答え)。
 type CreateInput struct {
 	// Repository は、「所有者/名前」(質問 1)。Branch は、ビルドするブランチ(空なら既定のブランチ)。
 	Repository string
@@ -279,7 +279,7 @@ func (svc *LinkService) publish(ctx context.Context, token string, fullName stri
 	return nil
 }
 
-// sealSetup は、9 つの質問の答えを暗号化する(環境変数と設定ファイルの値を含むので、そのまま DB に入れない)。
+// sealSetup は、質問の答えを暗号化する(環境変数と設定ファイルの値を含むので、そのまま DB に入れない)。
 func (svc *LinkService) sealSetup(setup model.Setup) ([]byte, error) {
 	plain, marshalError := json.Marshal(setup)
 	if marshalError != nil {
@@ -333,7 +333,7 @@ func (svc *LinkService) checkNamesAndLimits(ctx context.Context, userID string, 
 	if readError != nil {
 		return apperror.Internal(readError)
 	}
-	footprint := quotamodel.Footprint{CPUMillis: setup.CPUMillis, MemoryMB: setup.MemoryMB, Count: 1}
+	footprint := quotamodel.Footprint{CPUMillis: setup.CPUMillis, MemoryMB: setup.MemoryMB, Count: setup.Count}
 	return quotaservice.ToConflict(limits.CheckBundle(usage, []quotamodel.Footprint{footprint}, setup.NewVolumeSizes()))
 }
 

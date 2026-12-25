@@ -15,8 +15,33 @@ import type { Service, Workload } from "@/lib/types"
 import { Stepper } from "@/features/workloads/Stepper"
 import { githubApi, type GithubBuildStep, type GithubLink } from "./api"
 
-/** 流れの段の短い名前(質問の 9 段のあとに、準備中と完了が続く) */
-const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "確認", "準備中", "追加完了"]
+/** 流れの段の短い名前(質問の段のあとに、準備中と完了が続く) */
+const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "サイズ", "確認", "準備中", "追加完了"]
+
+/** ビルドの手順。名前は workflow(backend の workflow_template.yml)のもの。GitHub は、始まってから手順を返すので、先に全部を並べておく */
+const BUILD_STEPS = [
+  { name: "Set up job", label: "ビルドする場所を用意する" },
+  { name: "checkout", label: "コードを取り出す" },
+  { name: "login", label: "イメージの置き場所にログインする" },
+  { name: "build", label: "イメージを組み立てる" },
+  { name: "push", label: "イメージを置く" },
+  { name: "notify", label: "終わったことを知らせる" },
+]
+
+/** 手順の名前を、画面の文にする(知らない名前は、そのまま出す) */
+function stepLabel(name: string): string {
+  return BUILD_STEPS.find((step) => step.name === name)?.label ?? name
+}
+
+/** 並べる手順。まだ GitHub が返していないものは「待っています」にする。後片付けは、増えて見えるだけなので出さない */
+function allSteps(steps: GithubBuildStep[], built: boolean): GithubBuildStep[] {
+  const known = BUILD_STEPS.map(({ name }) => {
+    const found = steps.find((step) => step.name === name)
+    return found ?? { name, status: built ? "completed" : "queued", conclusion: built ? "success" : "" }
+  })
+  const others = steps.filter((step) => !BUILD_STEPS.some((item) => item.name === step.name) && !step.name.startsWith("Post ") && step.name !== "Complete job")
+  return [...known, ...others]
+}
 
 /** ビルドの手順 1 つの状態の文 */
 function buildStepState(step: GithubBuildStep): { text: string; kind: "done" | "now" | "wait" | "bad" } {
@@ -80,11 +105,11 @@ export function GithubProgress({ linkId }: { linkId: string }) {
   if (link.status === "failed") {
     return (
       <>
-        {stepper(10)}
+        {stepper(11)}
         <section className="card pad question">
           <div className="fail" role="alert">
             <strong>{link.failed_stage === "deploy" ? "何が起きたか:ビルドは終わりましたが、起動の準備で止まりました。" : "何が起きたか:ビルドに失敗しました。"}</strong>
-            {link.failed_step && <p>失敗した手順:{link.failed_step}</p>}
+            {link.failed_step && <p>失敗した手順:{stepLabel(link.failed_step)}</p>}
             <p>{link.message || "理由は分かりません。"}</p>
             <p>次にすること:{link.failed_stage === "deploy" ? "内容を確かめて、「もう一度やる」を押してください。" : "GitHub のビルドの記録で理由を見て、コードを直して push するか、「もう一度やる」を押してください。"}</p>
           </div>
@@ -95,7 +120,7 @@ export function GithubProgress({ linkId }: { linkId: string }) {
                 return (
                   <li key={step.name} className="group" style={{ display: "flex", gap: 12, alignItems: "center", border: 0, padding: "2px 0" }}>
                     <Mark kind={state.kind} />
-                    <span style={{ flex: 1 }}>{step.name}</span>
+                    <span style={{ flex: 1 }}>{stepLabel(step.name)}</span>
                     <span className="sub">{state.text}</span>
                   </li>
                 )
@@ -121,50 +146,46 @@ export function GithubProgress({ linkId }: { linkId: string }) {
     )
   }
 
-  if (link.status !== "live") {
+  // 作り終えても(live)、コンテナが受け付けられるようになるまでは、URL を開いてもつながらない。動き始めるまで、完了と言わない。
+  const started = link.status === "live" && !!workload && (workload.ready_count > 0 || workload.status === "stopped")
+  if (!started) {
     const building = link.status === "building"
-    const total = link.build_steps.length
-    const done = link.build_steps.filter((step) => buildStepState(step).kind === "done").length
+    const steps = allSteps(link.build_steps, !building)
+    const waiting = building && link.build_steps.length === 0
+    const total = steps.length + 1
+    const done = steps.filter((step) => buildStepState(step).kind === "done").length
+    const problems = link.status === "live" ? (workload?.problems ?? []) : []
     return (
       <>
-        {stepper(10)}
+        {stepper(11)}
         <section className="card pad question prov">
           <header className="provhead">
             <div>
-              <h2 className="qtitle">{building ? "ビルドしています" : "起動の準備をしています"}</h2>
+              <h2 className="qtitle">{building ? "ビルドしています" : "起動しています"}</h2>
               <p className="sub">{link.workload_name + "・GitHub " + link.repository + "(" + link.branch + ")"}</p>
               <Terms items={[{ term: "container" }, { term: "prov" }]} />
             </div>
-            {total > 0 && (
-              <div className="count" role="status" aria-label={done + " / " + total}>
-                <strong>
-                  {done}
-                  <small> / {total}</small>
-                </strong>
-              </div>
-            )}
+            <div className="count" role="status" aria-label={done + " / " + total}>
+              <strong>
+                {done}
+                <small> / {total}</small>
+              </strong>
+            </div>
           </header>
           <div className="timeline">
             <div className="group">
               <h3>ビルド</h3>
               <ol>
-                {link.build_steps.map((step) => {
-                  const state = buildStepState(step)
+                {steps.map((step, index) => {
+                  const state = waiting && index === 0 ? { text: "GitHub が始めるのを待っています", kind: "now" as const } : buildStepState(step)
                   return (
                     <li key={step.name} className={state.kind}>
                       <Mark kind={state.kind} />
-                      <span className="t">{step.name}</span>
+                      <span className="t">{stepLabel(step.name)}</span>
                       <span className="sub">{state.text}</span>
                     </li>
                   )
                 })}
-                {link.build_steps.length === 0 && (
-                  <li className="now">
-                    <Mark kind="now" />
-                    <span className="t">{link.build_status === "running" ? "ビルドを始めています" : "GitHub がビルドを始めるのを待っています"}</span>
-                    <span className="sub">実行中</span>
-                  </li>
-                )}
               </ol>
             </div>
             <div className="group">
@@ -173,11 +194,29 @@ export function GithubProgress({ linkId }: { linkId: string }) {
                 <li className={building ? "wait" : "now"}>
                   <Mark kind={building ? "wait" : "now"} />
                   <span className="t">{link.workload_name + " を起動する"}</span>
-                  <span className="sub">{building ? "待っています" : "実行中"}</span>
+                  <span className="sub">{building ? "待っています" : "受け付けられるようになるのを待っています"}</span>
                 </li>
               </ol>
             </div>
           </div>
+          {problems.map((problem) => (
+            <div className="fail" role="alert" key={problem.code}>
+              <strong>{problem.title}</strong>
+              {problem.next_steps.map((next) => (
+                <p key={next}>{next}</p>
+              ))}
+            </div>
+          ))}
+          {problems.length > 0 && (
+            <div className="actions">
+              <Link className="btn primary" href={base + "/workloads/" + link.workload_id + "?tab=log"}>
+                ログを見る
+              </Link>
+              <Link className="btn" href={base + "/workloads/" + link.workload_id + "?tab=net"}>
+                ポートを確かめる
+              </Link>
+            </div>
+          )}
           {link.build_url && (
             <p className="sub foot">
               <a href={link.build_url} target="_blank" rel="noopener noreferrer">
@@ -198,7 +237,7 @@ export function GithubProgress({ linkId }: { linkId: string }) {
   const projectUrl = typeof window === "undefined" ? "" : window.location.origin + base
   return (
     <>
-      {stepper(11)}
+      {stepper(12)}
       <section className="card pad question">
         <div>
           <h2 className="qtitle">追加が終わりました</h2>
@@ -207,7 +246,7 @@ export function GithubProgress({ linkId }: { linkId: string }) {
         <Terms items={[{ term: "url" }, { term: "dns", label: "内部の名前とは" }]} />
         {url ? (
           <div>
-            <div className="lbl">公開 URL(友だちに送るのはこちら)</div>
+            <div className="lbl">公開 URL</div>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
               <a href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 22, overflowWrap: "anywhere" }}>
                 {url}

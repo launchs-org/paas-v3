@@ -71,7 +71,7 @@ export interface GithubLink {
   created_at: string
 }
 
-/** 9 つの質問の答え(結び付けを作る要求) */
+/** 質問の答え(結び付けを作る要求) */
 export interface CreateLinkRequest {
   repository: string
   branch: string
@@ -86,6 +86,8 @@ export interface CreateLinkRequest {
   data: { path: string; size_mb: number }[]
   cpu: number
   memory_mb: number
+  /** 最初に動かす台数 */
+  count: number
   auto_update: boolean
 }
 
