@@ -49,6 +49,11 @@ type ProjectGuard interface {
 	Get(ctx context.Context, userID string, projectID string) (projectmodel.Project, error)
 }
 
+// Specs は、push されたイメージを spec に反映する(spec の service が満たす)。
+type Specs interface {
+	PushImage(ctx context.Context, userID string, projectID string, workloadID string, image string) (bool, error)
+}
+
 // Workloads は、ワークロードの作成と変更(workload の service が満たす)。
 type Workloads interface {
 	Create(ctx context.Context, userID string, projectID string, input workloadservice.CreateInput) (workloadservice.View, error)
@@ -90,6 +95,7 @@ type Parts struct {
 	Connections *ConnectionService
 	Links       LinkStore
 	Workloads   Workloads
+	Specs       Specs
 	Volumes     Volumes
 	Routes      Routes
 	Limits      LimitReader

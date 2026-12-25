@@ -338,11 +338,7 @@ func (patrol *Patrol) checkLive(ctx context.Context, link *model.Link, projectID
 
 // replaceImage は、ワークロードのイメージだけを、新しい commit のものに変えた新しい Spec を送る(2 回目からの入れ替え)。
 func (patrol *Patrol) replaceImage(ctx context.Context, link *model.Link, projectID string, commit string) (bool, error) {
-	image := patrol.imageRef(link.ImageName, commit)
-	_, mutateError := patrol.parts.Workloads.Mutate(ctx, link.UserID, projectID, link.WorkloadID, func(spec *runtime.SpecInput) error {
-		spec.Image = image
-		return nil
-	})
+	mutateError := patrol.pushImage(ctx, link, projectID, patrol.imageRef(link.ImageName, commit))
 	switch {
 	case isStatus(mutateError, 404):
 		// ワークロードが消されていた。
@@ -359,6 +355,20 @@ func (patrol *Patrol) replaceImage(ctx context.Context, link *model.Link, projec
 		return true, nil
 	}
 	return true, mutateError
+}
+
+// pushImage は、結び付けたワークロードの spec を新しいイメージにして、使っているものを入れ替える。
+// ワークロードに spec が無ければ、そのワークロードだけを入れ替える。
+func (patrol *Patrol) pushImage(ctx context.Context, link *model.Link, projectID string, image string) error {
+	handled, pushError := patrol.parts.Specs.PushImage(ctx, link.UserID, projectID, link.WorkloadID, image)
+	if pushError != nil || handled {
+		return pushError
+	}
+	_, mutateError := patrol.parts.Workloads.Mutate(ctx, link.UserID, projectID, link.WorkloadID, func(spec *runtime.SpecInput) error {
+		spec.Image = image
+		return nil
+	})
+	return mutateError
 }
 
 // openSetup は、暗号化して持っている 質問の答えを開く。

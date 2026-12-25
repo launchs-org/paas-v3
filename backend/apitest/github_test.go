@@ -327,6 +327,10 @@ func (state *flowState) swapOnSecondPush() {
 	if text(replaced, "image") != "ghcr.io/yui/recipe-note/4242:"+state.secondSHA || replaced["spec_version"] != float64(2) {
 		test.Fatalf("2 回目の push で、イメージだけが入れ替わるはずです: %v", replaced)
 	}
+	specs := items(state.user.must(http.StatusOK, "GET", "/api/v1/projects/"+state.projectID+"/specs", nil))
+	if len(specs) != 1 || specs[0]["image"] != replaced["image"] || specs[0]["version"] != float64(2) {
+		test.Fatalf("push で、spec も新しい版になるはずです: %v", specs)
+	}
 	if names, _ := replaced["env_names"].([]any); len(names) != 1 {
 		test.Fatalf("イメージ以外(環境変数)は変わらないはずです: %v", replaced)
 	}
