@@ -42,7 +42,7 @@ type LinkStore interface {
 	Delete(ctx context.Context, linkID string) error
 	MarkNotified(ctx context.Context, repositoryID int64, branch string, now time.Time) (int64, error)
 	RunExclusive(ctx context.Context, key int64, work func(ctx context.Context) error) error
-	FindByRepository(ctx context.Context, userID string, repositoryID int64) (model.Link, error)
+	ListByBranch(ctx context.Context, repositoryID int64, branch string) ([]model.Link, error)
 }
 
 // ProjectGuard は、プロジェクトの確認(project の service が満たす)。Require は、使える状態のものだけ。Get は、状態を問わない。
@@ -247,9 +247,17 @@ func (svc *LinkService) Create(ctx context.Context, userID string, projectID str
 		return View{}, prepareError
 	}
 	// workflow を commit できなければ、記録を消す(ビルドが始まらないものを残さない)。
-	if publishError := svc.publish(ctx, token, found.FullName, branch, content); publishError != nil {
+	startedAt, publishError := svc.publish(ctx, token, found.FullName, branch, content)
+	if publishError != nil {
 		_ = svc.parts.Links.Delete(context.WithoutCancel(ctx), link.ID) // 取り消しの失敗は、打つ手が無い(元のエラーを返す)
 		return View{}, publishError
+	}
+	if !startedAt.IsZero() {
+		// すでにあるビルドを使うので、それ以降の実行を見るようにする。
+		link.BuildRequestedAt = startedAt
+		if saveError := svc.parts.Links.Record(ctx, link); saveError != nil {
+			return View{}, apperror.Internal(saveError)
+		}
 	}
 	return ViewOf(link), nil
 }
@@ -267,13 +275,27 @@ type linkDraft struct {
 	autoUpdate bool
 }
 
-// prepareLink は、結び付けの記録を作る。同じリポジトリの、失敗したままの記録は、作り直せる。
+// prepareLink は、結び付けの記録を作る。同じリポジトリは、組み立て方が同じなら何件でも結び付けられる。
 func (svc *LinkService) prepareLink(ctx context.Context, draft linkDraft) (model.Link, error) {
 	userID, projectID, found, branch, setup, sealed, autoUpdate := draft.userID, draft.projectID, draft.found, draft.branch, draft.setup, draft.sealed, draft.autoUpdate
-	existing, existingError := svc.parts.Links.FindByRepository(ctx, userID, found.ID)
-	if existingError == nil && existing.Status == model.StatusFailed {
-		if deleteError := svc.parts.Links.Delete(ctx, existing.ID); deleteError != nil {
-			return model.Link{}, apperror.Internal(deleteError)
+	existing, listError := svc.parts.Links.ListByBranch(ctx, found.ID, branch)
+	if listError != nil {
+		return model.Link{}, apperror.Internal(listError)
+	}
+	for _, other := range existing {
+		if other.Status == model.StatusFailed {
+			// 自分の、同じ名前で失敗したままの記録は、作り直せる。失敗した記録は、組み立て方をしばらない。
+			if other.UserID == userID && other.ProjectID == projectID && other.WorkloadName == setup.Name {
+				if deleteError := svc.parts.Links.Delete(ctx, other.ID); deleteError != nil {
+					return model.Link{}, apperror.Internal(deleteError)
+				}
+			}
+			continue
+		}
+		// workflow のファイルは 1 つなので、組み立て方が違うと、前の結び付けのイメージが変わってしまう。
+		if other.Method != setup.Method || other.Context != setup.Folder || other.Dockerfile != setup.Dockerfile {
+			return model.Link{}, apperror.Conflict("build_settings_differ",
+				"このリポジトリのこのブランチは、別の組み立て方で結び付いています。組み立て方(方法、フォルダ、Dockerfile)を同じにするか、別のブランチを選んでください")
 		}
 	}
 	now := svc.clock()
@@ -282,9 +304,6 @@ func (svc *LinkService) prepareLink(ctx context.Context, draft linkDraft) (model
 		NextCheckAt: now.Add(buildStartDelay), CreatedAt: now}
 	link.StartBuild(now)
 	createError := svc.parts.Links.Create(ctx, link)
-	if errors.Is(createError, repository.ErrRepositoryTaken) {
-		return model.Link{}, apperror.Conflict("repository_taken", "このリポジトリは、すでに結び付けています")
-	}
 	if errors.Is(createError, repository.ErrNameTaken) {
 		return model.Link{}, apperror.Conflict("name_taken", "同じ名前のワークロードを、すでに GitHub から作っています")
 	}
@@ -294,12 +313,46 @@ func (svc *LinkService) prepareLink(ctx context.Context, draft linkDraft) (model
 	return link, nil
 }
 
-// publish は、workflow を commit する。依頼ごとの印を足すので、同じ内容でも、必ず commit が増えて、ビルドが始まる。
-func (svc *LinkService) publish(ctx context.Context, token string, fullName string, branch string, content string) error {
-	if putError := svc.parts.Connections.api.PutWorkflow(ctx, token, fullName, branch, content+model.RequestMarker+uuid.NewString()+"\n"); putError != nil {
-		return githubError(putError)
+// reuseRunningLimit は、実行中のビルドを、そのまま使ってよい、始まってからの長さ(これより古いものは、止まっているとみなして、作り直す)。
+const reuseRunningLimit = 30 * time.Minute
+
+// publish は、workflow を commit する。依頼ごとの印を足すので、commit が必ず増えて、ビルドが始まる。
+// ただし、同じ中身のファイルがすでにあり、そのビルドが使えるときは、commit せず、そのビルドが始まった時刻を返す(それ以外は、ゼロの時刻)。
+func (svc *LinkService) publish(ctx context.Context, token string, fullName string, branch string, content string) (time.Time, error) {
+	if startedAt, reusable := svc.reusableBuild(ctx, token, fullName, branch, content); reusable {
+		return startedAt, nil
 	}
-	return nil
+	if putError := svc.parts.Connections.api.PutWorkflow(ctx, token, fullName, branch, content+model.RequestMarker+uuid.NewString()+"\n"); putError != nil {
+		return time.Time{}, githubError(putError)
+	}
+	return time.Time{}, nil
+}
+
+// reusableBuild は、同じ中身の workflow がすでにあって、直近のビルドが成功か実行中なら、その始まった時刻を返す。
+// 読めないときは、使えないものとして扱う(commit して、ビルドし直すので、困らない)。
+func (svc *LinkService) reusableBuild(ctx context.Context, token string, fullName string, branch string, content string) (time.Time, bool) {
+	existing, readError := svc.parts.Connections.api.Workflow(ctx, token, fullName, branch)
+	if readError != nil {
+		return time.Time{}, false
+	}
+	if body, _, _ := strings.Cut(existing, model.RequestMarker); body != content {
+		return time.Time{}, false
+	}
+	runs, runsError := svc.parts.Connections.api.Runs(ctx, token, fullName, branch)
+	if runsError != nil || len(runs) == 0 {
+		return time.Time{}, false
+	}
+	startedAt, parseError := time.Parse(time.RFC3339, runs[0].CreatedAt)
+	if parseError != nil {
+		return time.Time{}, false
+	}
+	switch runs[0].BuildState() {
+	case model.BuildSuccess:
+		return startedAt, true
+	case model.BuildRunning:
+		return startedAt, svc.clock().Sub(startedAt) < reuseRunningLimit
+	}
+	return time.Time{}, false
 }
 
 // sealSetup は、質問の答えを暗号化する(環境変数と設定ファイルの値を含むので、そのまま DB に入れない)。
@@ -453,10 +506,14 @@ func (svc *LinkService) Retry(ctx context.Context, userID string, projectID stri
 	if renderError != nil {
 		return View{}, githubError(renderError)
 	}
-	if publishError := svc.publish(ctx, token, found.FullName, link.Branch, content); publishError != nil {
+	startedAt, publishError := svc.publish(ctx, token, found.FullName, link.Branch, content)
+	if publishError != nil {
 		return View{}, publishError
 	}
 	link.StartBuild(now)
+	if !startedAt.IsZero() {
+		link.BuildRequestedAt = startedAt
+	}
 	link.NextCheckAt = now.Add(buildStartDelay)
 	return svc.saveRetry(ctx, link)
 }

@@ -16,9 +16,6 @@ import (
 // ErrNotFound は、行が無いとき。
 var ErrNotFound = errors.New("見つかりません")
 
-// ErrRepositoryTaken は、同じ利用者が、同じリポジトリをすでに結び付けているとき。
-var ErrRepositoryTaken = errors.New("このリポジトリは、すでに結び付けています")
-
 // ErrNameTaken は、同じプロジェクトに、同じ名前の結び付けがすでにあるとき。
 var ErrNameTaken = errors.New("同じ名前の結び付けが、すでにあります")
 

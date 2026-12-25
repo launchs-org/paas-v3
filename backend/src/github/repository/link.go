@@ -113,7 +113,7 @@ func (row linkRow) toLink() (model.Link, error) {
 	return link, nil
 }
 
-// Create は、結び付けを作る。同じ利用者が同じリポジトリを、または同じプロジェクトで同じ名前を、すでに結び付けていれば、ErrRepositoryTaken か ErrNameTaken。
+// Create は、結び付けを作る。同じプロジェクトで同じ名前を、すでに結び付けていれば、ErrNameTaken。
 func (repo *LinkRepository) Create(ctx context.Context, link model.Link) error {
 	row, rowError := toRow(link)
 	if rowError != nil {
@@ -122,11 +122,6 @@ func (repo *LinkRepository) Create(ctx context.Context, link model.Link) error {
 	row.CreatedAt, row.UpdatedAt = repo.clock(), repo.clock()
 	createError := repo.database.WithContext(ctx).Create(&row).Error
 	if errors.Is(createError, gorm.ErrDuplicatedKey) {
-		var existing int64
-		repo.database.WithContext(ctx).Model(&linkRow{}).Where("user_id = ? AND repository_id = ?", link.UserID, link.RepositoryID).Count(&existing)
-		if existing > 0 {
-			return ErrRepositoryTaken
-		}
 		return ErrNameTaken
 	}
 	if createError != nil {
@@ -148,9 +143,21 @@ func (repo *LinkRepository) FindByID(ctx context.Context, linkID string) (model.
 	return repo.take(ctx, "id = ?", linkID)
 }
 
-// FindByRepository は、利用者の、指定のリポジトリの結び付けを返す。
-func (repo *LinkRepository) FindByRepository(ctx context.Context, userID string, repositoryID int64) (model.Link, error) {
-	return repo.take(ctx, "user_id = ? AND repository_id = ?", userID, repositoryID)
+// ListByBranch は、指定のリポジトリとブランチの結び付けを、利用者をまたいで返す(workflow のファイルを共有するため)。
+func (repo *LinkRepository) ListByBranch(ctx context.Context, repositoryID int64, branch string) ([]model.Link, error) {
+	var rows []linkRow
+	if findError := repo.database.WithContext(ctx).Where("repository_id = ? AND branch = ?", repositoryID, branch).Find(&rows).Error; findError != nil {
+		return nil, fmt.Errorf("結び付けを読めません: %w", findError)
+	}
+	links := make([]model.Link, 0, len(rows))
+	for _, row := range rows {
+		link, readError := row.toLink()
+		if readError != nil {
+			return nil, readError
+		}
+		links = append(links, link)
+	}
+	return links, nil
 }
 
 // take は、条件に合う結び付けを 1 つ返す。

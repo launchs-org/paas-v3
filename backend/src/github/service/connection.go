@@ -45,6 +45,7 @@ type GitHubAPI interface {
 	Branches(ctx context.Context, token string, fullName string) ([]string, error)
 	Tree(ctx context.Context, token string, fullName string, branch string) ([]model.TreeEntry, error)
 	FileContent(ctx context.Context, token string, fullName string, branch string, path string) (string, error)
+	Workflow(ctx context.Context, token string, fullName string, branch string) (string, error)
 	PutWorkflow(ctx context.Context, token string, fullName string, branch string, content string) error
 	Runs(ctx context.Context, token string, fullName string, branch string) ([]model.Run, error)
 	Steps(ctx context.Context, token string, fullName string, runID int64) ([]model.BuildStep, error)

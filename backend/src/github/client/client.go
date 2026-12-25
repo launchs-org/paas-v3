@@ -317,6 +317,11 @@ func (client *Client) PutWorkflow(ctx context.Context, token string, fullName st
 	return client.call(ctx, apiRequest{method: http.MethodPut, path: path, token: token, body: body}, nil)
 }
 
+// Workflow は、指定のブランチにある、この PaaS の workflow の内容を返す。まだ無ければ ErrNotFound。
+func (client *Client) Workflow(ctx context.Context, token string, fullName string, branch string) (string, error) {
+	return client.FileContent(ctx, token, fullName, branch, model.WorkflowPath(client.config.InstanceID))
+}
+
 // Runs は、この PaaS の workflow の、指定のブランチの直近の実行を、新しい順に返す(5 件)。workflow がまだ無ければ ErrNotFound。
 func (client *Client) Runs(ctx context.Context, token string, fullName string, branch string) ([]model.Run, error) {
 	if !validFullName(fullName) {

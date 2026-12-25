@@ -554,10 +554,28 @@ func checkPreflight(test *testing.T, harness *githubHarness, user *client, proje
 		test.Fatal("commit できなかったときは、記録を残してはいけません")
 	}
 	harness.github.Fail("PUT /repos/", 0)
-	// 同じリポジトリは 1 つだけ。名前の重なりも断る。
+	checkSharedRepository(test, harness, user, projectID)
+}
+
+// checkSharedRepository は、同じリポジトリを何件でも結び付けられることと、workflow のファイルを共有することを確かめる。
+func checkSharedRepository(test *testing.T, harness *githubHarness, user *client, projectID string) {
+	test.Helper()
+	// 同じリポジトリは、組み立て方が同じなら何件でも結び付けられる。workflow のファイルは 1 つなので、違う組み立て方は断る。
 	user.must(http.StatusCreated, "POST", linksPath(projectID), linkBody(nil))
-	if status, payload := user.call("POST", linksPath(projectID), linkBody(map[string]any{"name": "again"})); status != http.StatusConflict || !strings.Contains(string(payload), "repository_taken") {
-		test.Fatalf("同じリポジトリは断るはずです: %d %s", status, payload)
+	different := linkBody(map[string]any{"name": "different", "method": "railpack", "dockerfile": nil})
+	if status, payload := user.call("POST", linksPath(projectID), different); status != http.StatusConflict || !strings.Contains(string(payload), "build_settings_differ") {
+		test.Fatalf("違う組み立て方は断るはずです: %d %s", status, payload)
+	}
+	// ビルドが成功した後は、同じ中身のファイルがあるので、commit を増やさずに、そのビルドを使う。
+	harness.github.Build(githubRepository, "main", harness.github.NextSHA(), true, "")
+	commits := len(harness.github.Commits())
+	again := user.must(http.StatusCreated, "POST", linksPath(projectID), linkBody(map[string]any{"name": "again"}))
+	if len(harness.github.Commits()) != commits {
+		test.Fatal("同じ中身のファイルがあるときは、commit しないはずです")
+	}
+	harness.tick()
+	if got := user.must(http.StatusOK, "GET", linksPath(projectID)+"/"+text(again, "id"), nil); text(got, "status") == "building" {
+		test.Fatalf("すでにあるビルドを使うはずです: %v", got)
 	}
 }
 
