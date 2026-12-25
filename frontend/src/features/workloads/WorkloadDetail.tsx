@@ -48,7 +48,7 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
   const rows: [string, string, string?][] = [
     ["中身", workload.image],
     ["CPU とメモリ", sizeText(workload.cpu, workload.memory_mb), "spec"],
-    ["台数", workload.ready_count + " / " + workload.count + " 台が動いています"],
+    ["台数", workload.ready_count + " / " + workload.count + " 台が稼働中"],
     ["スペックの版", "v" + workload.spec_version + (workload.reflected ? "" : "(反映中)"), "hist"],
     ["ボリューム", workload.mounts.length ? workload.mounts.map((mount) => mount.volume).join("、") : "なし", "vol"],
     ["サービス", workload.ports.length ? workload.ports.map((port) => "ポート " + port.port).join("、") : "なし", "net"],
@@ -73,14 +73,14 @@ function InfoTab({ projectId, workload, go }: { projectId: string; workload: Wor
             <p>外には公開していません。</p>
           )}
           {workload.urls.length > 0 && workload.ready_count === 0 && <p className="notice">{workload.status === "stopped" ? "止まっているので、今は開けません。" : "まだ動き始めていないので、今は開けません。動き始めると開けます。"}</p>}
-          <p className="sub">{workload.image + "・v" + workload.spec_version + (workload.reflected ? " で動いています" : " を反映しています")}</p>
+          <p className="sub">{workload.image + "・v" + workload.spec_version + (workload.reflected ? " が稼働中" : " を反映しています")}</p>
           <p className="sub">{"中身: " + originText(workload)}</p>
         </div>
       </section>
       {workload.origin.kind === "github" && <WorkloadGithubCard workloadId={workload.id} />}
       <section className="card">
         <div className="cardhead" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <h2 style={{ flex: 1 }}>今の様子</h2>
+          <h2 style={{ flex: 1 }}>状態</h2>
         </div>
         <div className="cardbody">
           <dl className="addr" style={{ margin: -16 }}>

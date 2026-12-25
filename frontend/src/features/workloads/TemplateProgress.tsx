@@ -147,7 +147,7 @@ export function TemplateProgress({ templateId, applyId }: { templateId: string; 
         <Terms items={[{ term: "url" }, { term: "dns", label: "内部の名前とは" }]} />
         {url ? (
           <div>
-            <div className="lbl">公開 URL(友だちに送るのはこちら)</div>
+            <div className="lbl">公開 URL</div>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
               <a href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 22, overflowWrap: "anywhere" }}>
                 {url}

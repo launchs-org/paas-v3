@@ -25,7 +25,7 @@ interface History {
 }
 
 /** コンテナの状態の文 */
-const INSTANCE_STATES: Record<Instance["state"], string> = { starting: "起動しています", running: "動いています", failed: "失敗しました", terminated: "終わりました" }
+const INSTANCE_STATES: Record<Instance["state"], string> = { starting: "起動中", running: "稼働中", failed: "失敗しました", terminated: "終わりました" }
 
 /** 基盤の状態の名前を、画面の文にする */
 function statusLabel(status: string): string {
@@ -48,7 +48,7 @@ function CountCard({ projectId, workload }: TabProps) {
         <h2>台数</h2>
       </div>
       <div className="cardbody">
-        <p className="sub">{"今は " + workload.ready_count + " / " + workload.count + " 台が動いています。0 台にすると止まります。"}</p>
+        <p className="sub">{"稼働中: " + workload.ready_count + " / " + workload.count + " 台。0 台にすると止まります。"}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="group" aria-label="台数">
           {[0, 1, 2, 3, 4, 5].map((value) => (
             <button key={value} className="btn chip" aria-pressed={count === value} onClick={() => setPicked(value)}>

@@ -46,7 +46,7 @@ test("登録から、公開、変更、巻き戻しまで", async ({ page, reque
   // ワークロードの画面
   await page.goto(projectUrl)
   await page.getByRole("link", { name: /memos/ }).first().click()
-  await expect(page.getByText("動いています").first()).toBeVisible({ timeout: 3 * 60 * 1000 })
+  await expect(page.getByText("稼働中").first()).toBeVisible({ timeout: 3 * 60 * 1000 })
 
   // ルートのパスの追加(同じワークロードの /app に届ける)
   await page.goto(projectUrl + "/routes")
@@ -75,7 +75,7 @@ test("登録から、公開、変更、巻き戻しまで", async ({ page, reque
   await page.getByRole("button", { name: "この版に戻す" }).last().click()
   await expect(page.getByText("✓ 今の版")).toBeVisible()
   await page.getByRole("link", { name: "概要" }).click()
-  await expect(page.getByText("・v1 で動いています")).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText("・v1 が稼働中")).toBeVisible({ timeout: 60_000 })
 
   // ほかの画面が開ける
   for (const [path, heading] of [

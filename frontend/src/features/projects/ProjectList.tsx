@@ -18,13 +18,13 @@ function ProjectRow({ project }: { project: Project }) {
   const workloads = data?.items ?? []
   const bad = workloads.some((workload) => workload.status === "problem")
   const preparing = workloads.some((workload) => workload.status === "preparing")
-  let note = "すべて動いています"
+  let note = "すべて稼働中"
   let cls = ""
   if (project.status === "creating") note = "準備しています"
-  else if (project.status === "deleting") note = "削除しています"
+  else if (project.status === "deleting") note = "削除中"
   else if (!data) note = "読み込んでいます"
   else if (bad) {
-    note = "▲ 問題があります"
+    note = "▲ 問題あり"
     cls = "st-degraded"
   } else if (preparing) note = "準備中のものがあります"
   else if (workloads.length === 0) note = "まだ何もありません"

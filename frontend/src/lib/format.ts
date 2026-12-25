@@ -32,11 +32,11 @@ export function mbText(sizeMb: number): string {
 
 /** 画面に出す状態の文と、見た目の種類 */
 export const STATUS_VIEW: Record<string, { label: string; kind: "running" | "progressing" | "degraded" | "stopped" }> = {
-  running: { label: "動いています", kind: "running" },
+  running: { label: "稼働中", kind: "running" },
   preparing: { label: "準備中", kind: "progressing" },
-  problem: { label: "問題があります", kind: "degraded" },
-  stopped: { label: "止まっています", kind: "stopped" },
-  deleting: { label: "削除しています", kind: "stopped" },
+  problem: { label: "問題あり", kind: "degraded" },
+  stopped: { label: "停止中", kind: "stopped" },
+  deleting: { label: "削除中", kind: "stopped" },
 }
 
 /** 「名前=値」の行を、環境変数の並びに直す。形の違う行があれば null */
