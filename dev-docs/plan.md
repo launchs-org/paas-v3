@@ -1,6 +1,6 @@
 # 計画
 
-最終更新: 2026-12-25 09:10 JST
+最終更新: 2026-12-25 17:58 JST
 
 ## 目指すもの
 
@@ -42,7 +42,7 @@ GitHub Actions(利用者のリポジトリ) → backend(OIDC で完了の知ら�
 残っていること:
 
 - 本物の GitHub での確認(OAuth App の登録が要る。偽の GitHub でのテストは通っている)。
-- 本番に近い環境への配置(マニフェスト、https、公開のドメイン)。
+- 検証用の Talos への配置は `deploy/talos`(`task talos:up`)。登録は招待制。GitHub 連携は、OAuth App の値を Secret `paas-backend` に足すまで使えない。
 - 手元の環境では、公開 URL のリンクがそのままでは開かない(入口が 80 番でなく 18084 番のため。`http://<名前>-run.localtest.me:18084/` なら開く)。
 
 ## 保留
