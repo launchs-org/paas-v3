@@ -105,7 +105,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Specs: specs, Volumes: volumes, Routes: routes, Limits: ledger})
-	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Workloads: workloadStore, Projects: projects, Lookup: projectStore, Gate: ledger, Box: box}, clock)
+	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Specs: specs, Projects: projects, Lookup: projectStore, Gate: ledger}, clock)
 
 	admins := adminservice.NewAdminService(adminrepository.NewAdminRepository(database, clock), authService, ledger, clock)
 

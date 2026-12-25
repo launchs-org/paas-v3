@@ -139,7 +139,7 @@ func (svc *JobService) resumeStart(ctx context.Context, project projectmodel.Pro
 	if jobError != nil {
 		return
 	}
-	if _, beginError := svc.begin(ctx, project, run, job.WorkloadID, false); beginError != nil {
+	if _, beginError := svc.begin(ctx, project, run, job, false); beginError != nil {
 		slog.WarnContext(ctx, "実行を動かし始められませんでした", "run_id", run.ID, "error", beginError.Error())
 	}
 	_ = svc.store.Touch(ctx, run.ID) // 記録できなくても、次の見回りで同じことが起きるだけ

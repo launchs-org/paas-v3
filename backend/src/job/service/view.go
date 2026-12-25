@@ -29,10 +29,10 @@ type RunView struct {
 	// ID は、実行の ID。JobID は、ジョブの ID。
 	ID    string `json:"id"`
 	JobID string `json:"job_id"`
-	// JobName と WorkloadName と Command は、実行の時点のもの。
-	JobName      string `json:"job_name"`
-	WorkloadName string `json:"workload_name"`
-	Command      string `json:"command"`
+	// JobName と SpecName と Command は、実行の時点のもの。
+	JobName  string `json:"job_name"`
+	SpecName string `json:"spec_name"`
+	Command  string `json:"command"`
 	// Trigger は、manual か schedule。ScheduledFor は、予定の時刻。
 	Trigger      string  `json:"trigger"`
 	ScheduledFor *string `json:"scheduled_for"`
@@ -57,10 +57,14 @@ type JobView struct {
 	// ID と Name は、ジョブの ID と名前。
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// WorkloadID と WorkloadName は、写す元のワークロード。WorkloadExists は、それが今もあるか。
-	WorkloadID     string `json:"workload_id"`
-	WorkloadName   string `json:"workload_name"`
-	WorkloadExists bool   `json:"workload_exists"`
+	// SpecID と SpecName は、写す元のワークロード。SpecExists は、それが今もあるか。
+	SpecID     string `json:"spec_id"`
+	SpecName   string `json:"spec_name"`
+	SpecExists bool   `json:"spec_exists"`
+	// CPU と MemoryMB は、大きさ。Volumes は、データの場所ごとのボリュームの名前。
+	CPU      float64           `json:"cpu"`
+	MemoryMB int               `json:"memory_mb"`
+	Volumes  map[string]string `json:"volumes"`
 	// Command は、コマンド。
 	Command string `json:"command"`
 	// Schedule は、予定。
@@ -121,15 +125,19 @@ func formatClock(hour int, minute int) string {
 
 // RunViewOf は、実行を応答の形にする。
 func RunViewOf(run model.Run) RunView {
-	return RunView{ID: run.ID, JobID: run.JobID, JobName: run.JobName, WorkloadName: run.WorkloadName, Command: run.Command, Trigger: run.Trigger,
+	return RunView{ID: run.ID, JobID: run.JobID, JobName: run.JobName, SpecName: run.SpecName, Command: run.Command, Trigger: run.Trigger,
 		ScheduledFor: optionalTime(run.ScheduledFor), State: run.State, Reason: run.Reason, ExitCode: run.ExitCode, CPU: float64(run.CPUMillis) / 1000, MemoryMB: run.MemoryMB,
 		CreatedAt: formatTime(run.CreatedAt), StartedAt: optionalTime(run.StartedAt), FinishedAt: optionalTime(run.FinishedAt), LogsSaved: run.LogsSaved}
 }
 
 // JobViewOf は、ジョブを応答の形にする。
-func JobViewOf(job model.Job, workloadExists bool, last *model.Run) JobView {
-	view := JobView{ID: job.ID, Name: job.Name, WorkloadID: job.WorkloadID, WorkloadName: job.WorkloadName, WorkloadExists: workloadExists, Command: job.Command,
+func JobViewOf(job model.Job, specExists bool, last *model.Run) JobView {
+	view := JobView{ID: job.ID, Name: job.Name, SpecID: job.SpecID, SpecName: job.SpecName, SpecExists: specExists, Command: job.Command,
+		CPU: float64(job.CPUMillis) / 1000, MemoryMB: job.MemoryMB, Volumes: map[string]string{},
 		Schedule: ScheduleViewOf(job.Schedule), Enabled: job.Enabled, NextRunAt: optionalTime(job.NextRunAt), CreatedAt: formatTime(job.CreatedAt)}
+	for path, volume := range job.Volumes {
+		view.Volumes[path] = volume
+	}
 	if last != nil {
 		runView := RunViewOf(*last)
 		view.LastRun = &runView

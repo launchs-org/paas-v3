@@ -73,9 +73,13 @@ type Job struct {
 	UserID    string
 	// Name は、画面に出す名前。
 	Name string
-	// WorkloadID と WorkloadName は、写す元のワークロード。
-	WorkloadID   string
-	WorkloadName string
+	// SpecID と SpecName は、起動する spec。
+	SpecID   string
+	SpecName string
+	// CPUMillis と MemoryMB は、大きさ。Volumes は、spec のデータの場所ごとに使うボリュームの名前。
+	CPUMillis int
+	MemoryMB  int
+	Volumes   map[string]string
 	// Command は、利用者が書いたコマンド。
 	Command string
 	// Schedule は、予定。
@@ -98,13 +102,16 @@ func NewJob(id string, projectID string, userID string, input JobInput, now time
 	return job, nil
 }
 
-// JobInput は、ジョブを作る、変えるときの入力(ワークロードの存在は service が確かめて、名前を補う)。
+// JobInput は、ジョブを作る、変えるときの入力(spec の存在は service が確かめて、名前を補う)。
 type JobInput struct {
-	// Name と WorkloadID と WorkloadName と Command は、そのままの入力。
-	Name         string
-	WorkloadID   string
-	WorkloadName string
-	Command      string
+	// Name と SpecID と SpecName と Command は、そのままの入力。
+	Name      string
+	SpecID    string
+	SpecName  string
+	Command   string
+	CPUMillis int
+	MemoryMB  int
+	Volumes   map[string]string
 	// Schedule は、予定の入力。
 	Schedule ScheduleInput
 }
@@ -122,7 +129,8 @@ func (job *Job) Apply(input JobInput, now time.Time) error {
 	if scheduleError != nil {
 		return scheduleError
 	}
-	job.Name, job.WorkloadID, job.WorkloadName, job.Command, job.Schedule = name, input.WorkloadID, input.WorkloadName, strings.TrimSpace(input.Command), schedule
+	job.Name, job.SpecID, job.SpecName, job.Command, job.Schedule = name, input.SpecID, input.SpecName, strings.TrimSpace(input.Command), schedule
+	job.CPUMillis, job.MemoryMB, job.Volumes = input.CPUMillis, input.MemoryMB, input.Volumes
 	job.UpdatedAt = now
 	job.NextRunAt = job.planNext(now)
 	return nil
@@ -192,10 +200,10 @@ type Run struct {
 	JobID     string
 	ProjectID string
 	UserID    string
-	// JobName と WorkloadName と Command は、実行の時点のもの。
-	JobName      string
-	WorkloadName string
-	Command      string
+	// JobName と SpecName と Command は、実行の時点のもの。
+	JobName  string
+	SpecName string
+	Command  string
 	// Trigger は、manual か schedule。ScheduledFor は、予定の時刻(schedule のとき)。
 	Trigger      string
 	ScheduledFor time.Time
@@ -232,3 +240,9 @@ func (run Run) InFlight() bool { return run.State == RunQueued || run.Counted() 
 
 // Finished は、終わった状態(成功、失敗、飛ばした、止めた)か。
 func (run Run) Finished() bool { return !run.InFlight() }
+
+// WithCommand は、コマンドだけを替えたジョブを返す(実行は、記録した時点のコマンドで動かすため)。
+func (job Job) WithCommand(command string) Job {
+	job.Command = command
+	return job
+}

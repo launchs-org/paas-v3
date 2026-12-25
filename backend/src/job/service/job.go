@@ -11,29 +11,43 @@ import (
 	"github.com/launchs-org/paas-v3/src/job/repository"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
 	"github.com/launchs-org/paas-v3/src/runtime"
-	workloadrepo "github.com/launchs-org/paas-v3/src/workload/repository"
+	workloadmodel "github.com/launchs-org/paas-v3/src/workload/model"
 )
 
 // Input は、ジョブを作る、変えるときの入力。
 type Input struct {
-	// Name は、ジョブの名前。WorkloadID は、写す元のワークロード。Command は、コマンド。
-	Name       string
-	WorkloadID string
-	Command    string
+	// Name は、ジョブの名前。SpecID は、起動する spec。Command は、コマンド。
+	Name    string
+	SpecID  string
+	Command string
+	// CPUMillis と MemoryMB は、大きさ(0 は既定)。Volumes は、データの場所ごとのボリュームの名前。
+	CPUMillis int
+	MemoryMB  int
+	Volumes   map[string]string
 	// Schedule は、予定。
 	Schedule model.ScheduleInput
 }
 
-// jobInput は、入力に、ワークロードの名前を補って、model の入力にする。ワークロードがこのプロジェクトに無ければ 400。
+// jobInput は、入力に、spec の名前と大きさの既定値を補って、model の入力にする。spec がこのプロジェクトに無ければ 400。
 func (svc *JobService) jobInput(ctx context.Context, project projectmodel.Project, input Input) (model.JobInput, error) {
-	entry, findError := svc.workloads.Find(ctx, project.ID, input.WorkloadID)
-	if errors.Is(findError, workloadrepo.ErrNotFound) {
-		return model.JobInput{}, apperror.InvalidRequest("ワークロードが見つかりません")
+	name, _, contentError := svc.specs.Content(ctx, project.ID, input.SpecID)
+	if apiError, ok := apperror.As(contentError); ok && apiError.Status == 404 {
+		return model.JobInput{}, apperror.InvalidRequest("spec が見つかりません")
 	}
-	if findError != nil {
-		return model.JobInput{}, apperror.Internal(findError)
+	if contentError != nil {
+		return model.JobInput{}, contentError
 	}
-	return model.JobInput{Name: input.Name, WorkloadID: entry.ID, WorkloadName: entry.Name, Command: input.Command, Schedule: input.Schedule}, nil
+	cpuMillis, memoryMB := input.CPUMillis, input.MemoryMB
+	if cpuMillis == 0 {
+		cpuMillis = workloadmodel.DefaultCPUMillis
+	}
+	if memoryMB == 0 {
+		memoryMB = workloadmodel.DefaultMemoryMB
+	}
+	if _, shapeError := workloadmodel.NewShape(cpuMillis, memoryMB, 1); shapeError != nil {
+		return model.JobInput{}, apperror.InvalidRequest(shapeError.Error())
+	}
+	return model.JobInput{Name: input.Name, SpecID: input.SpecID, SpecName: name, Command: input.Command, CPUMillis: cpuMillis, MemoryMB: memoryMB, Volumes: input.Volumes, Schedule: input.Schedule}, nil
 }
 
 // convert は、保存先のエラーを、利用者に返すエラーにする。
@@ -127,12 +141,12 @@ func (svc *JobService) List(ctx context.Context, userID string, projectID string
 		if run, found := last[item.Job.ID]; found {
 			latest = &run
 		}
-		views = append(views, JobViewOf(item.Job, item.WorkloadExists, latest))
+		views = append(views, JobViewOf(item.Job, item.SpecExists, latest))
 	}
 	return views, nil
 }
 
-// Update は、ジョブの内容(名前、ワークロード、コマンド、予定)を置き換える。一時停止の状態は変えない。
+// Update は、ジョブの内容(名前、spec、コマンド、予定)を置き換える。一時停止の状態は変えない。
 func (svc *JobService) Update(ctx context.Context, userID string, projectID string, jobID string, input Input) (JobView, error) {
 	project, job, _, findError := svc.find(ctx, userID, projectID, jobID)
 	if findError != nil {

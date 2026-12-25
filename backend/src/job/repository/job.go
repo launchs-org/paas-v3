@@ -40,8 +40,8 @@ func NewJobRepository(database *gorm.DB, clock func() time.Time) *JobRepository 
 }
 
 // jobSelect は、ジョブの読み出しの SELECT(ワークロードの台帳と突き合わせる)。
-const jobSelect = `SELECT j.id, j.project_id, j.user_id, j.name, j.workload_id, j.workload_name, j.command, j.schedule_kind, j.run_at, j.hour, j.minute, j.weekday,
-	j.cron, j.enabled, j.next_run_at, j.created_at, j.updated_at, EXISTS (SELECT 1 FROM workloads w WHERE w.id = j.workload_id) AS workload_exists
+const jobSelect = `SELECT j.id, j.project_id, j.user_id, j.name, j.spec_id, j.spec_name, j.cpu_millis, j.memory_mb, j.volumes, j.command, j.schedule_kind, j.run_at, j.hour, j.minute, j.weekday,
+	j.cron, j.enabled, j.next_run_at, j.created_at, j.updated_at, j.spec_id IS NOT NULL AS spec_exists
 	FROM jobs j`
 
 // Create は、ジョブを足す。プロジェクトごとの数の上限と、名前の重なりを、同じトランザクションで確かめる。
@@ -58,9 +58,9 @@ func (repo *JobRepository) Create(ctx context.Context, job model.Job) error {
 			return ErrTooMany
 		}
 		columns := columnsOf(job.Schedule)
-		statement := `INSERT INTO jobs (id, project_id, user_id, name, workload_id, workload_name, command, schedule_kind, run_at, hour, minute, weekday, cron,
-			enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-		execError := transaction.Exec(statement, job.ID, job.ProjectID, job.UserID, job.Name, job.WorkloadID, job.WorkloadName, job.Command, job.Schedule.Kind,
+		statement := `INSERT INTO jobs (id, project_id, user_id, name, spec_id, spec_name, cpu_millis, memory_mb, volumes, command, schedule_kind, run_at, hour, minute, weekday, cron,
+			enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		execError := transaction.Exec(statement, job.ID, job.ProjectID, job.UserID, job.Name, job.SpecID, job.SpecName, job.CPUMillis, job.MemoryMB, volumesOf(job), job.Command, job.Schedule.Kind,
 			columns.RunAt, columns.Hour, columns.Minute, columns.Weekday, job.Schedule.Cron, job.Enabled, nextOrNil(job.NextRunAt), job.CreatedAt, job.UpdatedAt).Error
 		if errors.Is(execError, gorm.ErrDuplicatedKey) {
 			return ErrNameTaken
@@ -75,9 +75,9 @@ func (repo *JobRepository) Create(ctx context.Context, job model.Job) error {
 // Update は、ジョブの内容と次の時刻を書き換える(名前の重なりは ErrNameTaken)。
 func (repo *JobRepository) Update(ctx context.Context, job model.Job) error {
 	columns := columnsOf(job.Schedule)
-	statement := `UPDATE jobs SET name = ?, workload_id = ?, workload_name = ?, command = ?, schedule_kind = ?, run_at = ?, hour = ?, minute = ?, weekday = ?, cron = ?,
+	statement := `UPDATE jobs SET name = ?, spec_id = ?, spec_name = ?, cpu_millis = ?, memory_mb = ?, volumes = ?, command = ?, schedule_kind = ?, run_at = ?, hour = ?, minute = ?, weekday = ?, cron = ?,
 		enabled = ?, next_run_at = ?, updated_at = ? WHERE id = ?`
-	result := repo.database.WithContext(ctx).Exec(statement, job.Name, job.WorkloadID, job.WorkloadName, job.Command, job.Schedule.Kind, columns.RunAt, columns.Hour,
+	result := repo.database.WithContext(ctx).Exec(statement, job.Name, nullable(job.SpecID), job.SpecName, job.CPUMillis, job.MemoryMB, volumesOf(job), job.Command, job.Schedule.Kind, columns.RunAt, columns.Hour,
 		columns.Minute, columns.Weekday, job.Schedule.Cron, job.Enabled, nextOrNil(job.NextRunAt), job.UpdatedAt, job.ID)
 	if errors.Is(result.Error, gorm.ErrDuplicatedKey) {
 		return ErrNameTaken
@@ -103,7 +103,7 @@ func (repo *JobRepository) Find(ctx context.Context, projectID string, jobID str
 	if len(rows) == 0 {
 		return model.Job{}, false, ErrNotFound
 	}
-	return rows[0].toModel(), rows[0].WorkloadExists, nil
+	return rows[0].toModel(), rows[0].SpecExists, nil
 }
 
 // FindByID は、持ち主を確かめずに、ジョブを ID で探す(見回りが使う)。
@@ -120,9 +120,9 @@ func (repo *JobRepository) FindByID(ctx context.Context, jobID string) (model.Jo
 
 // Listed は、一覧の 1 件(ジョブと、ワークロードが今もあるか)。
 type Listed struct {
-	// Job は、ジョブ。WorkloadExists は、写す元のワークロードが今もあるか。
-	Job            model.Job
-	WorkloadExists bool
+	// Job は、ジョブ。SpecExists は、写す元のワークロードが今もあるか。
+	Job        model.Job
+	SpecExists bool
 }
 
 // List は、プロジェクトのジョブを、作った順に返す。
@@ -133,7 +133,7 @@ func (repo *JobRepository) List(ctx context.Context, projectID string) ([]Listed
 	}
 	listed := make([]Listed, 0, len(rows))
 	for _, row := range rows {
-		listed = append(listed, Listed{Job: row.toModel(), WorkloadExists: row.WorkloadExists})
+		listed = append(listed, Listed{Job: row.toModel(), SpecExists: row.SpecExists})
 	}
 	return listed, nil
 }

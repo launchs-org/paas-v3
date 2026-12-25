@@ -7553,7 +7553,7 @@ components:
         job_name:
           type: "string"
           description: "実行の時点の名前"
-        workload_name:
+        spec_name:
           type: "string"
           description: "実行の時点のワークロードの名前"
         command:
@@ -7612,7 +7612,7 @@ components:
         - "id"
         - "job_id"
         - "job_name"
-        - "workload_name"
+        - "spec_name"
         - "command"
         - "trigger"
         - "scheduled_for"
@@ -7639,7 +7639,7 @@ components:
         job_name:
           type: "string"
           description: "実行の時点の名前"
-        workload_name:
+        spec_name:
           type: "string"
           description: "実行の時点のワークロードの名前"
         command:
@@ -7698,7 +7698,7 @@ components:
         - "id"
         - "job_id"
         - "job_name"
-        - "workload_name"
+        - "spec_name"
         - "command"
         - "trigger"
         - "scheduled_for"
@@ -7777,14 +7777,24 @@ components:
           format: "uuid"
         name:
           type: "string"
-        workload_id:
+        spec_id:
           type: "string"
           format: "uuid"
-        workload_name:
+        spec_name:
           type: "string"
-        workload_exists:
+        spec_exists:
           type: "boolean"
-          description: "写す元のワークロードが今もあるか"
+          description: "写すspec が今もあるか"
+        cpu:
+          type: "number"
+          description: "CPU(コア)"
+        memory_mb:
+          type: "integer"
+        volumes:
+          type: "object"
+          description: "データの場所ごとのボリュームの名前"
+          additionalProperties:
+            type: "string"
         command:
           type: "string"
           description: "コマンド(シェルは通さない)"
@@ -7806,9 +7816,12 @@ components:
       required:
         - "id"
         - "name"
-        - "workload_id"
-        - "workload_name"
-        - "workload_exists"
+        - "spec_id"
+        - "spec_name"
+        - "spec_exists"
+        - "cpu"
+        - "memory_mb"
+        - "volumes"
         - "command"
         - "schedule"
         - "enabled"
@@ -7843,10 +7856,20 @@ components:
         name:
           type: "string"
           description: "1 〜 50 文字"
-        workload_id:
+        spec_id:
           type: "string"
-          description: "写す元のワークロード(同じプロジェクトの)"
+          description: "写すspec (同じプロジェクトの)"
           format: "uuid"
+        cpu:
+          type: "number"
+          description: "CPU(コア)"
+        memory_mb:
+          type: "integer"
+        volumes:
+          type: "object"
+          description: "データの場所ごとのボリュームの名前"
+          additionalProperties:
+            type: "string"
         command:
           type: "string"
           description: "コマンド。空白で区切り、'…' と \"…\" で囲める。シェルは通さない(パイプや変数が要るときは sh -c '…')"
@@ -7891,7 +7914,7 @@ components:
           additionalProperties: false
       required:
         - "name"
-        - "workload_id"
+        - "spec_id"
         - "command"
         - "schedule"
       additionalProperties: false

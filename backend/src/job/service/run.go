@@ -29,7 +29,7 @@ var errChanged = errors.New("実行の状態が変わっていました")
 
 // newRun は、ジョブの実行の記録(queued)を作る。
 func newRun(job model.Job, trigger string, scheduledFor time.Time, now time.Time) model.Run {
-	return model.Run{ID: ids.New(), JobID: job.ID, ProjectID: job.ProjectID, UserID: job.UserID, JobName: job.Name, WorkloadName: job.WorkloadName,
+	return model.Run{ID: ids.New(), JobID: job.ID, ProjectID: job.ProjectID, UserID: job.UserID, JobName: job.Name, SpecName: job.SpecName,
 		Command: job.Command, Trigger: trigger, ScheduledFor: scheduledFor, State: model.RunQueued, CreatedAt: now, UpdatedAt: now}
 }
 
@@ -43,7 +43,7 @@ func (svc *JobService) RunNow(ctx context.Context, userID string, projectID stri
 	if insertError := svc.store.InsertManual(ctx, run); insertError != nil {
 		return RunView{}, convert(insertError)
 	}
-	started, beginError := svc.begin(ctx, project, run, job.WorkloadID, true)
+	started, beginError := svc.begin(ctx, project, run, job, true)
 	if beginError != nil {
 		return RunView{}, beginError
 	}
@@ -52,8 +52,8 @@ func (svc *JobService) RunNow(ctx context.Context, userID string, projectID stri
 
 // begin は、記録した実行を動かし始める: Spec を写し、上限を確保し、runtime に job を作る。
 // 動かせないと分かったとき、「今すぐ実行」(manual)は、記録を消してエラーを返す。予定の回は、失敗として記録に残す(利用者が気づけるように)。
-func (svc *JobService) begin(ctx context.Context, project projectmodel.Project, run model.Run, workloadID string, manual bool) (model.Run, error) {
-	spec, prepareError := svc.prepare(ctx, project, run, workloadID)
+func (svc *JobService) begin(ctx context.Context, project projectmodel.Project, run model.Run, job model.Job, manual bool) (model.Run, error) {
+	spec, prepareError := svc.prepare(ctx, project, run, job)
 	if errors.Is(prepareError, errChanged) {
 		return svc.reload(ctx, run), nil
 	}
@@ -64,8 +64,8 @@ func (svc *JobService) begin(ctx context.Context, project projectmodel.Project, 
 }
 
 // prepare は、Spec を作り、まだなら上限を確保する(CPU とメモリを、利用者の上限に数え始める)。
-func (svc *JobService) prepare(ctx context.Context, project projectmodel.Project, run model.Run, workloadID string) (runtime.SpecInput, error) {
-	spec, specError := svc.buildSpec(ctx, project, workloadID, run.Command)
+func (svc *JobService) prepare(ctx context.Context, project projectmodel.Project, run model.Run, job model.Job) (runtime.SpecInput, error) {
+	spec, specError := svc.buildSpec(ctx, project, job.WithCommand(run.Command))
 	if specError != nil {
 		return runtime.SpecInput{}, specError
 	}
@@ -169,7 +169,7 @@ func (svc *JobService) launch(ctx context.Context, project projectmodel.Project,
 // deleteQuietly は、runtime の job を消す(失敗は、見回りが名前から探して消し直す)。
 func (svc *JobService) deleteQuietly(ctx context.Context, workloadID string) {
 	if deleteError := svc.runtime.DeleteWorkload(ctx, workloadID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {
-		slog.WarnContext(ctx, "runtime の job を消せませんでした", "workload_id", workloadID, "error", deleteError.Error())
+		slog.WarnContext(ctx, "runtime の job を消せませんでした", "spec_id", workloadID, "error", deleteError.Error())
 	}
 }
 

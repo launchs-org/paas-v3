@@ -20,14 +20,14 @@ func insertRun(transaction *gorm.DB, run model.Run) (bool, error) {
 		utc := run.ScheduledFor.UTC()
 		scheduledFor = &utc
 	}
-	statement := `INSERT INTO job_runs (id, job_id, project_id, user_id, job_name, workload_name, command, trigger, scheduled_for, state, reason, created_at, updated_at,
+	statement := `INSERT INTO job_runs (id, job_id, project_id, user_id, job_name, spec_name, command, trigger, scheduled_for, state, reason, created_at, updated_at,
 		finished_at, cleaned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`
 	var finishedAt *time.Time
 	if run.State == model.RunSkipped {
 		finishedAt = &run.CreatedAt
 	}
 	// 飛ばした回は、runtime に何も作らないので、最初から片付け済み。
-	result := transaction.Exec(statement, run.ID, run.JobID, run.ProjectID, run.UserID, run.JobName, run.WorkloadName, run.Command, run.Trigger, scheduledFor, run.State,
+	result := transaction.Exec(statement, run.ID, run.JobID, run.ProjectID, run.UserID, run.JobName, run.SpecName, run.Command, run.Trigger, scheduledFor, run.State,
 		run.Reason, run.CreatedAt, run.CreatedAt, finishedAt, run.State == model.RunSkipped)
 	if result.Error != nil {
 		return false, fmt.Errorf("実行を足せません: %w", result.Error)

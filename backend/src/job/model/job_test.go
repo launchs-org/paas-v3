@@ -12,7 +12,7 @@ import (
 // newJobForTest は、予定を持つジョブを作る。
 func newJobForTest(test *testing.T, schedule model.ScheduleInput, now time.Time) model.Job {
 	test.Helper()
-	job, jobError := model.NewJob("job-id", "project-id", "user-id", model.JobInput{Name: "朝のメール", WorkloadID: "w", WorkloadName: "diary", Command: "python send.py", Schedule: schedule}, now)
+	job, jobError := model.NewJob("job-id", "project-id", "user-id", model.JobInput{Name: "朝のメール", SpecID: "w", SpecName: "diary", Command: "python send.py", Schedule: schedule}, now)
 	if jobError != nil {
 		test.Fatalf("ジョブを作れません: %v", jobError)
 	}
@@ -71,12 +71,12 @@ func TestApply_変えると次の時刻を決め直す(test *testing.T) {
 	if !job.NextRunAt.IsZero() {
 		test.Fatal("手で動かすだけなのに、次の時刻があります")
 	}
-	changeError := job.Apply(model.JobInput{Name: " 夜の片付け ", WorkloadID: "w", WorkloadName: "diary", Command: "sh -c 'rm -rf /tmp/x'", Schedule: model.ScheduleInput{Kind: "daily", Time: "23:00"}}, now)
+	changeError := job.Apply(model.JobInput{Name: " 夜の片付け ", SpecID: "w", SpecName: "diary", Command: "sh -c 'rm -rf /tmp/x'", Schedule: model.ScheduleInput{Kind: "daily", Time: "23:00"}}, now)
 	if changeError != nil || job.Name != "夜の片付け" || !job.NextRunAt.Equal(jst(2026, 12, 24, 23, 0)) {
 		test.Fatalf("変えられていません: %+v %v", job, changeError)
 	}
 	job.Pause(now)
-	if applyError := job.Apply(model.JobInput{Name: "夜の片付け", WorkloadID: "w", WorkloadName: "diary", Command: "true", Schedule: model.ScheduleInput{Kind: "daily", Time: "22:00"}}, now); applyError != nil || !job.NextRunAt.IsZero() {
+	if applyError := job.Apply(model.JobInput{Name: "夜の片付け", SpecID: "w", SpecName: "diary", Command: "true", Schedule: model.ScheduleInput{Kind: "daily", Time: "22:00"}}, now); applyError != nil || !job.NextRunAt.IsZero() {
 		test.Fatalf("一時停止のまま変えたのに、次の時刻があります: %+v %v", job, applyError)
 	}
 }

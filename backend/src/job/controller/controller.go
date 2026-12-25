@@ -8,6 +8,7 @@ import (
 	"github.com/launchs-org/paas-v3/src/base/httpx"
 	"github.com/launchs-org/paas-v3/src/job/model"
 	"github.com/launchs-org/paas-v3/src/job/service"
+	workloadmodel "github.com/launchs-org/paas-v3/src/workload/model"
 )
 
 // JobUseCase は、controller が使う手順(service が満たす)。
@@ -61,10 +62,14 @@ func (ctrl *JobController) Register(mux *http.ServeMux, requireUser func(http.Ha
 
 // body は、ジョブを作る、変える要求の本文。
 type body struct {
-	Name       string       `json:"name"`
-	WorkloadID string       `json:"workload_id"`
-	Command    string       `json:"command"`
-	Schedule   scheduleBody `json:"schedule"`
+	Name    string `json:"name"`
+	SpecID  string `json:"spec_id"`
+	Command string `json:"command"`
+	// CPU はコアの数、MemoryMB はメモリ(MB)。省くと既定。Volumes は、データの場所ごとのボリュームの名前。
+	CPU      float64           `json:"cpu"`
+	MemoryMB int               `json:"memory_mb"`
+	Volumes  map[string]string `json:"volumes"`
+	Schedule scheduleBody      `json:"schedule"`
 }
 
 // scheduleBody は、予定の本文。
@@ -79,8 +84,9 @@ type scheduleBody struct {
 
 // input は、本文を service の入力にする。
 func (request body) input() service.Input {
-	return service.Input{Name: request.Name, WorkloadID: request.WorkloadID, Command: request.Command, Schedule: model.ScheduleInput{
-		Kind: request.Schedule.Kind, At: request.Schedule.At, Minute: request.Schedule.Minute, Time: request.Schedule.Time, Weekday: request.Schedule.Weekday, Cron: request.Schedule.Cron}}
+	return service.Input{Name: request.Name, SpecID: request.SpecID, Command: request.Command,
+		CPUMillis: workloadmodel.CoresToMillis(request.CPU), MemoryMB: request.MemoryMB, Volumes: request.Volumes, Schedule: model.ScheduleInput{
+			Kind: request.Schedule.Kind, At: request.Schedule.At, Minute: request.Schedule.Minute, Time: request.Schedule.Time, Weekday: request.Schedule.Weekday, Cron: request.Schedule.Cron}}
 }
 
 // userID は、ログイン中の利用者の ID を返す。

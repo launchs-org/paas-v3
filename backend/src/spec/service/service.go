@@ -244,7 +244,7 @@ func convert(err error) error {
 	case errors.Is(err, repository.ErrNameTaken):
 		return apperror.Conflict("name_taken", err.Error())
 	case errors.Is(err, repository.ErrInUse):
-		return apperror.Conflict("spec_in_use", "この spec を使っているワークロードがあるので、消せません")
+		return apperror.Conflict("spec_in_use", "この spec を使っているワークロードかジョブがあるので、消せません")
 	default:
 		return apperror.Internal(err)
 	}

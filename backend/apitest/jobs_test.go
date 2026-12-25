@@ -21,9 +21,10 @@ type jobScope struct {
 	projectID  string
 	base       string
 	workloadID string
+	specID     string
 }
 
-// newJobScope は、利用者とプロジェクトとワークロードを用意する。
+// newJobScope は、利用者とプロジェクトと、ワークロードを作ってできた spec を用意する。
 func newJobScope(test *testing.T, harness *harness, userName string) *jobScope {
 	test.Helper()
 	user := harness.signup(userName)
@@ -32,12 +33,13 @@ func newJobScope(test *testing.T, harness *harness, userName string) *jobScope {
 	workload := user.must(http.StatusAccepted, "POST", base+"/workloads", map[string]any{"name": "diary", "image": "python:3", "cpu": 0.25, "memory_mb": 256, "count": 1,
 		"env":   []map[string]any{{"name": "SMTP_PASSWORD", "value": "s3cret-value-for-test", "secret": true}, {"name": "MODE", "value": "prod", "secret": false}},
 		"ports": []map[string]any{{"name": "http", "port": 80, "protocol": "http"}}})
-	return &jobScope{harness: harness, user: user, projectID: projectID, base: base, workloadID: text(workload, "id")}
+	specID := text(items(user.must(http.StatusOK, "GET", base+"/specs", nil))[0], "id")
+	return &jobScope{harness: harness, user: user, projectID: projectID, base: base, workloadID: text(workload, "id"), specID: specID}
 }
 
 // jobBody は、ジョブを作る本文。
 func (scope *jobScope) jobBody(name string, schedule map[string]any) map[string]any {
-	return map[string]any{"name": name, "workload_id": scope.workloadID, "command": "python send_digest.py --to 'a b'", "schedule": schedule}
+	return map[string]any{"name": name, "spec_id": scope.specID, "command": "python send_digest.py --to 'a b'", "schedule": schedule}
 }
 
 // create は、ジョブを作って、ID を返す。
@@ -123,7 +125,7 @@ func TestJobs_今すぐ実行して成功を記録しログを残して片付け
 		test.Fatalf("動いている間、ジョブの CPU が上限に数えられていません: %d → %d", before, after)
 	}
 	run := scope.user.must(http.StatusOK, "GET", scope.base+"/jobs/"+jobID+"/runs/"+runID, nil)
-	if text(run, "state") != "running" || text(run, "trigger") != "manual" || text(run, "workload_name") != "diary" {
+	if text(run, "state") != "running" || text(run, "trigger") != "manual" || text(run, "spec_name") != "diary" {
 		test.Fatalf("実行の記録が違います: %v", run)
 	}
 
@@ -292,8 +294,8 @@ func TestJobs_同じ回は2度実行しない(test *testing.T) {
 	}
 	// DB の一意の制約が、最後の守り(見回りのロックが働かない 2 つ目の backend でも、同じ回は足せない)。
 	var duplicate error
-	_, duplicate = harness.testDB.ExecContext(context.Background(), `INSERT INTO job_runs (id, job_id, project_id, user_id, job_name, workload_name, command, trigger, scheduled_for, state)
-		SELECT gen_random_uuid(), job_id, project_id, user_id, job_name, workload_name, command, trigger, scheduled_for, 'skipped' FROM job_runs WHERE job_id = $1`, jobID)
+	_, duplicate = harness.testDB.ExecContext(context.Background(), `INSERT INTO job_runs (id, job_id, project_id, user_id, job_name, spec_name, command, trigger, scheduled_for, state)
+		SELECT gen_random_uuid(), job_id, project_id, user_id, job_name, spec_name, command, trigger, scheduled_for, 'skipped' FROM job_runs WHERE job_id = $1`, jobID)
 	if duplicate == nil || !strings.Contains(duplicate.Error(), "23505") {
 		test.Fatalf("同じ (ジョブ, 予定の時刻) を、もう 1 つ足せました: %v", duplicate)
 	}
@@ -447,8 +449,8 @@ func TestJobs_入力の誤りは断る(test *testing.T) {
 		scope.jobBody("名前", map[string]any{"kind": "cron", "cron": "* * * * *"}),
 		scope.jobBody("名前", map[string]any{"kind": "once", "at": "2020-01-01T00:00"}),
 		scope.jobBody("名前", map[string]any{"kind": "daily", "time": "25:00"}),
-		{"name": "名前", "workload_id": scope.workloadID, "command": "echo 'x", "schedule": manual},
-		{"name": "名前", "workload_id": scope.workloadID, "command": "", "schedule": manual},
+		{"name": "名前", "spec_id": scope.specID, "command": "echo 'x", "schedule": manual},
+		{"name": "名前", "spec_id": scope.specID, "command": "", "schedule": manual},
 		{"name": "名前", "workload_id": "00000000-0000-7000-8000-000000000999", "command": "true", "schedule": manual},
 	}
 	for index, body := range cases {
@@ -457,38 +459,32 @@ func TestJobs_入力の誤りは断る(test *testing.T) {
 	}
 }
 
-// TestJobs_元のワークロードが無いと動かせない は、写す元のワークロードを消すと、今すぐ実行が 409、一覧の workload_exists が false になり、予定の回は failed で残ることを確かめる。
-func TestJobs_元のワークロードが無いと動かせない(test *testing.T) {
+// TestJobs_ワークロードを消しても動きspecは消せない は、ジョブが spec から動くので、元のワークロードを消しても動かせ、使っている spec は消せないことを確かめる。
+func TestJobs_ワークロードを消しても動きspecは消せない(test *testing.T) {
 	harness := newHarness(test, "open")
 	scope := newJobScope(test, harness, "jobs-gone")
 	jobID := scope.create(test, "毎時", map[string]any{"kind": "hourly", "minute": 0})
 	scope.user.must(http.StatusAccepted, "DELETE", scope.base+"/workloads/"+scope.workloadID, nil)
-	list := items(scope.user.must(http.StatusOK, "GET", scope.base+"/jobs", nil))
-	if list[0]["workload_exists"] != false {
-		test.Fatalf("workload_exists が false になっていません: %v", list[0])
-	}
-	scope.user.must(http.StatusConflict, "POST", scope.base+"/jobs/"+jobID+"/runs", nil)
-	harness.exec("UPDATE jobs SET next_run_at = now() - interval '1 second'")
-	scope.patrol(test)
-	runs := scope.runs(jobID)
-	if len(runs) != 1 || text(runs[0], "state") != "failed" || text(runs[0], "reason") == "" {
-		test.Fatalf("予定の回が failed で残っていません: %v", runs)
-	}
+	scope.user.must(http.StatusConflict, "DELETE", scope.base+"/specs/"+scope.specID, nil)
+	scope.runNow(test, jobID)
 }
 
-// TestJobs_専有のボリュームは付けず共有は付ける は、ジョブの Spec に、共有のボリュームだけがつながることを確かめる。
+// TestJobs_専有のボリュームは付けず共有は付ける は、ジョブの Spec に、共有のボリュームだけがつながり、選んだ大きさで動くことを確かめる。
 func TestJobs_専有のボリュームは付けず共有は付ける(test *testing.T) {
 	harness := newHarness(test, "open")
 	scope := newJobScope(test, harness, "jobs-volume")
 	scope.user.must(http.StatusAccepted, "POST", scope.base+"/volumes", map[string]any{"name": "private", "size_mb": 1024, "shared": false})
 	scope.user.must(http.StatusAccepted, "POST", scope.base+"/volumes", map[string]any{"name": "common", "size_mb": 1024, "shared": true})
-	scope.user.must(http.StatusAccepted, "PUT", scope.base+"/workloads/"+scope.workloadID+"/mounts/private", map[string]any{"path": "/private"})
-	scope.user.must(http.StatusAccepted, "PUT", scope.base+"/workloads/"+scope.workloadID+"/mounts/common", map[string]any{"path": "/common"})
-	jobID := scope.create(test, "ボリューム", map[string]any{"kind": "manual"})
+	spec := scope.user.must(http.StatusCreated, "POST", scope.base+"/specs", map[string]any{"name": "batch", "image": "python:3", "data_paths": []string{"/private", "/common"}})
+	scope.specID = text(spec, "id")
+	body := scope.jobBody("ボリューム", map[string]any{"kind": "manual"})
+	body["cpu"], body["memory_mb"] = 0.5, 512
+	body["volumes"] = map[string]any{"/private": "private", "/common": "common"}
+	jobID := text(scope.user.must(http.StatusCreated, "POST", scope.base+"/jobs", body), "id")
 	scope.runNow(test, jobID)
-	spec := harness.fake.jobSpec(harness.fake.jobs()[0].ID)
-	if len(spec.Mounts) != 1 || spec.Mounts[0].Volume != "common" || spec.Mounts[0].Path != "/common" {
-		test.Fatalf("共有のボリュームだけがつながるはずです: %+v", spec.Mounts)
+	sent := harness.fake.jobSpec(harness.fake.jobs()[0].ID)
+	if len(sent.Mounts) != 1 || sent.Mounts[0].Volume != "common" || sent.Mounts[0].Path != "/common" || sent.Resources.MemoryMiB != 512 {
+		test.Fatalf("共有のボリュームだけがつながり、選んだ大きさになるはずです: %+v", sent)
 	}
 }
 
