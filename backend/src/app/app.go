@@ -16,6 +16,9 @@ import (
 	authservice "github.com/launchs-org/paas-v3/src/auth/service"
 	"github.com/launchs-org/paas-v3/src/base/secretbox"
 	"github.com/launchs-org/paas-v3/src/config"
+	draftcontroller "github.com/launchs-org/paas-v3/src/draft/controller"
+	draftrepository "github.com/launchs-org/paas-v3/src/draft/repository"
+	draftservice "github.com/launchs-org/paas-v3/src/draft/service"
 	githubwire "github.com/launchs-org/paas-v3/src/github"
 	jobcontroller "github.com/launchs-org/paas-v3/src/job/controller"
 	jobrepository "github.com/launchs-org/paas-v3/src/job/repository"
@@ -96,6 +99,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
 	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry, Clock: clock})
 	specs := specservice.NewSpecService(projects, specrepository.NewSpecRepository(database, clock), workloads, box)
+	drafts := draftservice.NewDraftService(projects, draftrepository.NewDraftRepository(database, clock), box)
 	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
 	routes := routeservice.NewRouteService(projects, client, workloadStore, routerepository.NewHostRepository(database, clock), routeservice.Settings{AppDomain: settings.AppDomain, URLScheme: settings.URLScheme, Clock: clock})
 	ports := portservice.NewPortService(projects, client, workloads)
@@ -103,9 +107,9 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	applies := templaterepository.NewApplyRepository(database, clock)
 	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Limits: ledger, Box: box})
 
-	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
-		Projects: projects, Workloads: workloads, Specs: specs, Volumes: volumes, Routes: routes, Limits: ledger})
 	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Specs: specs, Projects: projects, Lookup: projectStore, Gate: ledger}, clock)
+	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
+		Projects: projects, Workloads: workloads, Specs: specs, Jobs: jobs, Volumes: volumes, Routes: routes, Limits: ledger})
 
 	admins := adminservice.NewAdminService(adminrepository.NewAdminRepository(database, clock), authService, ledger, clock)
 
@@ -115,6 +119,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		projectcontroller.NewProjectController(projects),
 		workloadcontroller.NewWorkloadController(workloads),
 		speccontroller.NewSpecController(specs),
+		draftcontroller.NewDraftController(drafts),
 		volumecontroller.NewVolumeController(volumes),
 		portcontroller.NewPortController(ports),
 		routecontroller.NewRouteController(routes),

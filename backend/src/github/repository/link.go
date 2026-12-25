@@ -39,6 +39,7 @@ type linkRow struct {
 	SetupCiphertext  []byte
 	WorkloadName     string
 	WorkloadID       *string
+	SpecID           *string
 	AutoUpdate       bool
 	Status           string
 	FailedStage      string
@@ -63,7 +64,7 @@ func (linkRow) TableName() string { return "github_links" }
 
 // progressColumns は、見回りが書き換える列(auto_update は利用者が、notified_at は知らせが書くので、含めない)。
 func progressColumns() []string {
-	return []string{"setup_ciphertext", "workload_id", "status", "failed_stage", "message", "build_requested_at", "build_run_id", "build_status", "build_url",
+	return []string{"setup_ciphertext", "workload_id", "spec_id", "status", "failed_stage", "message", "build_requested_at", "build_run_id", "build_status", "build_url",
 		"build_steps", "pull_attempts", "progress", "deployed_commit", "checked_at", "next_check_at", "updated_at"}
 }
 
@@ -84,6 +85,10 @@ func toRow(link model.Link) (linkRow, error) {
 		workloadID := link.WorkloadID
 		row.WorkloadID = &workloadID
 	}
+	if link.SpecID != "" {
+		specID := link.SpecID
+		row.SpecID = &specID
+	}
 	return row, nil
 }
 
@@ -96,6 +101,9 @@ func (row linkRow) toLink() (model.Link, error) {
 		DeployedCommit: row.DeployedCommit, NotifiedAt: row.NotifiedAt, CheckedAt: row.CheckedAt, NextCheckAt: row.NextCheckAt, CreatedAt: row.CreatedAt}
 	if row.WorkloadID != nil {
 		link.WorkloadID = *row.WorkloadID
+	}
+	if row.SpecID != nil {
+		link.SpecID = *row.SpecID
 	}
 	stepsError := json.Unmarshal(row.BuildSteps, &link.BuildSteps)
 	progressError := json.Unmarshal(row.Progress, &link.Progress)

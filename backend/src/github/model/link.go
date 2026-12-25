@@ -68,6 +68,8 @@ func (run Run) BuildState() string {
 type Progress struct {
 	// Volumes は、作ったボリュームの ID(置き場所のパス → ID)。
 	Volumes map[string]string `json:"volumes,omitempty"`
+	// SpecID は、作った spec の ID(ワークロードを作らないとき)。
+	SpecID string `json:"spec_id,omitempty"`
 	// WorkloadID は、作ったワークロードの ID。
 	WorkloadID string `json:"workload_id,omitempty"`
 	// RouteDone は、ルートを作り終えたか。
@@ -94,6 +96,8 @@ type Link struct {
 	// WorkloadName は、作る(作った)ワークロードの名前。WorkloadID は、作ったワークロード(まだなら空)。
 	WorkloadName string
 	WorkloadID   string
+	// SpecID は、この結び付けが新しい版を足す spec(まだなら空)。
+	SpecID string
 	// AutoUpdate は、push のたびにイメージを入れ替えるか。
 	AutoUpdate bool
 	// Status は、building、deploying、live、failed。FailedStage は、失敗した段階。Message は、利用者に見せる文。

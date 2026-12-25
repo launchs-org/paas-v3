@@ -2873,6 +2873,270 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/drafts":
+    get:
+      summary: "ウィザードの下書きの一覧"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WizardDraftList"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "下書きの数の上限など"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    post:
+      summary: "下書きを作る"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/WizardDraftInput"
+      responses:
+        "201":
+          description: "作った"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WizardDraftSummary"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "下書きの数の上限など"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+  "/api/v1/projects/{project_id}/drafts/{draft_id}":
+    get:
+      summary: "下書きを中身ごと返す(Cache-Control: no-store)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "draft_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WizardDraft"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "下書きの数の上限など"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    put:
+      summary: "下書きを置き換える"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "draft_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/WizardDraftInput"
+      responses:
+        "204":
+          description: "保存した"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "下書きの数の上限など"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "下書きを消す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "draft_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "消した"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "下書きの数の上限など"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
   "/api/v1/templates":
     get:
       summary: "使えるテンプレートの一覧(runtime で動かせないものは出ない)"
@@ -6487,6 +6751,62 @@ components:
       required:
         - "workload_id"
       additionalProperties: false
+    WizardDraftSummary:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        title:
+          type: "string"
+        updated_at:
+          type: "string"
+      required:
+        - "id"
+        - "title"
+        - "updated_at"
+      additionalProperties: false
+    WizardDraftList:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/WizardDraftSummary"
+      required:
+        - "items"
+      additionalProperties: false
+    WizardDraftInput:
+      type: "object"
+      properties:
+        title:
+          type: "string"
+        state:
+          type: "object"
+          description: "画面が保存した内容"
+          additionalProperties: {}
+      required:
+        - "title"
+        - "state"
+      additionalProperties: false
+    WizardDraft:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        title:
+          type: "string"
+        updated_at:
+          type: "string"
+        state:
+          type: "object"
+          description: "画面が保存した内容"
+          additionalProperties: {}
+      required:
+        - "id"
+        - "title"
+        - "updated_at"
+        - "state"
+      additionalProperties: false
     LogEntry:
       type: "object"
       properties:
@@ -7339,6 +7659,10 @@ components:
           type: "string"
         workload_name:
           type: "string"
+        spec_id:
+          type: "string"
+          nullable: true
+          description: "この結び付けの spec(作り終えたら入る)"
         workload_id:
           type: "string"
           nullable: true
@@ -7393,6 +7717,7 @@ components:
         - "method"
         - "dockerfile"
         - "workload_name"
+        - "spec_id"
         - "workload_id"
         - "auto_update"
         - "status"
@@ -7516,6 +7841,16 @@ components:
         cpu:
           type: "number"
           description: "質問 9: CPU(コア。0.05 〜 4。省くと 0.25)"
+        launch:
+          type: "string"
+          description: "ビルドの後にすること(省くと workload)"
+          enum:
+            - "workload"
+            - "job"
+            - "spec"
+        command:
+          type: "string"
+          description: "launch が job のときのコマンド"
         count:
           type: "integer"
           description: "最初に動かす台数(省くと 1。データを残すときは 1)"

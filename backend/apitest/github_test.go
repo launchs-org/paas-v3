@@ -735,8 +735,8 @@ func TestGitHub_他人のものは404(test *testing.T) {
 	}
 }
 
-// TestGitHub_ワークロードを消したら結び付けも消える は、ワークロードを消されたとき、見回りが結び付けも片付けることを確かめる。
-func TestGitHub_ワークロードを消したら結び付けも消える(test *testing.T) {
+// TestGitHub_結び付けはspecに付く は、ワークロードを消しても結び付けは spec に残り、spec を消すと、見回りが結び付けも片付けることを確かめる。
+func TestGitHub_結び付けはspecに付く(test *testing.T) {
 	harness := newGitHubHarness(test)
 	user := harness.signup("gone-user")
 	projectID := user.newProject("p")
@@ -744,10 +744,15 @@ func TestGitHub_ワークロードを消したら結び付けも消える(test *
 	link := user.must(http.StatusCreated, "POST", linksPath(projectID), linkBody(nil))
 	harness.github.Build(githubRepository, "main", harness.github.NextSHA(), true, "")
 	harness.tick()
+	base := "/api/v1/projects/" + projectID
 	workload := workloadNamed(user, projectID, "diary")
-	user.must(http.StatusAccepted, "DELETE", "/api/v1/projects/"+projectID+"/workloads/"+text(workload, "id"), nil)
+	user.must(http.StatusAccepted, "DELETE", base+"/workloads/"+text(workload, "id"), nil)
 	harness.tick()
-	user.must(http.StatusNotFound, "GET", linksPath(projectID)+"/"+text(link, "id"), nil)
+	linkPath := linksPath(projectID) + "/" + text(link, "id")
+	kept := user.must(http.StatusOK, "GET", linkPath, nil)
+	user.must(http.StatusNoContent, "DELETE", base+"/specs/"+text(kept, "spec_id"), nil)
+	harness.tick()
+	user.must(http.StatusNotFound, "GET", linkPath, nil)
 }
 
 // TestGitHub_GitHubの接続が切れたら理由を出す は、GitHub の許可が取り消されたとき、見回りが理由を残し、つなぎ直すと続きから進むことを確かめる。

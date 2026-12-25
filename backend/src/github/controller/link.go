@@ -69,6 +69,9 @@ type createBody struct {
 	MemoryMB int     `json:"memory_mb"`
 	// Count は、最初に動かす台数(省くと 1)。
 	Count int `json:"count"`
+	// Launch は、ビルドの後にすること(workload、job、spec)。Command は、job のときのコマンド。
+	Launch  string `json:"launch"`
+	Command string `json:"command"`
 	// AutoUpdate は、push のたびに入れ替えるか(省くと true)。
 	AutoUpdate *bool `json:"auto_update"`
 }
@@ -76,7 +79,7 @@ type createBody struct {
 // toInput は、本文を service の入力にする。
 func (body createBody) toInput() service.CreateInput {
 	setup := model.Setup{Name: body.Name, Folder: body.Folder, Method: model.BuildMethod(body.Method), Dockerfile: body.Dockerfile, Env: body.Env, Files: body.Files,
-		Public: body.Public, Internal: body.Internal, Data: body.Data, CPUMillis: workloadmodel.CoresToMillis(body.CPU), MemoryMB: body.MemoryMB, Count: body.Count}
+		Public: body.Public, Internal: body.Internal, Data: body.Data, CPUMillis: workloadmodel.CoresToMillis(body.CPU), MemoryMB: body.MemoryMB, Count: body.Count, Launch: body.Launch, Command: body.Command}
 	return service.CreateInput{Repository: body.Repository, Branch: body.Branch, Setup: setup, AutoUpdate: body.AutoUpdate == nil || *body.AutoUpdate}
 }
 

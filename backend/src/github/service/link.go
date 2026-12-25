@@ -16,11 +16,13 @@ import (
 	"github.com/launchs-org/paas-v3/src/base/secretbox"
 	"github.com/launchs-org/paas-v3/src/github/model"
 	"github.com/launchs-org/paas-v3/src/github/repository"
+	jobservice "github.com/launchs-org/paas-v3/src/job/service"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
 	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
 	quotaservice "github.com/launchs-org/paas-v3/src/quota/service"
 	routeservice "github.com/launchs-org/paas-v3/src/route/service"
 	"github.com/launchs-org/paas-v3/src/runtime"
+	specservice "github.com/launchs-org/paas-v3/src/spec/service"
 	volumeservice "github.com/launchs-org/paas-v3/src/volume/service"
 	workloadservice "github.com/launchs-org/paas-v3/src/workload/service"
 )
@@ -51,7 +53,15 @@ type ProjectGuard interface {
 
 // Specs は、push されたイメージを spec に反映する(spec の service が満たす)。
 type Specs interface {
-	PushImage(ctx context.Context, userID string, projectID string, workloadID string, image string) (bool, error)
+	PushImage(ctx context.Context, userID string, projectID string, specID string, image string) error
+	OfWorkload(ctx context.Context, projectID string, workloadID string) (string, error)
+	Create(ctx context.Context, userID string, projectID string, name string, content runtime.SpecInput) (specservice.View, error)
+	List(ctx context.Context, userID string, projectID string) ([]specservice.View, error)
+}
+
+// Jobs は、ジョブの作成(job の service が満たす)。
+type Jobs interface {
+	Create(ctx context.Context, userID string, projectID string, input jobservice.Input) (jobservice.JobView, error)
 }
 
 // Workloads は、ワークロードの作成と変更(workload の service が満たす)。
@@ -96,6 +106,7 @@ type Parts struct {
 	Links       LinkStore
 	Workloads   Workloads
 	Specs       Specs
+	Jobs        Jobs
 	Volumes     Volumes
 	Routes      Routes
 	Limits      LimitReader
@@ -137,6 +148,8 @@ type View struct {
 	Folder     string `json:"folder"`
 	Method     string `json:"method"`
 	Dockerfile string `json:"dockerfile"`
+	// SpecID は、この結び付けの spec(作り終えたら入る)。
+	SpecID *string `json:"spec_id"`
 	// WorkloadName は、作る(作った)ワークロードの名前。WorkloadID は、作り終えたら入る。
 	WorkloadName string  `json:"workload_name"`
 	WorkloadID   *string `json:"workload_id"`
@@ -169,6 +182,10 @@ func ViewOf(link model.Link) View {
 	if link.WorkloadID != "" {
 		workloadID := link.WorkloadID
 		view.WorkloadID = &workloadID
+	}
+	if link.SpecID != "" {
+		specID := link.SpecID
+		view.SpecID = &specID
 	}
 	if index := slices.IndexFunc(steps, func(step model.BuildStep) bool { return step.Conclusion == "failure" }); index >= 0 {
 		view.FailedStep = steps[index].Name
@@ -301,6 +318,17 @@ func (svc *LinkService) sealSetup(setup model.Setup) ([]byte, error) {
 // checkNamesAndLimits は、何も作る前に、名前の重なりと、公開名と、上限を確かめる(足りなければ 409 で断る)。
 // ビルドを待たせてから断らないための確認で、作るときにも、それぞれの service が確かめ直す。
 func (svc *LinkService) checkNamesAndLimits(ctx context.Context, userID string, projectID string, setup model.Setup) error {
+	// 起動しないときは、spec の名前だけを確かめる(大きさや公開 URL は、起動するときに確かめる)。
+	if setup.Launch != model.LaunchWorkload {
+		specs, specsError := svc.parts.Specs.List(ctx, userID, projectID)
+		if specsError != nil {
+			return specsError
+		}
+		if slices.ContainsFunc(specs, func(item specservice.View) bool { return item.Name == setup.Name }) {
+			return apperror.Conflict("name_taken", "同じ名前の spec が、すでにあります")
+		}
+		return nil
+	}
 	workloads, workloadsError := svc.parts.Workloads.List(ctx, userID, projectID)
 	if workloadsError != nil {
 		return workloadsError

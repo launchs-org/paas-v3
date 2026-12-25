@@ -7,6 +7,8 @@ import (
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/github/model"
+	jobmodel "github.com/launchs-org/paas-v3/src/job/model"
+	jobservice "github.com/launchs-org/paas-v3/src/job/service"
 	routeservice "github.com/launchs-org/paas-v3/src/route/service"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	volumeservice "github.com/launchs-org/paas-v3/src/volume/service"
@@ -36,8 +38,40 @@ func (patrol *Patrol) deploy(ctx context.Context, link *model.Link, projectID st
 	return deployError
 }
 
-// createAll は、ボリューム、ワークロード、ルートを順に作る。作り終えたものは、記録を見て飛ばす。
+// createAll は、答えの「ビルドの後にすること」に従って、作る。作り終えたものは、記録を見て飛ばす。
 func (patrol *Patrol) createAll(ctx context.Context, link *model.Link, projectID string, setup model.Setup) error {
+	if setup.Launch == model.LaunchJob || setup.Launch == model.LaunchSpec {
+		return patrol.createWithoutWorkload(ctx, link, projectID, setup)
+	}
+	return patrol.createWorkloadAndRoute(ctx, link, projectID, setup)
+}
+
+// createWithoutWorkload は、spec を保存し、job なら、その spec を動かすジョブを作る(押したときに動くもの。予定はジョブの画面で決める)。
+func (patrol *Patrol) createWithoutWorkload(ctx context.Context, link *model.Link, projectID string, setup model.Setup) error {
+	if link.Progress.SpecID == "" {
+		view, createError := patrol.parts.Specs.Create(ctx, link.UserID, projectID, setup.Name, patrol.specContent(link, setup))
+		if createError != nil {
+			return createError
+		}
+		link.Progress.SpecID, link.SpecID = view.ID, view.ID
+		if saveError := patrol.parts.Links.Record(ctx, *link); saveError != nil {
+			return saveError
+		}
+	}
+	if setup.Launch != model.LaunchJob {
+		return nil
+	}
+	_, jobError := patrol.parts.Jobs.Create(ctx, link.UserID, projectID, jobservice.Input{Name: setup.Name, SpecID: link.SpecID, Command: setup.Command,
+		CPUMillis: setup.CPUMillis, MemoryMB: setup.MemoryMB, Schedule: jobmodel.ScheduleInput{Kind: "manual"}})
+	// 同じ名前がすでにあるのは、前の見回りが、作った後に記録できずに止まったとき。
+	if isStatus(jobError, 409) {
+		return nil
+	}
+	return jobError
+}
+
+// createWorkloadAndRoute は、ボリューム、ワークロード、ルートを順に作る。
+func (patrol *Patrol) createWorkloadAndRoute(ctx context.Context, link *model.Link, projectID string, setup model.Setup) error {
 	mounts, volumesError := patrol.ensureVolumes(ctx, link, projectID, setup)
 	if volumesError != nil {
 		return volumesError
@@ -47,7 +81,11 @@ func (patrol *Patrol) createAll(ctx context.Context, link *model.Link, projectID
 		if workloadError != nil {
 			return workloadError
 		}
-		link.Progress.WorkloadID, link.WorkloadID = workloadID, workloadID
+		specID, specError := patrol.parts.Specs.OfWorkload(ctx, projectID, workloadID)
+		if specError != nil {
+			return specError
+		}
+		link.Progress.WorkloadID, link.WorkloadID, link.SpecID = workloadID, workloadID, specID
 		if saveError := patrol.parts.Links.Record(ctx, *link); saveError != nil {
 			return saveError
 		}
@@ -60,6 +98,29 @@ func (patrol *Patrol) createAll(ctx context.Context, link *model.Link, projectID
 		return patrol.parts.Links.Record(ctx, *link)
 	}
 	return nil
+}
+
+// specContent は、答えから、spec の中身(と、ワークロードに送る Spec のもと)を作る。
+func (patrol *Patrol) specContent(link *model.Link, setup model.Setup) runtime.SpecInput {
+	spec := runtime.SpecInput{Image: patrol.imageRef(link.ImageName, link.DeployedCommit)}
+	// 環境変数と設定ファイルは、すべて秘密として送る(値は runtime が返さず、PaaS が暗号化して持つ)。
+	for _, item := range setup.Env {
+		spec.Env = append(spec.Env, runtime.EnvVarInput{Name: item.Name, Value: item.Value, Secret: true})
+	}
+	for _, file := range setup.Files {
+		spec.Files = append(spec.Files, runtime.FileInput{Path: file.Path, Content: file.Content, Secret: true})
+	}
+	for _, port := range setup.Ports() {
+		spec.Ports = append(spec.Ports, runtime.Port{Name: port.Name, Port: port.Port, Protocol: port.Protocol})
+	}
+	for _, data := range setup.Data {
+		spec.Mounts = append(spec.Mounts, runtime.Mount{Path: data.Path})
+	}
+	// 公開するポートで受け付けられるようになるまで、「動いている」とみなさない(起動の途中で URL を開いて、つながらないことを防ぐ)。
+	if setup.Public != nil {
+		spec.HealthCheck = &runtime.HealthCheck{Readiness: &runtime.Probe{Type: "tcp", Port: model.PublicPortName}}
+	}
+	return spec
 }
 
 // ensureVolumes は、残すデータのボリュームを用意して、つなぎ先の一覧(Spec の mounts)を返す。新しく作るものは、作るたびに記録する。
@@ -131,22 +192,8 @@ func (patrol *Patrol) createVolume(ctx context.Context, userID string, projectID
 
 // ensureWorkload は、ワークロードを作って、その ID を返す。同じ名前が、同じイメージですでにあれば(前の見回りが、作った後に記録できずに止まったとき)、それを引き継ぐ。
 func (patrol *Patrol) ensureWorkload(ctx context.Context, link *model.Link, projectID string, setup model.Setup, mounts []runtime.Mount) (string, error) {
-	spec := runtime.SpecInput{Image: patrol.imageRef(link.ImageName, link.DeployedCommit), Mounts: mounts,
-		Resources: &runtime.Resources{CPUMillis: setup.CPUMillis, MemoryMiB: setup.MemoryMB}}
-	// 環境変数と設定ファイルは、すべて秘密として送る(値は runtime が返さず、PaaS が暗号化して持つ)。
-	for _, item := range setup.Env {
-		spec.Env = append(spec.Env, runtime.EnvVarInput{Name: item.Name, Value: item.Value, Secret: true})
-	}
-	for _, file := range setup.Files {
-		spec.Files = append(spec.Files, runtime.FileInput{Path: file.Path, Content: file.Content, Secret: true})
-	}
-	for _, port := range setup.Ports() {
-		spec.Ports = append(spec.Ports, runtime.Port{Name: port.Name, Port: port.Port, Protocol: port.Protocol})
-	}
-	// 公開するポートで受け付けられるようになるまで、「動いている」とみなさない(起動の途中で URL を開いて、つながらないことを防ぐ)。
-	if setup.Public != nil {
-		spec.HealthCheck = &runtime.HealthCheck{Readiness: &runtime.Probe{Type: "tcp", Port: model.PublicPortName}}
-	}
+	spec := patrol.specContent(link, setup)
+	spec.Mounts, spec.Resources = mounts, &runtime.Resources{CPUMillis: setup.CPUMillis, MemoryMiB: setup.MemoryMB}
 	view, createError := patrol.parts.Workloads.Create(ctx, link.UserID, projectID, workloadservice.CreateInput{Name: setup.Name, Spec: spec, Count: max(setup.Count, 1)})
 	if createError == nil {
 		return view.ID, nil

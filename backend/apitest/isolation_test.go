@@ -42,6 +42,7 @@ func TestIsolation_他人のものはどのAPIでも404(test *testing.T) {
 		{"PUT", base + "/workloads/" + workloadID + "/mounts/data", map[string]any{"path": "/data"}}, {"DELETE", base + "/workloads/" + workloadID + "/mounts/data", nil},
 		{"GET", base + "/services", nil}, {"POST", base + "/services", map[string]any{"workload_id": workloadID, "name": "m", "port": 9100, "protocol": "tcp"}},
 		{"DELETE", base + "/services/" + workloadID + "/http", nil},
+		{"GET", base + "/drafts", nil}, {"POST", base + "/drafts", map[string]any{"title": "x", "state": map[string]any{}}},
 		{"GET", base + "/specs", nil}, {"POST", base + "/specs", map[string]any{"name": "x", "image": "nginx:1"}},
 		{"GET", base + "/specs/" + specID, nil}, {"PATCH", base + "/specs/" + specID, map[string]any{"image": "nginx:2"}}, {"DELETE", base + "/specs/" + specID, nil},
 		{"GET", base + "/specs/" + specID + "/values", nil}, {"POST", base + "/specs/" + specID + "/launch", map[string]any{"name": "x"}}, {"POST", base + "/specs/" + specID + "/apply", map[string]any{"workload_id": workloadID}},

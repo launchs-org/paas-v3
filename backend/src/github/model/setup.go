@@ -83,6 +83,10 @@ type Setup struct {
 	CPUMillis int `json:"cpu_millis"`
 	MemoryMB  int `json:"memory_mb"`
 	Count     int `json:"count"`
+	// Launch は、ビルドの後にすること: workload(起動する)、job(ジョブを作る)、spec(spec を保存するだけ)。空は workload。
+	Launch string `json:"launch,omitempty"`
+	// Command は、job のときに動かすコマンド。
+	Command string `json:"command,omitempty"`
 }
 
 // PublicPortName は、外へ公開するポートの名前(ルートの届け先に使う)。
@@ -96,6 +100,9 @@ const InternalPortName = "internal"
 func (setup *Setup) Validate() error {
 	if nameError := workloadmodel.ValidateName(setup.Name); nameError != nil {
 		return nameError
+	}
+	if launchError := setup.validateLaunch(); launchError != nil {
+		return launchError
 	}
 	if sizeError := setup.validateSize(); sizeError != nil {
 		return sizeError
@@ -121,6 +128,29 @@ func (setup *Setup) Validate() error {
 	return nil
 }
 
+// ビルドの後にすること。
+const (
+	LaunchWorkload = "workload"
+	LaunchJob      = "job"
+	LaunchSpec     = "spec"
+)
+
+// validateLaunch は、ビルドの後にすることを確かめて、既定値を補う。
+func (setup *Setup) validateLaunch() error {
+	switch setup.Launch {
+	case "":
+		setup.Launch = LaunchWorkload
+	case LaunchWorkload, LaunchSpec:
+	case LaunchJob:
+		if strings.TrimSpace(setup.Command) == "" {
+			return errors.New("ジョブで動かすコマンドを入れてください")
+		}
+	default:
+		return errors.New("起動のしかたは workload、job、spec のどれかにしてください")
+	}
+	return nil
+}
+
 // validateSize は、大きさと台数の既定値を補い、範囲を確かめる。
 func (setup *Setup) validateSize() error {
 	if setup.CPUMillis == 0 {
@@ -136,7 +166,7 @@ func (setup *Setup) validateSize() error {
 		return shapeError
 	}
 	// 作るボリュームは 1 台だけが使えるもの(専有)なので、2 台目からは動けない。
-	if setup.Count > 1 && len(setup.Data) > 0 {
+	if setup.Launch == LaunchWorkload && setup.Count > 1 && len(setup.Data) > 0 {
 		return errors.New("データを残すワークロードは、1 台で動かしてください")
 	}
 	return nil

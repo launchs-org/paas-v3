@@ -292,7 +292,7 @@ func (patrol *Patrol) checkLive(ctx context.Context, link *model.Link, projectID
 		link.NextCheckAt = patrol.clock().Add(notifiedLiveInterval)
 	}
 	// ワークロードが消されていれば、結び付けも消す。
-	if link.WorkloadID == "" {
+	if link.WorkloadID == "" && link.SpecID == "" {
 		patrol.forget(ctx, *link)
 		return false, nil
 	}
@@ -357,12 +357,10 @@ func (patrol *Patrol) replaceImage(ctx context.Context, link *model.Link, projec
 	return true, mutateError
 }
 
-// pushImage は、結び付けたワークロードの spec を新しいイメージにして、使っているものを入れ替える。
-// ワークロードに spec が無ければ、そのワークロードだけを入れ替える。
+// pushImage は、結び付けの spec を新しいイメージにして、使っているものを入れ替える。spec が無ければ、ワークロードだけを入れ替える。
 func (patrol *Patrol) pushImage(ctx context.Context, link *model.Link, projectID string, image string) error {
-	handled, pushError := patrol.parts.Specs.PushImage(ctx, link.UserID, projectID, link.WorkloadID, image)
-	if pushError != nil || handled {
-		return pushError
+	if link.SpecID != "" {
+		return patrol.parts.Specs.PushImage(ctx, link.UserID, projectID, link.SpecID, image)
 	}
 	_, mutateError := patrol.parts.Workloads.Mutate(ctx, link.UserID, projectID, link.WorkloadID, func(spec *runtime.SpecInput) error {
 		spec.Image = image

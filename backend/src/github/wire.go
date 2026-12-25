@@ -28,6 +28,8 @@ type Parts struct {
 	// Projects 以下は、既にある機能の service(最初のビルドの後に、これらを通してワークロードなどを作る)。
 	Projects  service.ProjectGuard
 	Workloads service.Workloads
+	// Jobs は、ジョブの作成先。
+	Jobs service.Jobs
 	// Specs は、push されたイメージの反映先。
 	Specs   service.Specs
 	Volumes service.Volumes
@@ -55,7 +57,7 @@ func Wire(parts Parts) *Module {
 		APIBaseURL: settings.APIBaseURL, RegistryBaseURL: settings.RegistryBaseURL, InstanceID: settings.InstanceID})
 	connections := service.NewConnectionService(repository.NewConnectionRepository(parts.Database, parts.Clock), api, parts.Box, settings.Enabled(), parts.Clock)
 	links := repository.NewLinkRepository(parts.Database, parts.Clock)
-	linkParts := service.Parts{Projects: parts.Projects, Connections: connections, Links: links, Workloads: parts.Workloads, Specs: parts.Specs, Volumes: parts.Volumes, Routes: parts.Routes,
+	linkParts := service.Parts{Projects: parts.Projects, Connections: connections, Links: links, Workloads: parts.Workloads, Specs: parts.Specs, Jobs: parts.Jobs, Volumes: parts.Volumes, Routes: parts.Routes,
 		Limits: parts.Limits, Box: parts.Box}
 	linkSettings := service.Settings{InstanceID: settings.InstanceID, NotifyURL: settings.NotifyURL, ImageRef: settings.ImageRef}
 	verifier := client.NewActionsVerifier(settings.NotifyURL, settings.JWKSURL, parts.Clock)
