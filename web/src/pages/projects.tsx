@@ -1,7 +1,11 @@
 import { Plus, TriangleAlert } from 'lucide-react'
-import { Link } from '@/lib/router'
-import { useRouter } from '@/lib/router'
 import { useEffect, useMemo, useState } from 'react'
+import useSWR from 'swr'
+import { api, errorText } from '@/api/client'
+import { takeReturn } from '@/api/github'
+import { useProjects } from '@/api/session'
+import type { Workload } from '@/api/types'
+import { Link, useRouter, useSearchParams } from '@/lib/router'
 import { TermLink } from '@/components/launchs/controls'
 import {
   Callout,
@@ -16,7 +20,6 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { CURRENT_PROJECT_ID, projects as seedProjects, workloads } from '@/lib/mock'
 import type { Project, WorkloadStatus } from '@/lib/types'
 
 interface Row extends Project {
@@ -35,24 +38,39 @@ function projectState(row: Row): { label: string; status: WorkloadStatus | 'empt
 
 export default function ProjectsPage() {
   const router = useRouter()
-  const [rows, setRows] = useState<Row[]>(() =>
-    seedProjects.map((project) => {
-      const own = project.id === CURRENT_PROJECT_ID ? workloads : []
-      return { ...project, names: own.map((w) => w.name), statuses: own.map((w) => w.status) }
-    }),
-  )
+  const { data, error: loadError } = useProjects()
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [touched, setTouched] = useState(false)
-  const [notice, setNotice] = useState<{ tone: 'success' | 'warn' | 'danger'; title: string; body: string } | null>(null)
+  const [failure, setFailure] = useState('')
+  const [busy, setBusy] = useState(false)
+  const returned = useSearchParams().get('github')
+  // プロジェクトごとのワークロードを、まとめて読む(一覧の「ようす」に使う)。
+  const active = (data?.items ?? []).filter((project) => project.status === 'active')
+  const { data: workloads } = useSWR(
+    active.length > 0 ? ['project-workloads', ...active.map((project) => project.id)] : null,
+    () => Promise.all(active.map(async (project) => [project.id, (await api.get<{ items: Workload[] }>('/projects/' + project.id + '/workloads')).items] as const)).then((pairs) => new Map(pairs)),
+    { refreshInterval: 10000 },
+  )
+  const rows: Row[] = (data?.items ?? []).map((project) => {
+    const own = workloads?.get(project.id) ?? []
+    return { ...project, names: own.map((w) => w.name), statuses: own.map((w) => w.status) }
+  })
+  const notice =
+    returned === 'connected'
+      ? ({ tone: 'success', title: 'GitHub とつながりました。', body: 'プロジェクトを開いて、リポジトリを選ぶ画面から続けられます。' } as const)
+      : returned === 'denied'
+        ? ({ tone: 'warn', title: 'GitHub で許可されませんでした。', body: 'もう一度お試しください。' } as const)
+        : returned === 'error'
+          ? ({ tone: 'danger', title: 'GitHub とつなげませんでした。', body: '時間をおいて、もう一度お試しください。' } as const)
+          : null
 
+  // GitHub の許可の画面から戻ったときは、始めた画面へ戻す。
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const github = params.get('github')
-    if (github === 'connected') setNotice({ tone: 'success', title: 'GitHub とつながりました。', body: 'リポジトリを選ぶ画面から続けられます。' })
-    if (github === 'denied') setNotice({ tone: 'warn', title: 'GitHub の許可が取り消されました。', body: 'もう一度お試しください。' })
-    if (github === 'error') setNotice({ tone: 'danger', title: 'GitHub とつなげませんでした。', body: '時間をおいて、もう一度お試しください。' })
-  }, [])
+    if (!returned) return
+    const path = takeReturn()
+    if (path) router.replace(path + '?notice=' + encodeURIComponent(returned === 'error' ? 'failed' : returned))
+  }, [returned, router])
 
   const error = useMemo(() => {
     const trimmed = name.trim()
@@ -62,18 +80,18 @@ export default function ProjectsPage() {
     return ''
   }, [name, rows])
 
-  function create() {
+  async function create() {
     setTouched(true)
-    if (error) return
-    const trimmed = name.trim()
-    const id = `prj-${Date.now().toString(36)}`
-    setRows((prev) => [{ id, name: trimmed, status: 'creating', created_at: 'たった今', names: [], statuses: [] }, ...prev])
-    setCreating(false)
-    setName('')
-    setTouched(false)
-    window.setTimeout(() => {
-      setRows((prev) => prev.map((row) => (row.id === id ? { ...row, status: 'active' } : row)))
-    }, 4000)
+    if (error || busy) return
+    setBusy(true)
+    setFailure('')
+    try {
+      const project = await api.post<Project>('/projects', { name: name.trim() })
+      router.push(`/projects/${project.id}`)
+    } catch (caught) {
+      setFailure(errorText(caught))
+      setBusy(false)
+    }
   }
 
   return (
@@ -118,7 +136,7 @@ export default function ProjectsPage() {
                   aria-invalid={Boolean(touched && error) || undefined}
                   className={inputClass}
                 />
-                <FieldError>{touched ? error : ''}</FieldError>
+                <FieldError>{(touched ? error : '') || failure}</FieldError>
               </div>
               <div className="flex gap-1.5">
                 <Button
@@ -141,7 +159,11 @@ export default function ProjectsPage() {
         </Card>
       )}
 
-      {rows.length === 0 ? (
+      {loadError && !data ? (
+        <Callout tone="danger" title="読み込めませんでした。">{errorText(loadError)}</Callout>
+      ) : !data ? (
+        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">読み込んでいます...</p>
+      ) : rows.length === 0 ? (
         <EmptyState
           title="まだプロジェクトがありません。"
           description="「プロジェクトを作る」から始めます。"
@@ -175,7 +197,7 @@ export default function ProjectsPage() {
                       >
                         {row.name}
                       </Link>
-                      <p className="mt-0.5 text-[11.5px] text-muted-foreground">{row.created_at} に作成</p>
+                      <p className="mt-0.5 text-[11.5px] text-muted-foreground">{new Date(row.created_at).toLocaleDateString('ja-JP')} に作成</p>
                     </Td>
                     <Td>
                       {row.names.length === 0 ? (

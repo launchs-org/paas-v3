@@ -17,12 +17,15 @@ import {
   Timer,
   Waypoints,
 } from 'lucide-react'
-import { Link } from '@/lib/router'
-import { usePathname } from '@/lib/router'
+import { useEffect } from 'react'
+import { useSWRConfig } from 'swr'
+import { api, ApiError } from '@/api/client'
+import { useProjects, useUser } from '@/api/session'
+import type { User } from '@/api/types'
+import { Link, usePathname, useRouter } from '@/lib/router'
 import { Dropdown, MenuDivider, MenuLabel, menuItemClass } from '@/components/launchs/menu'
 import { useTheme } from '@/components/launchs/theme-provider'
 import { StatusGlyph } from '@/components/launchs/ui'
-import { CURRENT_PROJECT_ID, currentUser, getProject, projects } from '@/lib/mock'
 import { cn } from '@/lib/utils'
 
 export function LaunchsMark({ className }: { className?: string }) {
@@ -51,71 +54,73 @@ interface TabDef {
   match: (pathname: string) => boolean
 }
 
-const projectTabs: TabDef[] = [
+function projectTabs(projectId: string): TabDef[] {
+  return [
   {
     key: 'topology',
     label: '構成図',
     icon: Waypoints,
-    href: `/projects/${CURRENT_PROJECT_ID}`,
-    match: (p) => p === `/projects/${CURRENT_PROJECT_ID}`,
+    href: `/projects/${projectId}`,
+    match: (p) => p === `/projects/${projectId}`,
   },
   {
     key: 'workloads',
     label: 'ワークロード',
     icon: Boxes,
-    href: `/projects/${CURRENT_PROJECT_ID}/workloads`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/workloads`) || /^\/projects\/[^/]+\/add/.test(p),
+    href: `/projects/${projectId}/workloads`,
+    match: (p) => p.startsWith(`/projects/${projectId}/workloads`) || /^\/projects\/[^/]+\/add/.test(p),
   },
   {
     key: 'specs',
     label: 'spec',
     icon: Layers,
-    href: `/projects/${CURRENT_PROJECT_ID}/specs`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/specs`),
+    href: `/projects/${projectId}/specs`,
+    match: (p) => p.startsWith(`/projects/${projectId}/specs`),
   },
   {
     key: 'volumes',
     label: 'ボリューム',
     icon: HardDrive,
-    href: `/projects/${CURRENT_PROJECT_ID}/volumes`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/volumes`),
+    href: `/projects/${projectId}/volumes`,
+    match: (p) => p.startsWith(`/projects/${projectId}/volumes`),
   },
   {
     key: 'services',
     label: 'サービス',
     icon: Cable,
-    href: `/projects/${CURRENT_PROJECT_ID}/services`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/services`),
+    href: `/projects/${projectId}/services`,
+    match: (p) => p.startsWith(`/projects/${projectId}/services`),
   },
   {
     key: 'routes',
     label: 'ルート',
     icon: RouteIcon,
-    href: `/projects/${CURRENT_PROJECT_ID}/routes`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/routes`),
+    href: `/projects/${projectId}/routes`,
+    match: (p) => p.startsWith(`/projects/${projectId}/routes`),
   },
   {
     key: 'jobs',
     label: 'ジョブ',
     icon: Timer,
-    href: `/projects/${CURRENT_PROJECT_ID}/jobs`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/jobs`),
+    href: `/projects/${projectId}/jobs`,
+    match: (p) => p.startsWith(`/projects/${projectId}/jobs`),
   },
   {
     key: 'logs',
     label: 'ログ',
     icon: ScrollText,
-    href: `/projects/${CURRENT_PROJECT_ID}/logs`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/logs`),
+    href: `/projects/${projectId}/logs`,
+    match: (p) => p.startsWith(`/projects/${projectId}/logs`),
   },
   {
     key: 'settings',
     label: '設定',
     icon: Settings,
-    href: `/projects/${CURRENT_PROJECT_ID}/settings`,
-    match: (p) => p.startsWith(`/projects/${CURRENT_PROJECT_ID}/settings`),
+    href: `/projects/${projectId}/settings`,
+    match: (p) => p.startsWith(`/projects/${projectId}/settings`),
   },
 ]
+}
 
 const globalTabs: TabDef[] = [
   { key: 'projects', label: 'プロジェクト', icon: FolderGit2, href: '/', match: (p) => p === '/' },
@@ -141,7 +146,9 @@ function ThemeToggle() {
 }
 
 function ProjectSwitcher({ currentId }: { currentId: string }) {
-  const current = getProject(currentId)
+  const { data } = useProjects()
+  const projects = data?.items ?? []
+  const current = projects.find((project) => project.id === currentId)
   return (
     <Dropdown
       menuClassName="w-[264px]"
@@ -149,10 +156,11 @@ function ProjectSwitcher({ currentId }: { currentId: string }) {
         <button
           type="button"
           aria-haspopup="menu"
+          aria-label="プロジェクトを切り替え"
           className="inline-flex h-7 max-w-[184px] items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-subtle sm:max-w-[260px]"
         >
-          <span className="truncate">{current.name}</span>
-          {current.status === 'creating' && <StatusGlyph status="preparing" />}
+          <span className="truncate">{current?.name ?? 'プロジェクト'}</span>
+          {current?.status === 'creating' && <StatusGlyph status="preparing" />}
           <ChevronDown className="size-3.5 shrink-0 text-faint" aria-hidden />
         </button>
       }
@@ -193,7 +201,15 @@ function ProjectSwitcher({ currentId }: { currentId: string }) {
   )
 }
 
-function UserMenu() {
+function UserMenu({ user }: { user: User }) {
+  const router = useRouter()
+  const { mutate } = useSWRConfig()
+  const logout = async () => {
+    await api.post('/auth/logout').catch(() => undefined)
+    // 次の人に前の人の内容が見えないように、読み取った控えを捨てる。
+    await mutate(() => true, undefined, { revalidate: false })
+    router.replace('/login')
+  }
   return (
     <Dropdown
       align="end"
@@ -202,11 +218,11 @@ function UserMenu() {
         <button
           type="button"
           aria-haspopup="menu"
-          aria-label={`${currentUser.user_name} のメニュー`}
+          aria-label={`${user.user_name} さんのメニュー`}
           className="inline-flex h-7 items-center gap-1.5 rounded-lg px-1 pr-1.5 transition-colors hover:bg-subtle"
         >
           <span className="grid size-6 place-items-center rounded-full bg-kwork-soft text-[11px] font-semibold text-kwork">
-            {currentUser.user_name.slice(0, 1)}
+            {user.user_name.slice(0, 1)}
           </span>
           <ChevronDown className="size-3.5 text-faint" aria-hidden />
         </button>
@@ -215,8 +231,8 @@ function UserMenu() {
       {(close) => (
         <>
           <div className="px-2.5 pt-1.5 pb-2">
-            <p className="text-[13px] font-medium text-foreground">{currentUser.user_name}</p>
-            <p className="text-[11.5px] text-muted-foreground">{currentUser.role === 'admin' ? '管理者' : '利用者'}</p>
+            <p className="text-[13px] font-medium text-foreground">{user.user_name}</p>
+            <p className="text-[11.5px] text-muted-foreground">{user.role === 'admin' ? '管理者' : '利用者'}</p>
           </div>
           <MenuDivider />
           <Link href="/" onClick={close} className={menuItemClass}>
@@ -227,17 +243,24 @@ function UserMenu() {
             <CircleUserRound className="size-4 text-muted-foreground" aria-hidden />
             アカウント
           </Link>
-          {currentUser.role === 'admin' && (
+          {user.role === 'admin' && (
             <Link href="/admin" onClick={close} className={menuItemClass}>
               <ShieldCheck className="size-4 text-muted-foreground" aria-hidden />
               管理
             </Link>
           )}
           <MenuDivider />
-          <Link href="/login" onClick={close} className={menuItemClass}>
+          <button
+            type="button"
+            onClick={() => {
+              close()
+              void logout()
+            }}
+            className={cn(menuItemClass, 'w-full')}
+          >
             <LogOut className="size-4 text-muted-foreground" aria-hidden />
             ログアウト
-          </Link>
+          </button>
         </>
       )}
     </Dropdown>
@@ -246,10 +269,31 @@ function UserMenu() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/'
+  const router = useRouter()
+  const { data: user, error } = useUser()
+  const { data: projects } = useProjects()
   const projectMatch = pathname.match(/^\/projects\/([^/]+)/)
-  const projectId = projectMatch?.[1] ?? CURRENT_PROJECT_ID
   const insideProject = Boolean(projectMatch)
-  const tabs = insideProject ? projectTabs : globalTabs
+  const projectId = projectMatch?.[1] ?? projects?.items[0]?.id ?? ''
+  const tabs = insideProject ? projectTabs(projectId) : globalTabs.filter((tab) => tab.key !== 'admin' || user?.role === 'admin')
+
+  const unauthorized = error instanceof ApiError && error.status === 401
+  const mustChange = Boolean(user?.must_change_password)
+  useEffect(() => {
+    if (unauthorized) router.replace('/login?next=' + encodeURIComponent(pathname))
+  }, [unauthorized, router, pathname])
+  useEffect(() => {
+    if (mustChange && pathname !== '/account') router.replace('/account')
+  }, [mustChange, pathname, router])
+
+  // ログインを確かめるまで、中身は出さない。
+  if (!user) {
+    return (
+      <p role="status" className="grid min-h-dvh place-items-center px-6 text-center text-[13px] text-muted-foreground">
+        {error && !unauthorized ? 'サーバーにつながりません。しばらくしてから、画面を読み直してください。' : '読み込んでいます...'}
+      </p>
+    )
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -272,15 +316,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="mx-0.5 hidden text-faint sm:inline" aria-hidden>
             /
           </span>
-          <span className="hidden text-[13px] text-muted-foreground sm:inline">{currentUser.user_name}</span>
+          <span className="hidden text-[13px] text-muted-foreground sm:inline">{user.user_name}</span>
           <span className="mx-0.5 hidden text-faint sm:inline" aria-hidden>
             /
           </span>
-          <ProjectSwitcher currentId={insideProject ? projectId : CURRENT_PROJECT_ID} />
+          {projectId && <ProjectSwitcher currentId={projectId} />}
 
           <div className="ml-auto flex items-center gap-0.5">
             <ThemeToggle />
-            <UserMenu />
+            <UserMenu user={user} />
           </div>
         </div>
 

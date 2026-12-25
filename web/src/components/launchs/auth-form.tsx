@@ -1,10 +1,12 @@
 import { LoaderCircle } from 'lucide-react'
-import { Link } from '@/lib/router'
-import { useRouter } from '@/lib/router'
 import { useState } from 'react'
+import { useSWRConfig } from 'swr'
+import { api, ApiError, errorText } from '@/api/client'
+import { useAuthConfig } from '@/api/session'
+import type { User } from '@/api/types'
+import { Link, useRouter, useSearchParams } from '@/lib/router'
 import { LaunchsMark } from '@/components/launchs/app-shell'
 import { Field } from '@/components/launchs/controls'
-import { NoticeDialog } from '@/components/launchs/dialog'
 import { Callout, FieldError, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -20,8 +22,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const [touched, setTouched] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
-  const [failures, setFailures] = useState(0)
-  const [done, setDone] = useState(false)
+  const { data: config } = useAuthConfig()
+  const { mutate } = useSWRConfig()
+  const search = useSearchParams()
 
   const userNameError = isSignup
     ? userName.trim() === ''
@@ -37,7 +40,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     : isSignup && password.length < 12
       ? '12 文字以上で入れてください。'
       : ''
-  const inviteError = isSignup && invite.trim().length < 6 ? '招待コードを入れてください。' : ''
+  const needsInvite = isSignup && config?.signup_mode !== 'open'
+  const inviteError = needsInvite && invite.trim() === '' ? '招待コードを入れてください。' : ''
   const hasError = Boolean(userNameError || passwordError || inviteError)
 
   async function submit() {
@@ -45,26 +49,17 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     setFormError('')
     if (hasError || submitting) return
     setSubmitting(true)
-    await new Promise((resolve) => setTimeout(resolve, 600))
-
-    if (!isSignup) {
-      // モック: 短すぎるパスワードは違うものとして扱う
-      if (password.length < 8) {
-        setSubmitting(false)
-        setFailures((n) => n + 1)
-        setFormError('ユーザー名かパスワードが違います。')
-        return
-      }
-      router.push('/')
-      return
+    try {
+      const body = { user_name: userName.trim(), password, ...(needsInvite ? { invitation_code: invite.trim() } : {}) }
+      const user = await api.post<User>(isSignup ? '/auth/signup' : '/auth/login', body)
+      await mutate(() => true, undefined, { revalidate: false })
+      // 戻り先は、このサイトの中のパスだけ(外へ飛ばされないように)。
+      const next = search.get('next')
+      router.replace(user.must_change_password ? '/account' : next && next.startsWith('/') && !next.startsWith('//') ? next : '/')
+    } catch (failure) {
+      setSubmitting(false)
+      setFormError(failure instanceof ApiError && failure.status === 401 ? 'ユーザー名かパスワードが違います。' : errorText(failure))
     }
-
-    setSubmitting(false)
-    if (invite.trim().toUpperCase().startsWith('EXPIRED')) {
-      setFormError('この招待コードは期限が切れています。新しいものをお願いします。')
-      return
-    }
-    setDone(true)
   }
 
   return (
@@ -127,7 +122,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
                 />
               </Field>
 
-              {isSignup && (
+              {needsInvite && (
                 <Field label="招待コード" htmlFor="auth-invite" error={touched ? inviteError : ''}>
                   <input
                     id="auth-invite"
@@ -142,7 +137,6 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
               {formError && (
                 <Callout tone="danger" className="py-2">
                   {formError}
-                  {failures >= 3 && ' 何度も間違えているため、しばらく待ってからお試しください。'}
                 </Callout>
               )}
 
@@ -181,16 +175,6 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         </div>
       </main>
 
-      <NoticeDialog
-        open={done}
-        onOpenChange={(open) => {
-          if (!open) router.push('/')
-        }}
-        title="登録できました"
-        closeLabel="はじめる"
-      >
-        ようこそ。まずはプロジェクトを作って、アプリを動かしてみましょう。
-      </NoticeDialog>
     </div>
   )
 }
