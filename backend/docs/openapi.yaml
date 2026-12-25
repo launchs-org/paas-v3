@@ -6604,6 +6604,18 @@ components:
           description: "「所有者/名前」"
         default_branch:
           type: "string"
+        description:
+          type: "string"
+          nullable: true
+        language:
+          type: "string"
+          description: "主な言語"
+          nullable: true
+        pushed_at:
+          type: "string"
+          format: "date-time"
+          description: "最後に push された時刻"
+          nullable: true
         private:
           type: "boolean"
         archived:
@@ -6618,6 +6630,9 @@ components:
         - "id"
         - "full_name"
         - "default_branch"
+        - "description"
+        - "language"
+        - "pushed_at"
         - "private"
         - "archived"
       additionalProperties: false

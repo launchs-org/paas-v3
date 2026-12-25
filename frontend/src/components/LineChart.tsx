@@ -15,7 +15,7 @@ export interface ChartPoint {
 
 /** 描く所の余白と高さ(px) */
 const HEIGHT = 200
-const PAD = { top: 22, right: 12, bottom: 24, left: 56 }
+const PAD = { top: 22, right: 12, bottom: 24, left: 76 }
 
 /** 上限より少し大きい、切りのよい目盛りの間隔を選ぶ(1、2、5 の 10 倍ずつ) */
 export function niceStep(max: number): number {

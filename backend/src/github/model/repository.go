@@ -5,6 +5,7 @@ package model
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // ImageHost は、ビルドしたイメージを置くレジストリ。
@@ -18,6 +19,10 @@ type Repository struct {
 	FullName string `json:"full_name"`
 	// DefaultBranch は、既定のブランチ。
 	DefaultBranch string `json:"default_branch"`
+	// Description と Language は、リポジトリの説明と、主な言語(無ければ nil)。PushedAt は、最後に push された時刻(空のリポジトリでは nil)。選ぶときの手がかりに見せる。
+	Description *string    `json:"description"`
+	Language    *string    `json:"language"`
+	PushedAt    *time.Time `json:"pushed_at"`
 	// Private は、非公開か(非公開は保留)。
 	Private bool `json:"private"`
 	// Archived は、読み取り専用にされているか。

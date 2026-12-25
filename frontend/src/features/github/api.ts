@@ -15,6 +15,10 @@ export interface GithubRepo {
   id: number
   full_name: string
   default_branch: string
+  /** 説明、主な言語、最後に push された時刻(無ければ null) */
+  description: string | null
+  language: string | null
+  pushed_at: string | null
   private: boolean
   archived: boolean
 }

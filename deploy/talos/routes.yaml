@@ -1,5 +1,5 @@
 # 外からの入口。cloudflared → クラスタに元からある Traefik(IngressRoute を読む)まで来た通信を振り分ける。
-# Traefik と cloudflared の設定は、ほかのものと共用なので変えず、規則だけを足す。取り消すときは、この 2 つを消す。
+# Traefik と cloudflared の設定は、ほかのものと共用なので変えず、規則だけを足す。取り消すときは、ここにある 3 つを消す。
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -30,6 +30,21 @@ spec:
   routes:
     - kind: Rule
       match: HostRegexp(`^[a-z0-9-]+-run\.@DOMAIN_REGEXP@$`)
+      middlewares:
+        - name: paas-apps-https
       services:
         - name: traefik
           port: 80
+---
+# 外からは必ず https で開かれる(cloudflared の手前で終わる)のに、元からある Traefik は、cloudflared からの http として伝える。
+# そのままだと、自分の URL を組み立てるアプリ(WordPress など)が http のリンクを出すので、本当の開かれ方を伝える。
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: paas-apps-https
+  namespace: launchs-ingress
+spec:
+  headers:
+    customRequestHeaders:
+      X-Forwarded-Proto: https
+      X-Forwarded-Port: "443"

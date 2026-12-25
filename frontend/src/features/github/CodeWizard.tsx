@@ -16,6 +16,7 @@ import { useProjectId } from "@/lib/project"
 import { FileEditor, filesBad, readDropped, type FileDraft } from "@/features/workloads/SpecFields"
 import { Stepper } from "@/features/workloads/Stepper"
 import { githubApi, rememberReturn, type CreateLinkRequest } from "./api"
+import { RepoList } from "./RepoList"
 
 /** 質問の見出し */
 const TITLES = [
@@ -219,18 +220,9 @@ export function CodeWizard() {
                     {!repos && !reposError && <Loading />}
                     {reposError && <ErrorLine>{errorText(reposError)}</ErrorLine>}
                     {repos && repos.length === 0 && <p className="notice">書き込める公開のリポジトリが見つかりませんでした。</p>}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      {(repos ?? []).map((item) => (
-                        <button key={item.full_name} className="choice" aria-pressed={repo === item.full_name} disabled={item.archived} onClick={() => { setRepo(item.full_name); setBranch(""); setFolder("/"); setBuild(null); setWorkloadName(null) }}>
-                          <span aria-hidden="true" className="dot" />
-                          <span>
-                            <strong>{item.full_name}</strong>
-                            <br />
-                            <span className="sub">{item.archived ? "アーカイブされているので選べません" : "ブランチ " + item.default_branch}</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
+                    {repos && repos.length > 0 && (
+                      <RepoList repos={repos} chosen={repo} onChoose={(name) => { setRepo(name); setBranch(""); setFolder("/"); setBuild(null); setWorkloadName(null) }} />
+                    )}
                     {repo && !source && !sourceError && <Loading text="リポジトリの中を読んでいます..." />}
                     {sourceError && <ErrorLine>{errorText(sourceError)}</ErrorLine>}
                     {source && source.branches.length > 1 && (

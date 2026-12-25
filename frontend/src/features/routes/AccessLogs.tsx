@@ -16,6 +16,7 @@ const MOST = 1000
 /** 応答の番号の意味。色だけに頼らず、言葉でも伝える */
 function statusText(status: number): { text: string; className: string } {
   if (status >= 500) return { text: "アプリのエラー", className: "err" }
+  if (status === 404) return { text: "見つからない", className: "st-degraded" }
   if (status >= 400) return { text: "呼びかけの間違い", className: "st-degraded" }
   if (status >= 300) return { text: "別の場所へ", className: "sub" }
   return { text: "成功", className: "sub" }
