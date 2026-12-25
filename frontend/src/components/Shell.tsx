@@ -4,7 +4,7 @@
 
 import Link from "next/link"
 import { useParams, usePathname, useRouter } from "next/navigation"
-import { useEffect, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ApiError, api } from "@/lib/api"
 import { useApi } from "@/lib/hooks"
 import type { Project, User } from "@/lib/types"
@@ -116,6 +116,13 @@ function TabIcon({ name }: { name: string }) {
           <path d="M5 6h14M5 12h14M5 18h9" />
         </svg>
       )
+    case "account":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+        </svg>
+      )
     case "admin":
       return (
         <svg {...common}>
@@ -146,6 +153,62 @@ const PROJECT_TABS = [
   { key: "/settings", label: "設定", icon: "settings" },
 ]
 
+/** 押すと下に開くメニュー。外を押すか、中のものを選ぶと閉じる */
+function Menu({ label, className, button, children }: { label: string; className: string; button: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: MouseEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("click", outside)
+    document.addEventListener("keydown", escape)
+    return () => {
+      document.removeEventListener("click", outside)
+      document.removeEventListener("keydown", escape)
+    }
+  }, [open])
+  return (
+    <div className={"dropdown " + className} ref={box}>
+      <button className="dropbutton" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {button}
+      </button>
+      {open && (
+        <div className="droplist" onClick={() => setOpen(false)}>
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 上の帯の、プロジェクトの切り替え */
+function ProjectMenu({ projectId, name }: { projectId: string; name: string }) {
+  const { data } = useApi<{ items: Project[] }>("/projects", { refreshInterval: 0 })
+  return (
+    <Menu
+      label="プロジェクトを切り替え"
+      className="project"
+      button={
+        <>
+          <strong>{name}</strong>
+          <span aria-hidden="true">▾</span>
+        </>
+      }
+    >
+      {(data?.items ?? []).map((item) => (
+        <Link key={item.id} href={"/projects/" + item.id} aria-current={item.id === projectId ? "page" : undefined}>
+          {item.name}
+        </Link>
+      ))}
+    </Menu>
+  )
+}
+
 /** ログインを確かめて、外枠で包む。ログインしていなければログインの画面へ移す */
 export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter()
@@ -174,6 +237,18 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const base = projectId ? "/projects/" + projectId : ""
   const isCurrent = (key: string) => (key === "" ? pathname === base : pathname.startsWith(base + key) || (key === "/workloads" && pathname.startsWith(base + "/add")))
+  const logout = async () => {
+    await api.post("/auth/logout").catch(() => undefined)
+    router.replace("/login")
+  }
+  // プロジェクトの中ではその中の画面を、外では全体の画面をタブに並べる(v2 と同じ)。
+  const tabs = projectId
+    ? PROJECT_TABS.map((tab) => ({ href: base + tab.key, label: tab.label, icon: tab.icon, current: isCurrent(tab.key) }))
+    : [
+        { href: "/", label: "プロジェクト", icon: "home", current: pathname === "/" },
+        { href: "/account", label: "アカウント", icon: "account", current: pathname === "/account" },
+        ...(user.role === "admin" ? [{ href: "/admin", label: "管理", icon: "admin", current: pathname.startsWith("/admin") }] : []),
+      ]
   return (
     <>
       <a className="skip" href="#main">
@@ -182,52 +257,43 @@ export function Shell({ children }: { children: ReactNode }) {
       <header className="top">
         <div className="bar">
           <Link className="brand" href="/">
+            <span className="mark-square" aria-hidden="true" />
             launchs
           </Link>
-          <span className={projectId ? "crumb in-project" : "crumb"}>
-            <span className="who">{user.user_name}</span>
-            {projectId && (
-              <>
-                {" "}
-                <span className="sep">/</span> <strong>{project?.name ?? ""}</strong>
-              </>
-            )}
-          </span>
+          <span className="who">{user.user_name}</span>
+          {projectId && (
+            <>
+              <span className="sep" aria-hidden="true">
+                /
+              </span>
+              <ProjectMenu projectId={projectId} name={project?.name ?? ""} />
+            </>
+          )}
           <span style={{ flex: 1 }} />
           <ThemeButton />
-          <Link className="user" href="/account" aria-label={user.user_name + " さんのアカウント"}>
-            <span className="avatar" role="img" aria-label={user.user_name + " さん"}>
-              {user.user_name.slice(0, 1)}
-            </span>
-          </Link>
-          <button
-            className="btn"
-            onClick={async () => {
-              await api.post("/auth/logout").catch(() => undefined)
-              router.replace("/login")
-            }}
+          <Menu
+            label={user.user_name + " さんのメニュー"}
+            className="user"
+            button={
+              <span className="avatar" aria-hidden="true">
+                {user.user_name.slice(0, 1).toUpperCase()}
+              </span>
+            }
           >
-            ログアウト
-          </button>
+            <span className="menu-title">{user.user_name}</span>
+            <Link href="/">プロジェクト一覧</Link>
+            <Link href="/account">アカウント</Link>
+            {user.role === "admin" && <Link href="/admin">管理</Link>}
+            <button onClick={logout}>ログアウト</button>
+          </Menu>
         </div>
         <nav className="tabs" aria-label="メニュー">
-          <Link className="tab" href="/" aria-current={pathname === "/" ? "page" : undefined}>
-            <TabIcon name="home" />
-            プロジェクト一覧
-          </Link>
-          {projectId &&
-            PROJECT_TABS.map((tab) => (
-              <Link key={tab.key} className="tab" href={base + tab.key} aria-current={isCurrent(tab.key) ? "page" : undefined}>
-                <TabIcon name={tab.icon} />
-                {tab.label}
-              </Link>
-            ))}
-          {user.role === "admin" && (
-            <Link className="tab" href="/admin" aria-current={pathname.startsWith("/admin") ? "page" : undefined}>
-              <TabIcon name="admin" />
-              管理
+          {tabs.map((tab) => (
+            <Link key={tab.href} className="tab" href={tab.href} aria-current={tab.current ? "page" : undefined}>
+              <TabIcon name={tab.icon} />
+              {tab.label}
             </Link>
-          )}
+          ))}
         </nav>
       </header>
       <main id="main">{children}</main>

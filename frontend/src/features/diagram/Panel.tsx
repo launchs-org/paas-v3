@@ -3,11 +3,12 @@
 // 構成図の右のパネル: 押したカードの中身。幅は、左の端を引いて変えられる
 
 import { useEffect, useState, type PointerEvent, type ReactNode } from "react"
+import { KindIcon } from "./KindIcon"
 
 /** パネルの幅(px)の範囲と初期値、覚えておく名前 */
 const MIN_WIDTH = 420
 const MAX_WIDTH = 1100
-const FIRST_WIDTH = 560
+const FIRST_WIDTH = 720
 const WIDTH_KEY = "launchs-panel-width"
 
 /** 覚えている幅を読む(サーバーと、覚えていないときは初期値) */
@@ -18,7 +19,7 @@ function savedWidth(): number {
 }
 
 /** 右のパネル。Esc か「閉じる」で閉じる */
-export function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Panel({ kind, title, onClose, children }: { kind: "workload" | "route" | "volume"; title: string; onClose: () => void; children: ReactNode }) {
   const [width, setWidth] = useState(savedWidth)
   useEffect(() => {
     const close = (event: globalThis.KeyboardEvent) => {
@@ -46,9 +47,14 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
     <aside className="side" aria-label={title} style={{ width: "min(" + width + "px, 100%)" }}>
       <div className="side-handle" aria-hidden="true" onPointerDown={drag} />
       <div className="side-head">
-        <strong>{title}</strong>
-        <button className="btn" onClick={onClose}>
-          閉じる
+        <span className="head-title">
+          <KindIcon kind={kind} size={30} />
+          <strong>{title}</strong>
+        </span>
+        <button className="btn" aria-label="閉じる" onClick={onClose}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
         </button>
       </div>
       <div className="side-body">{children}</div>

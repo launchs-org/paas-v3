@@ -106,13 +106,13 @@ function Opened({ projectId, open, close }: { projectId: string; open: string; c
   const hrefOf = (tab: string) => "/projects/" + projectId + "?open=" + encodeURIComponent(open) + "&tab=" + tab
   if (kind === "workload") {
     return (
-      <Panel title="ワークロード" onClose={close}>
+      <Panel kind="workload" title="ワークロード" onClose={close}>
         <WorkloadDetail key={id} projectId={projectId} workloadId={id} panel={{ hrefOf, close }} />
       </Panel>
     )
   }
   return (
-    <Panel title={kind === "route" ? "公開 URL" : "ボリューム"} onClose={close}>
+    <Panel kind={kind === "route" ? "route" : "volume"} title={kind === "route" ? "公開 URL" : "ボリューム"} onClose={close}>
       {kind === "route" ? <RouteList key={id} only={id} /> : <VolumeList key={id} only={id} />}
     </Panel>
   )
