@@ -1,7 +1,16 @@
 import { Check, ChevronRight, Layers, Plus, Search } from 'lucide-react'
 import { Link } from '@/lib/router'
-import { useParams } from '@/lib/router'
-import { useMemo, useState } from 'react'
+import { useParams, useRouter } from '@/lib/router'
+import { useState } from 'react'
+import { api, errorText } from '@/api/client'
+import type { DraftSummary } from '@/api/drafts'
+import { githubApi, type GithubLink } from '@/api/github'
+import { useApi, useRefresh } from '@/api/hooks'
+import { ALIAS_PATTERN, routeApi } from '@/api/routes'
+import { useHostSuffix } from '@/api/session'
+import type { SpecTemplate, SpecValues } from '@/api/specs'
+import type { Volume, Workload } from '@/api/types'
+import { ago, envToText, parseEnvLines, workloadNameOk } from '@/lib/format'
 import { Field, ReplicaPicker, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import {
@@ -15,17 +24,22 @@ import {
   textareaClass,
 } from '@/components/launchs/ui'
 import { Button, buttonClass } from '@/components/ui/button'
-import { DOMAIN_SUFFIX, specBuilds, specDrafts, specs as seedSpecs } from '@/lib/mock'
-import type { SpecTemplate } from '@/lib/types'
-import { cn, randomSuffix } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 type SpecFilter = 'all' | 'used' | 'unused'
 
 export default function SpecsPage() {
-  const params = useParams<{ id: string }>()
-  const projectId = params?.id ?? 'prj-attendance'
-  const [specs, setSpecs] = useState<SpecTemplate[]>(seedSpecs)
-  const [drafts, setDrafts] = useState(specDrafts)
+  const projectId = useParams<{ id: string }>().id as string
+  const base = `/projects/${projectId}`
+  const router = useRouter()
+  const refresh = useRefresh(projectId)
+  const { data, error } = useApi<{ items: SpecTemplate[] }>(base + '/specs')
+  const { data: draftList, mutate: reloadDrafts } = useApi<{ items: DraftSummary[] }>(base + '/drafts')
+  const { data: links, mutate: reloadLinks } = useApi<{ items: GithubLink[] }>(base + '/github/links')
+  const specs = data?.items ?? []
+  const drafts = draftList?.items ?? []
+  const builds = (links?.items ?? []).filter((link) => link.status !== 'live')
+  const linkOf = (specId: string) => links?.items.find((link) => link.spec_id === specId)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SpecFilter>('all')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -38,26 +52,27 @@ export default function SpecsPage() {
   const usedCount = specs.filter((spec) => spec.workloads.length > 0).length
   const unusedCount = specs.length - usedCount
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return specs.filter((spec) => {
-      if (filter === 'used' && spec.workloads.length === 0) return false
-      if (filter === 'unused' && spec.workloads.length > 0) return false
-      if (!q) return true
-      const haystack = [
-        spec.name,
-        spec.image,
-        spec.github?.repository ?? '',
-        ...spec.command,
-        ...spec.args,
-        ...spec.env_names,
-        ...spec.workloads.map((w) => w.name),
-      ]
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(q)
-    })
-  }, [specs, query, filter])
+  const q = query.trim().toLowerCase()
+  const filtered = specs.filter((spec) => {
+    if (filter === 'used' && spec.workloads.length === 0) return false
+    if (filter === 'unused' && spec.workloads.length > 0) return false
+    if (!q) return true
+    const words = [spec.name, spec.image, linkOf(spec.id)?.repository ?? '', ...spec.command, ...spec.args, ...spec.env_names, ...spec.workloads.map((w) => w.name)]
+    return words.join(' ').toLowerCase().includes(q)
+  })
+
+  /** 操作を送って、結果を窓で知らせる */
+  async function run(action: () => Promise<unknown>, done?: { title: string; body: string }) {
+    try {
+      await action()
+      await refresh()
+      await Promise.all([reloadDrafts(), reloadLinks()])
+      if (done) setNotice(done)
+    } catch (caught) {
+      await refresh()
+      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+    }
+  }
 
   const filtering = query.trim() !== '' || filter !== 'all'
 
@@ -75,16 +90,18 @@ export default function SpecsPage() {
         }
       />
 
-      {(specBuilds.length > 0 || drafts.length > 0) && (
+      {(builds.length > 0 || drafts.length > 0) && (
         <Card className="mb-4">
           <CardHeader title="作成中" description="ビルド中のものと、入力の途中の下書きです。" className="pt-3 pb-2.5" />
           <ul className="divide-y divide-line border-t border-line">
-            {specBuilds.map((build) => (
+            {builds.map((build) => (
               <li key={build.id} className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-5">
-                <Mono className="text-[12.5px] font-medium">{build.name}</Mono>
-                <span className="rounded-md bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent">{build.state}</span>
+                <Mono className="text-[12.5px] font-medium">{build.workload_name}</Mono>
+                <span className={cn('rounded-md px-1.5 py-px text-[11px] font-medium', build.status === 'failed' ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent')}>
+                  {build.status === 'failed' ? '失敗しました' : build.status === 'deploying' ? '起動しています' : 'ビルド中'}
+                </span>
                 <span className="ml-auto">
-                  <Link href={`/projects/${projectId}/add/code/link-1`} className={buttonClass('outline', 'xs')}>
+                  <Link href={`/projects/${projectId}/add/code/${build.id}`} className={buttonClass('outline', 'xs')}>
                     状況を見る
                   </Link>
                 </span>
@@ -92,20 +109,17 @@ export default function SpecsPage() {
             ))}
             {drafts.map((draft) => (
               <li key={draft.id} className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-5">
-                <Mono className="text-[12.5px] font-medium">{draft.name}</Mono>
-                <span className="text-[11.5px] text-muted-foreground">入力の途中・{draft.saved_minutes_ago} 分前</span>
+                <Mono className="text-[12.5px] font-medium">{draft.title}</Mono>
+                <span className="text-[11.5px] text-muted-foreground">入力の途中・{ago(draft.updated_at)}</span>
                 <span className="ml-auto flex items-center gap-1.5">
-                  <Link href={`/projects/${projectId}/add/code`} className={buttonClass('outline', 'xs')}>
+                  <Link href={`/projects/${projectId}/add/code?draft=${draft.id}`} className={buttonClass('outline', 'xs')}>
                     続きから
                   </Link>
                   <Button
                     variant="ghost"
                     size="xs"
                     className="text-muted-foreground hover:text-danger"
-                    onClick={() => {
-                      setDrafts((prev) => prev.filter((d) => d.id !== draft.id))
-                      setNotice({ title: '下書きを消しました', body: '入力の途中だった内容がなくなりました。' })
-                    }}
+                    onClick={() => void run(() => api.del(`${base}/drafts/${draft.id}`), { title: '下書きを消しました', body: '入力の途中だった内容がなくなりました。' })}
                   >
                     消す
                   </Button>
@@ -116,7 +130,9 @@ export default function SpecsPage() {
         </Card>
       )}
 
-      {specs.length === 0 ? (
+      {!data ? (
+        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+      ) : specs.length === 0 ? (
         <EmptyState
           title="spec はまだありません。"
           description="GitHub のリポジトリやイメージから作ると、ここに設計図が残ります。"
@@ -177,6 +193,7 @@ export default function SpecsPage() {
               {filtered.map((spec) => {
                 const used = spec.workloads.length > 0
                 const open = openId === spec.id
+                const link = linkOf(spec.id)
                 return (
                   <li key={spec.id} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
@@ -221,7 +238,7 @@ export default function SpecsPage() {
                       </div>
 
                       <span className="hidden text-[11.5px] whitespace-nowrap text-muted-foreground tnum lg:inline">
-                        更新 {spec.updated_at}
+                        更新 {ago(spec.updated_at)}
                       </span>
 
                       <div className="ml-auto flex items-center gap-1">
@@ -258,17 +275,19 @@ export default function SpecsPage() {
                                 </p>
                               </div>
                             )}
-                            {spec.github && (
+                            {link && (
                               <p className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px]">
                                 <span className="font-medium">
-                                  <Mono>{spec.github.repository}</Mono> に push すると、新しい版になります。
+                                  <Mono>{link.repository}</Mono> に push すると、新しい版になります。
                                 </span>
-                                <span className="text-muted-foreground">（{spec.github.branch}）</span>
+                                <span className="text-muted-foreground">（{link.branch}）</span>
                                 <Button
                                   variant="ghost"
                                   size="xs"
                                   className="ml-auto"
-                                  onClick={() => setNotice({ title: '結び付けを解除しました', body: 'これからは push しても新しい版になりません。' })}
+                                  onClick={() =>
+                                    void run(() => githubApi.unlink(projectId, link.id), { title: '結び付けを解除しました', body: 'これからは push しても新しい版になりません。' })
+                                  }
                                 >
                                   結び付けを解除する
                                 </Button>
@@ -303,7 +322,7 @@ export default function SpecsPage() {
                               <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 tnum">設定ファイル {spec.file_paths.length}</span>
                               <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 tnum">データのパス {spec.data_paths.length}</span>
                               <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 tnum lg:hidden">
-                                更新 {spec.updated_at}
+                                更新 {ago(spec.updated_at)}
                               </span>
                             </div>
                           </div>
@@ -325,9 +344,7 @@ export default function SpecsPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() =>
-                              setNotice({ title: 'ジョブの画面へ', body: 'ジョブの画面から「ジョブを作る」で、この spec を選べます。' })
-                            }
+                            onClick={() => router.push(`${base}/jobs`)}
                           >
                             ジョブにする
                           </Button>
@@ -349,35 +366,40 @@ export default function SpecsPage() {
 
       {launchTarget && (
         <LaunchDialog
+          projectId={projectId}
           spec={launchTarget}
           onClose={() => setLaunchTarget(null)}
-          onDone={(workloadName, host) => {
-            setSpecs((prev) =>
-              prev.map((s) =>
-                s.id === launchTarget.id
-                  ? { ...s, workloads: [...s.workloads, { id: `wl-${workloadName}`, name: workloadName, follow: true }] }
-                  : s,
-              ),
-            )
+          onLaunch={(body, publish) => {
+            const spec = launchTarget
             setLaunchTarget(null)
-            setNotice({
-              title: '起動を始めました',
-              body: `${workloadName} を起動しています。${host ? `公開 URL は https://${host}.${DOMAIN_SUFFIX} です。` : '外には公開しません。'}`,
-            })
+            void run(
+              async () => {
+                const created = await api.post<Workload>(`${base}/specs/${spec.id}/launch`, body)
+                const web = spec.ports.find((port) => port.protocol === 'http')
+                if (publish && web) await routeApi(projectId).create({ path: '/', workload_id: created.id, port: web.name, alias: publish.alias })
+                router.push(`${base}/workloads/${created.id}`)
+              },
+            )
           }}
         />
       )}
 
       {editTarget && (
         <EditSpecDialog
+          projectId={projectId}
           spec={editTarget}
           onClose={() => setEditTarget(null)}
-          onSave={(image) => {
-            setSpecs((prev) =>
-              prev.map((s) => (s.id === editTarget.id ? { ...s, image, version: s.version + 1, updated_at: 'たった今' } : s)),
-            )
+          onSave={(change) => {
+            const spec = editTarget
             setEditTarget(null)
-            setNotice({ title: '新しい版にしました', body: '使っているワークロードは、次の入れ替えで新しい版になります。' })
+            void run(async () => {
+              const result = await api.patch<{ failed: string[] }>(`${base}/specs/${spec.id}`, change)
+              setNotice(
+                result.failed.length > 0
+                  ? { title: '保存しました', body: `次のワークロードは入れ替えられませんでした: ${result.failed.join('、')}` }
+                  : { title: '新しい版にしました', body: '自動の入れ替えが有効なワークロードは、新しい版に入れ替わります。' },
+              )
+            })
           }}
         />
       )}
@@ -386,9 +408,10 @@ export default function SpecsPage() {
         <ApplyDialog
           spec={applyTarget}
           onClose={() => setApplyTarget(null)}
-          onApply={() => {
+          onApply={(workloadId) => {
+            const spec = applyTarget
             setApplyTarget(null)
-            setNotice({ title: '適用しました', body: '選んだワークロードに、この spec の内容を反映します。' })
+            void run(() => api.post(`${base}/specs/${spec.id}/apply`, { workload_id: workloadId }), { title: '適用しました', body: '選んだワークロードに、この spec の内容を反映します。' })
           }}
         />
       )}
@@ -400,8 +423,7 @@ export default function SpecsPage() {
         confirmLabel="削除する"
         onConfirm={() => {
           if (!deleteTarget) return
-          setSpecs((prev) => prev.filter((s) => s.id !== deleteTarget.id))
-          setNotice({ title: '削除しました', body: 'この spec の履歴もなくなりました。' })
+          void run(() => api.del(`${base}/specs/${deleteTarget.id}`), { title: '削除しました', body: 'この spec の履歴もなくなりました。' })
         }}
       >
         この設計図と履歴がなくなります。使っているワークロードはありません。
@@ -414,33 +436,41 @@ export default function SpecsPage() {
   )
 }
 
+interface LaunchBody {
+  name: string
+  cpu: number
+  memory_mb: number
+  count: number
+  volumes: Record<string, string>
+}
+
 function LaunchDialog({
+  projectId,
   spec,
   onClose,
-  onDone,
+  onLaunch,
 }: {
+  projectId: string
   spec: SpecTemplate
   onClose: () => void
-  onDone: (workloadName: string, host: string) => void
+  onLaunch: (body: LaunchBody, publish: { alias: string } | null) => void
 }) {
-  const [name, setName] = useState(`${spec.name}-2`)
+  const suffix = useHostSuffix()
+  const hasData = spec.data_paths.length > 0
+  const { data: volumeList } = useApi<{ items: Volume[] }>(hasData ? `/projects/${projectId}/volumes` : null)
+  const web = spec.ports.find((port) => port.protocol === 'http')
+  const [name, setName] = useState(spec.workloads.length === 0 ? spec.name : `${spec.name}-${spec.workloads.length + 1}`)
   const [cpu, setCpu] = useState(0.25)
   const [memoryMb, setMemoryMb] = useState(256)
   const [count, setCount] = useState(1)
-  const [hostName, setHostName] = useState('')
+  const [publish, setPublish] = useState(Boolean(web))
+  const [alias, setAlias] = useState('')
+  const [chosen, setChosen] = useState<Record<string, string>>({})
   const [touched, setTouched] = useState(false)
 
-  const hasData = spec.data_paths.length > 0
-  const nameError =
-    name.trim() === ''
-      ? '名前を入れてください。'
-      : !/^[a-z0-9][a-z0-9-]{1,31}$/.test(name.trim())
-        ? '英小文字と数字、ハイフンで 2〜32 文字にしてください。'
-        : ''
-  const hostError =
-    hostName.trim() !== '' && !/^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/.test(hostName.trim())
-      ? '英小文字と数字、ハイフンで 3〜32 文字にしてください。'
-      : ''
+  const nameError = workloadNameOk(name.trim()) ? '' : '英小文字で始めて、英数字とハイフンで入れてください。'
+  const aliasError = !publish || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字と数字、ハイフンで 40 文字までにしてください。'
+  const volumeError = spec.data_paths.some((path) => !chosen[path]) ? 'データのパスごとに、ボリュームを選んでください。' : ''
 
   return (
     <Dialog
@@ -459,8 +489,8 @@ function LaunchDialog({
             size="md"
             onClick={() => {
               setTouched(true)
-              if (nameError || hostError) return
-              onDone(name.trim(), hostName.trim())
+              if (nameError || aliasError || volumeError) return
+              onLaunch({ name: name.trim(), cpu, memory_mb: memoryMb, count: hasData ? 1 : count, volumes: chosen }, publish ? { alias: alias.trim() } : null)
             }}
           >
             起動する
@@ -480,29 +510,26 @@ function LaunchDialog({
               className={cn(inputClass, 'font-mono text-[12.5px]')}
             />
           </Field>
-          <Field
-            label="公開 URL（空なら公開しない）"
-            htmlFor="launch-host"
-            error={touched ? hostError : ''}
-            aside={
-              <button
-                type="button"
-                onClick={() => setHostName(`app-${randomSuffix(4)}`)}
-                className="text-[11.5px] font-medium text-accent hover:underline"
-              >
-                ランダムな公開 URL を入れる
-              </button>
-            }
-          >
-            <input
-              id="launch-host"
-              value={hostName}
-              spellCheck={false}
-              placeholder="例: attendance-demo"
-              onChange={(e) => setHostName(e.target.value)}
-              className={cn(inputClass, 'font-mono text-[12.5px]')}
-            />
-          </Field>
+          {web && (
+            <div>
+              <label className="flex items-center gap-2 text-[12.5px] font-medium">
+                <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
+                外に公開する（URL は自動で割り当て）
+              </label>
+              {publish && (
+                <Field label={`好きな名前の URL（任意。後ろに ${suffix}）`} htmlFor="launch-alias" error={touched ? aliasError : ''} className="mt-2">
+                  <input
+                    id="launch-alias"
+                    value={alias}
+                    spellCheck={false}
+                    placeholder="例: attendance"
+                    onChange={(e) => setAlias(e.target.value.toLowerCase())}
+                    className={cn(inputClass, 'font-mono text-[12.5px]')}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
         </div>
 
         <div>
@@ -526,28 +553,42 @@ function LaunchDialog({
           </span>
         </div>
 
-        {hasData && (
-          <Callout tone="info">
-            データのパス {spec.data_paths.join('、')} には、ためておくボリュームを用意します。
-          </Callout>
-        )}
+        {spec.data_paths.map((path) => (
+          <Field key={path} label={`${path} に使うボリューム`} htmlFor={`launch-volume-${path}`}>
+            <Select id={`launch-volume-${path}`} value={chosen[path] ?? ''} onChange={(e) => setChosen({ ...chosen, [path]: e.target.value })}>
+              <option value="">選んでください</option>
+              {(volumeList?.items ?? []).map((volume) => (
+                <option key={volume.id} value={volume.name}>
+                  {volume.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ))}
+        {hasData && volumeList && volumeList.items.length === 0 && <Callout tone="info">先に、ボリュームの画面でボリュームを作ってください。</Callout>}
+        {touched && volumeError && <Callout tone="warn">{volumeError}</Callout>}
       </div>
     </Dialog>
   )
 }
 
 function EditSpecDialog({
+  projectId,
   spec,
   onClose,
   onSave,
 }: {
+  projectId: string
   spec: SpecTemplate
   onClose: () => void
-  onSave: (image: string) => void
+  onSave: (change: { image: string; env?: { name: string; value: string }[] }) => void
 }) {
+  const { data: values } = useApi<SpecValues>(`/projects/${projectId}/specs/${spec.id}/values`, { refreshInterval: 0, revalidateOnFocus: false })
   const [image, setImage] = useState(spec.image)
-  const [envText, setEnvText] = useState(spec.env_names.map((n) => `${n}=`).join('\n'))
+  const [env, setEnv] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)
+  const envText = env ?? envToText(values?.env ?? [])
+  const parsed = parseEnvLines(envText)
   const imageError = image.trim() === '' ? 'イメージの名前を入れてください。' : /\s/.test(image.trim()) ? '空白は入れられません。' : ''
 
   return (
@@ -567,8 +608,9 @@ function EditSpecDialog({
             size="md"
             onClick={() => {
               setTouched(true)
-              if (imageError) return
-              onSave(image.trim())
+              if (imageError || !parsed || !values) return
+              // 変えた項目だけを送る(送らない項目は、ワークロードの側で足したものも含めて、そのまま)。
+              onSave({ image: image.trim(), ...(env === null ? {} : { env: parsed }) })
             }}
           >
             新しい版にする
@@ -587,13 +629,14 @@ function EditSpecDialog({
             className={cn(inputClass, 'font-mono text-[12.5px]')}
           />
         </Field>
-        <Field label="環境変数" htmlFor="edit-env" hint="1 行に「名前=値」で入れてください。値は保存したあと見えなくなります。">
+        <Field label="環境変数" htmlFor="edit-env" hint="1 行に「名前=値」で入れてください。" error={parsed ? '' : '「名前=値」の形になっていない行があります。'}>
           <textarea
             id="edit-env"
             value={envText}
             rows={5}
             spellCheck={false}
-            onChange={(e) => setEnvText(e.target.value)}
+            disabled={!values}
+            onChange={(e) => setEnv(e.target.value)}
             className={cn(textareaClass, 'resize-y')}
           />
         </Field>
@@ -607,7 +650,7 @@ function EditSpecDialog({
   )
 }
 
-function ApplyDialog({ spec, onClose, onApply }: { spec: SpecTemplate; onClose: () => void; onApply: () => void }) {
+function ApplyDialog({ spec, onClose, onApply }: { spec: SpecTemplate; onClose: () => void; onApply: (workloadId: string) => void }) {
   const [workloadId, setWorkloadId] = useState(spec.workloads[0]?.id ?? '')
   return (
     <Dialog
@@ -621,7 +664,7 @@ function ApplyDialog({ spec, onClose, onApply }: { spec: SpecTemplate; onClose: 
           <Button variant="ghost" size="md" onClick={onClose}>
             やめる
           </Button>
-          <Button variant="primary" size="md" disabled={!workloadId} onClick={onApply}>
+          <Button variant="primary" size="md" disabled={!workloadId} onClick={() => onApply(workloadId)}>
             適用する
           </Button>
         </>
