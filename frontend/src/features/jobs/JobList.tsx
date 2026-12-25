@@ -2,12 +2,17 @@
 
 // ジョブの画面(見本の job): ジョブの一覧と操作、実行の記録とログ
 
+import { useSearchParams } from "next/navigation"
 import { useState } from "react"
 import useSWR from "swr"
 import { Dialog, Terms, useDialogs } from "@/components/Dialog"
 import { Chips, ErrorLine, Loading } from "@/components/ui"
-import { useProjectId, useWorkloads } from "@/lib/project"
-import { ago } from "@/lib/format"
+import { useProjectId } from "@/lib/project"
+import { ago, cpuOk, memOk } from "@/lib/format"
+import { useApi } from "@/lib/hooks"
+import { SizeBox } from "@/components/SizeBox"
+import type { Volume } from "@/lib/types"
+import type { SpecTemplate } from "@/features/specs/api"
 import { jobErrorText, jobsApi, runActive, type JobDef, type JobInput, type JobRun, type RunState, type Weekday } from "./api"
 
 const DAYS: { value: Weekday; label: string }[] = [
@@ -49,10 +54,17 @@ function runDetail(run: { reason: string; exit_code: number | null }): string {
 }
 
 /** ジョブを作る、変える窓 */
-function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: string; name: string }[]; initial: JobDef | null; onSave: (input: JobInput) => Promise<void>; onClose: () => void }) {
+function JobDialog({ projectId, specs, preset, initial, onSave, onClose }: { projectId: string; specs: SpecTemplate[]; preset?: string; initial: JobDef | null; onSave: (input: JobInput) => Promise<void>; onClose: () => void }) {
   const schedule = initial?.schedule
   const [name, setName] = useState(initial?.name ?? "")
-  const [workloadId, setWorkloadId] = useState(initial?.workload_id ?? workloads[0]?.id ?? "")
+  const [picked, setPicked] = useState(initial?.spec_id || preset || "")
+  const specId = picked || (specs[0]?.id ?? "")
+  const spec = specs.find((item) => item.id === specId)
+  const [cpu, setCpu] = useState(String(initial?.cpu ?? 0.25))
+  const [memory, setMemory] = useState(String(initial?.memory_mb ?? 256))
+  const [chosen, setChosen] = useState<Record<string, string>>(initial?.volumes ?? {})
+  const { data: volumes } = useApi<{ items: Volume[] }>("/projects/" + projectId + "/volumes")
+  const shared = (volumes?.items ?? []).filter((volume) => volume.shared)
   const [command, setCommand] = useState(initial?.command ?? "")
   const [when, setWhen] = useState<"manual" | "once" | "repeat">(schedule ? (schedule.kind === "manual" ? "manual" : schedule.kind === "once" ? "once" : "repeat") : "manual")
   const [at, setAt] = useState(schedule?.kind === "once" && schedule.at ? schedule.at.slice(0, 16) : "")
@@ -66,7 +78,7 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
   const minuteBad = !/^[0-9]{1,2}$/.test(minute) || Number(minute) > 59
   const cronBad = !/^[0-9*,/-]+( [0-9*,/-]+){4}$/.test(cron.trim())
   const nameBad = !name.trim() || name.trim().length > 50
-  const bad = nameBad || !workloadId || !command.trim() || (when === "once" && !at) || (when === "repeat" && ((every === "hourly" && minuteBad) || (every === "cron" && cronBad)))
+  const bad = nameBad || !specId || !cpuOk(cpu) || !memOk(memory) || !command.trim() || (when === "once" && !at) || (when === "repeat" && ((every === "hourly" && minuteBad) || (every === "cron" && cronBad)))
   const build = (): JobInput["schedule"] => {
     if (when === "manual") return { kind: "manual" }
     if (when === "once") return { kind: "once", at }
@@ -83,20 +95,37 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
         名前
         <input value={name} maxLength={50} onChange={(event) => setName(event.target.value)} placeholder="朝のまとめメール" />
       </label>
-      <div>
-        <div className="lbl">動かすワークロード</div>
-        {workloads.length === 0 ? (
-          <p className="sub">このプロジェクトには、まだワークロードがありません。先にワークロードを追加してください。</p>
-        ) : (
-          <Chips value={workloadId} onPick={setWorkloadId} options={workloads.map((item) => ({ value: item.id, label: item.name }))} />
-        )}
-      </div>
+      <label>
+        動かす spec
+        <select value={specId} onChange={(event) => setPicked(event.target.value)}>
+          {specs.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {specs.length === 0 && <p className="sub">このプロジェクトには、まだ spec がありません。先に spec を作ってください。</p>}
+      <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => { setCpu(nextCpu); setMemory(nextMemory) }} />
+      {(spec?.data_paths ?? []).map((path) => (
+        <label key={path}>
+          {path + " に使う共有のボリューム(無ければ、つなぎません)"}
+          <select value={chosen[path] ?? ""} onChange={(event) => setChosen({ ...chosen, [path]: event.target.value })}>
+            <option value="">つなぎません</option>
+            {shared.map((volume) => (
+              <option key={volume.id} value={volume.name}>
+                {volume.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
       <label>
         実行するコマンド
         <input className="mono" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="python send_digest.py" />
       </label>
       <p className="sub">
-        選んだワークロードと同じ中身と環境変数で、別に 1 つ起動して動かします。空白で区切って書きます(シェルは通らないので、「&&」や「|」は使えません)。専有のボリュームは、ジョブにはつながりません(共有のボリュームはつながります)。
+        選んだ spec の中身と環境変数で起動して動かします。空白で区切って書きます(シェルは通らないので、「&&」や「|」は使えません)。
       </p>
       <div>
         <div className="lbl">いつ動かしますか?</div>
@@ -176,7 +205,7 @@ function JobDialog({ workloads, initial, onSave, onClose }: { workloads: { id: s
           onClick={async () => {
             setBusy(true)
             try {
-              await onSave({ name: name.trim(), workload_id: workloadId, command: command.trim(), schedule: build() })
+              await onSave({ name: name.trim(), spec_id: specId, command: command.trim(), cpu: Number(cpu), memory_mb: Number(memory), volumes: chosen, schedule: build() })
               onClose()
             } catch (caught) {
               setFailure(jobErrorText(caught))
@@ -220,10 +249,12 @@ function LogsDialog({ projectId, run, onClose }: { projectId: string; run: JobRu
 export function JobList() {
   const projectId = useProjectId()
   const dialogs = useDialogs()
-  const { data: workloads } = useWorkloads()
+  const { data: specs } = useApi<{ items: SpecTemplate[] }>("/projects/" + projectId + "/specs")
+  // spec の画面の「ジョブにする」から来たときは、その spec を選んだ状態で窓を開く。
+  const preset = useSearchParams().get("spec") ?? ""
   const { data: defs, error: defsError, mutate: reloadDefs } = useSWR(["jobs", projectId], () => jobsApi.list(projectId), { refreshInterval: 4000 })
   const { data: runs, mutate: reloadRuns } = useSWR(["job-runs", projectId], () => jobsApi.runs(projectId), { refreshInterval: 3000 })
-  const [editing, setEditing] = useState<JobDef | "new" | null>(null)
+  const [editing, setEditing] = useState<JobDef | "new" | null>(preset ? "new" : null)
   const [reading, setReading] = useState<JobRun | null>(null)
   const reload = () => Promise.all([reloadDefs(), reloadRuns()])
   const attempt = async (title: string, work: () => Promise<unknown>) => {
@@ -246,12 +277,14 @@ export function JobList() {
       </div>
       <div>
         <Terms items={[{ term: "job" }]} />
-        <p className="sub">ワークロードを、押したときや決まった時間に 1 回動かして、終わったら止めます。専有のボリュームは、ジョブにはつなげません(共有のボリュームはつなげます)。</p>
+        <p className="sub">spec を、押したときや決まった時間に 1 回動かして、終わったら止めます。専有のボリュームは、ジョブにはつなげません(共有のボリュームはつなげます)。</p>
       </div>
       {defsError && <ErrorLine>{jobErrorText(defsError)}</ErrorLine>}
-      {editing && (
+      {editing && specs && (
         <JobDialog
-          workloads={workloads?.items ?? []}
+          projectId={projectId}
+          specs={specs.items}
+          preset={preset}
           initial={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
           onSave={async (input) => {
@@ -289,8 +322,8 @@ export function JobList() {
                   </div>
                 )}
                 <div>
-                  <dt>ワークロード</dt>
-                  <dd>{job.workload_exists ? job.workload_name : job.workload_name + "(もうありません)"}</dd>
+                  <dt>spec</dt>
+                  <dd>{(job.spec_exists ? job.spec_name : job.spec_name + "(もうありません)") + "・" + job.cpu + " コア・" + job.memory_mb + " MB"}</dd>
                 </div>
                 <div>
                   <dt>コマンド</dt>
@@ -305,14 +338,14 @@ export function JobList() {
                   </div>
                 )}
               </dl>
-              {!job.workload_exists && <ErrorLine>元のワークロードが無いので、動かせません。「変える」から、別のワークロードを選んでください。</ErrorLine>}
+              {!job.spec_exists && <ErrorLine>spec が無いので、動かせません。「変える」から、別の spec を選んでください。</ErrorLine>}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <button
                   className="btn"
                   aria-label={job.name + " を今すぐ動かす"}
-                  disabled={!job.workload_exists}
+                  disabled={!job.spec_exists}
                   onClick={async () => {
-                    const ok = await dialogs.confirm({ title: job.name + " を今すぐ動かしますか?", body: job.workload_name + " と同じ中身で 1 回動かします。予定はそのままです。", label: "動かす" })
+                    const ok = await dialogs.confirm({ title: job.name + " を今すぐ動かしますか?", body: job.spec_name + " の中身で 1 回動かします。予定はそのままです。", label: "動かす" })
                     if (ok) await attempt("動かせませんでした", () => jobsApi.run(projectId, job.id))
                   }}
                 >
@@ -358,7 +391,7 @@ export function JobList() {
                   <tr>
                     <th scope="col">いつ</th>
                     <th scope="col">ジョブ</th>
-                    <th scope="col">ワークロード</th>
+                    <th scope="col">spec</th>
                     <th scope="col">きっかけ</th>
                     <th scope="col">結果</th>
                     <th scope="col">操作</th>
@@ -371,7 +404,7 @@ export function JobList() {
                       <tr key={run.id}>
                         <td>{new Date(run.created_at).toLocaleString("ja-JP")}</td>
                         <td>{run.job_name}</td>
-                        <td>{run.workload_name}</td>
+                        <td>{run.spec_name}</td>
                         <td>{run.trigger === "manual" ? "手で" : "予定"}</td>
                         <td className={state.className} style={{ overflowWrap: "anywhere" }}>
                           {state.text}

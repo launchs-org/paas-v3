@@ -26,7 +26,7 @@ test("ジョブを作って動かし、成功と失敗を確かめる", async ({
   const projectUrl = page.url()
   const projectId = projectUrl.split("/projects/")[1]
 
-  // プロジェクトが使えるようになってから、ジョブの元になるワークロードを作る
+  // プロジェクトが使えるようになってから、ジョブの元になる spec を、ワークロードを作って用意する
   await expect
     .poll(async () => ((await (await page.request.get("/api/v1/projects/" + projectId)).json()) as { status: string }).status, { timeout: 2 * 60 * 1000 })
     .toBe("active")

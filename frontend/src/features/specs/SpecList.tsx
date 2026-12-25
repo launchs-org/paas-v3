@@ -61,6 +61,9 @@ function SpecCard({ projectId, spec, open }: { projectId: string; spec: SpecTemp
           <button className="btn primary" onClick={() => open({ kind: "launch", spec })}>
             起動する
           </button>
+          <Link className="btn" href={base + "/jobs?spec=" + spec.id}>
+            ジョブにする
+          </Link>
           <button className="btn" onClick={() => open({ kind: "apply", spec })}>
             適用する
           </button>

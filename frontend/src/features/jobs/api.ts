@@ -36,9 +36,12 @@ export interface JobLastRun {
 export interface JobDef {
   id: string
   name: string
-  workload_id: string | null
-  workload_name: string
-  workload_exists: boolean
+  spec_id: string
+  spec_name: string
+  spec_exists: boolean
+  cpu: number
+  memory_mb: number
+  volumes: Record<string, string>
   command: string
   schedule: JobSchedule
   enabled: boolean
@@ -50,8 +53,11 @@ export interface JobDef {
 /** 作る、変えるときの入力。予定は、種類に合う項目だけを入れる */
 export interface JobInput {
   name: string
-  workload_id: string
+  spec_id: string
   command: string
+  cpu: number
+  memory_mb: number
+  volumes: Record<string, string>
   schedule: { kind: ScheduleKind; at?: string; minute?: number; time?: string; weekday?: Weekday; cron?: string }
 }
 
@@ -60,7 +66,7 @@ export interface JobRun {
   id: string
   job_id: string
   job_name: string
-  workload_name: string
+  spec_name: string
   command: string
   trigger: "manual" | "schedule"
   scheduled_for: string | null
@@ -108,10 +114,10 @@ export function jobErrorText(error: unknown): string {
         return "同じ名前のジョブがあります。別の名前にしてください。"
       case "quota_exceeded":
         return error.message + " 使っていないものを減らしてから、もう一度試してください。"
-      case "workload_missing":
-        return "元のワークロードが見つかりません。ワークロードを作り直すか、別のワークロードを選んで「変える」から保存してください。"
+      case "spec_missing":
+        return "ジョブの spec が見つかりません。「変える」から、別の spec を選んで保存してください。"
       case "secret_unavailable":
-        return "ワークロードの環境変数や設定ファイルの値を読めませんでした。ワークロードの画面で、もう一度「反映する」を押してから試してください。"
+        return "環境変数や設定ファイルの値を読めませんでした。spec の画面で入れ直してから試してください。"
       case "run_finished":
         return "この実行は、もう終わっています。「実行の記録」を読み込み直して、結果を確かめてください。"
       default:
