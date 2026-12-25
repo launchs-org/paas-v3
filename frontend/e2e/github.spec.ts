@@ -55,7 +55,7 @@ test("GitHub から追加して、失敗をやり直し、push で入れ替え�
   await page.getByRole("button", { name: "次へ" }).click()
   await page.getByRole("button", { name: /0.5 コア.*512 MB/ }).click()
   await page.getByRole("button", { name: "次へ" }).click()
-  await expect(page.getByText("0.5 コア・512 MB × 1 台")).toBeVisible()
+  await expect(page.getByText("起動する(0.5 コア・512 MB × 1 台)")).toBeVisible()
   await page.getByRole("button", { name: "この内容で追加する" }).click()
 
   // ビルドの待ち → 失敗(理由と、失敗した手順が出る) → やり直し

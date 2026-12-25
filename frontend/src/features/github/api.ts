@@ -59,6 +59,7 @@ export interface GithubLink {
   dockerfile: string
   workload_name: string
   workload_id: string | null
+  spec_id: string | null
   auto_update: boolean
   status: "building" | "deploying" | "live" | "failed"
   failed_stage: "" | "build" | "deploy"
@@ -88,6 +89,9 @@ export interface CreateLinkRequest {
   memory_mb: number
   /** 最初に動かす台数 */
   count: number
+  /** ビルドの後にすること。command は job のとき */
+  launch: "workload" | "job" | "spec"
+  command: string
   auto_update: boolean
 }
 

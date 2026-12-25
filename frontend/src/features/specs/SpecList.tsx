@@ -14,6 +14,7 @@ import { useProjectId } from "@/lib/project"
 import type { SpecTemplate } from "./api"
 import { ApplyDialog, EditDialog } from "./EditDialog"
 import { LaunchDialog } from "./LaunchDialog"
+import { Pending, RepoLink } from "./Pending"
 
 /** 開いている窓 */
 type Open = { kind: "launch" | "apply" | "edit"; spec: SpecTemplate } | null
@@ -48,6 +49,7 @@ function SpecCard({ projectId, spec, open }: { projectId: string; spec: SpecTemp
       <div className="cardbody">
         <code style={{ overflowWrap: "anywhere" }}>{spec.image || "(イメージは中身に保存されています)"}</code>
         {summary.length > 0 && <p className="sub">{summary.join(" / ")}</p>}
+        <RepoLink projectId={projectId} specId={spec.id} />
         <p>
           使っているワークロード:{" "}
           {spec.workloads.length === 0 && <span className="sub">なし</span>}
@@ -105,6 +107,7 @@ export function SpecList() {
         </Link>
       </div>
       <p className="sub">何を動かすか(イメージ、環境変数、ポートなど)をまとめたものです。大きさと台数は、起動するときに決めます。</p>
+      <Pending projectId={projectId} />
       {error && !data && <LoadFailed message={errorText(error)} retry={() => mutate()} />}
       {!data && !error && <Loading />}
       {data && data.items.length === 0 && (

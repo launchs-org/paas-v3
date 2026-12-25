@@ -20,6 +20,7 @@ import type { Quota } from "@/lib/types"
 import { Stepper } from "@/features/workloads/Stepper"
 import { githubApi, rememberReturn, type CreateLinkRequest } from "./api"
 import { RepoList } from "./RepoList"
+import { useDraft } from "@/features/specs/drafts"
 
 /** 質問の見出し */
 const TITLES = [
@@ -31,12 +32,12 @@ const TITLES = [
   "外に公開する必要はありますか?",
   "同じプロジェクトのほかのワークロードから通信する必要はありますか?",
   "データを残す必要はありますか?",
-  "どのくらいの大きさで動かしますか?",
+  "どう動かしますか?",
   "この設定で大丈夫ですか?",
 ]
 
 /** 流れの段の短い名前 */
-const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "サイズ", "確認"]
+const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "起動", "確認"]
 
 /** 「はい / いいえ」のような、1 つ選ぶ選択肢 */
 function Choices<T extends string>({ value, options, onPick }: { value: T; options: { value: T; label: string; help?: string }[]; onPick: (value: T) => void }) {
@@ -125,6 +126,24 @@ export function CodeWizard() {
   const [count, setCount] = useState(1)
   const { data: quota } = useApi<Quota>("/quota", { refreshInterval: 0 })
   const [failure, setFailure] = useState("")
+  const [launch, setLaunch] = useState<"workload" | "job" | "spec">("workload")
+  const [command, setCommand] = useState("")
+  // 途中の内容は自動で保存する。閉じても、spec の一覧の「作成中」から続きを開ける。
+  const draftId = useSearchParams().get("draft") ?? ""
+  const answers = { step, repo, branch, workloadName, folder, build, hasEnv, env, hasFiles, files, publish, portInput, host, internal, protocol, internalPort, keep, mounts, cpu, memory, count, launch, command }
+  const discardDraft = useDraft({
+    projectId,
+    draftId,
+    active: repo !== "",
+    title: workloadName ?? nameFromRepo(repo),
+    state: answers,
+    restore: (saved: typeof answers) => {
+      setStep(saved.step); setRepo(saved.repo); setBranch(saved.branch); setWorkloadName(saved.workloadName); setFolder(saved.folder); setBuild(saved.build)
+      setHasEnv(saved.hasEnv); setEnv(saved.env); setHasFiles(saved.hasFiles); setFiles(saved.files); setPublish(saved.publish); setPortInput(saved.portInput); setHost(saved.host)
+      setInternal(saved.internal); setProtocol(saved.protocol); setInternalPort(saved.internalPort); setKeep(saved.keep); setMounts(saved.mounts)
+      setCpu(saved.cpu); setMemory(saved.memory); setCount(saved.count); setLaunch(saved.launch); setCommand(saved.command)
+    },
+  })
   const { data: repos, error: reposError } = useSWR(ready ? "github-repos" : null, () => githubApi.repos(), { refreshInterval: 0 })
   const { data: source, error: sourceError } = useSWR(ready && repo ? ["github-source", repo, branch] : null, () => githubApi.source(repo, branch || undefined), { refreshInterval: 0 })
   // 画面の「一番上(/)」は、backend では "."
@@ -141,7 +160,7 @@ export function CodeWizard() {
   const mountsBad = mounts.some((mount, index) => !mount.path.trim() || !pathOk(mount.path.trim()) || mounts.findIndex((other) => other.path.trim() === mount.path.trim()) !== index || !mountSizeOk(mount.size))
   // 新しく作るボリュームは 1 台だけが使えるものなので、データを残すときは 1 台で動かす。
   const replicas = keep === "yes" ? 1 : count
-  const lacking = quota && cpuOk(cpu) && memOk(memory) ? shortage(quota, Number(cpu) * replicas, Number(memory) * replicas) : ""
+  const lacking = launch === "workload" && quota && cpuOk(cpu) && memOk(memory) ? shortage(quota, Number(cpu) * replicas, Number(memory) * replicas) : ""
   const blocked =
     !ready ||
     (step === 1 && (!repo || !source)) ||
@@ -150,7 +169,7 @@ export function CodeWizard() {
     (step === 7 && internal === "yes" && !portOk(internalPort)) ||
     (step === 4 && envBad) ||
     (step === 8 && keep === "yes" && mountsBad) ||
-    (step === 9 && (!cpuOk(cpu) || !memOk(memory) || lacking !== "")) ||
+    (step === 9 && (!cpuOk(cpu) || !memOk(memory) || lacking !== "" || (launch === "job" && !command.trim()))) ||
     (step === 10 && !workloadNameOk(effectiveName))
 
   const submit = async () => {
@@ -170,10 +189,13 @@ export function CodeWizard() {
       cpu: Number(cpu),
       memory_mb: Number(memory),
       count: replicas,
+      launch,
+      command: launch === "job" ? command.trim() : "",
       auto_update: true,
     }
     try {
       const link = await githubApi.create(projectId, request)
+      await discardDraft()
       router.push(base + "/add/code/" + link.id)
     } catch (caught) {
       setFailure(errorText(caught))
@@ -426,8 +448,30 @@ export function CodeWizard() {
             )}
             {step === 9 && (
               <>
+                <div className="lbl">ビルドの後、どうしますか?</div>
+                <Choices
+                  value={launch}
+                  onPick={setLaunch}
+                  options={[
+                    { value: "workload", label: "起動する", help: "ワークロードとして、動かし続けます。" },
+                    { value: "job", label: "ジョブにする", help: "押したときに 1 回動かします。予定は、ジョブの画面で決められます。" },
+                    { value: "spec", label: "spec を保存するだけ", help: "あとで、spec の画面から起動します。" },
+                  ]}
+                />
+                {launch === "job" && (
+                  <label>
+                    実行するコマンド
+                    <input className="mono" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="python send_digest.py" />
+                  </label>
+                )}
+                {launch !== "spec" && (
+                <>
                 <Terms items={[{ term: "size" }]} />
                 <SizeBox cpu={cpu} memory={memory} onChange={(nextCpu, nextMemory) => { setCpu(nextCpu); setMemory(nextMemory) }} />
+                </>
+                )}
+                {launch === "workload" && (
+                <>
                 <div>
                   <div className="lbl">台数</div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="group" aria-label="台数">
@@ -446,6 +490,8 @@ export function CodeWizard() {
                   </p>
                 )}
                 {lacking && <ErrorLine>{lacking}</ErrorLine>}
+                </>
+                )}
               </>
             )}
             {step === 10 && (
@@ -474,7 +520,7 @@ export function CodeWizard() {
                         ["外への公開", publish === "yes" ? publicUrl(config, hostName) + "(HTTP・ポート " + port + ")" : "公開しない"],
                         ["内部の通信", internal === "yes" ? protocol.toUpperCase() + " " + internalPort : "なし"],
                         ["データ", keep === "yes" ? mounts.map((mount) => mount.size + " MB → " + mount.path).join("、") : "残さない"],
-                        ["サイズ", cpu + " コア・" + memory + " MB × " + replicas + " 台"],
+                        ["ビルドの後", launch === "workload" ? "起動する(" + cpu + " コア・" + memory + " MB × " + replicas + " 台)" : launch === "job" ? "ジョブにする(" + command + ")" : "spec を保存するだけ"],
                       ].map(([key, value], index) => (
                         <tr key={key}>
                           <th scope="row">{key}</th>

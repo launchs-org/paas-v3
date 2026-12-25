@@ -16,7 +16,7 @@ import { Stepper } from "@/features/workloads/Stepper"
 import { githubApi, type GithubBuildStep, type GithubLink } from "./api"
 
 /** 流れの段の短い名前(質問の段のあとに、準備中と完了が続く) */
-const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "サイズ", "確認", "準備中", "追加完了"]
+const SHORT = ["リポジトリ", "フォルダ", "組み立て方", ".env", "設定ファイル", "外への公開", "内部の通信", "データ", "起動", "確認", "準備中", "追加完了"]
 
 /** ビルドの手順。名前は workflow(backend の workflow_template.yml)のもの。GitHub は、始まってから手順を返すので、先に全部を並べておく */
 const BUILD_STEPS = [
@@ -147,7 +147,8 @@ export function GithubProgress({ linkId }: { linkId: string }) {
   }
 
   // 作り終えても(live)、コンテナが受け付けられるようになるまでは、URL を開いてもつながらない。動き始めるまで、完了と言わない。
-  const started = link.status === "live" && !!workload && (workload.ready_count > 0 || workload.status === "stopped")
+  const withoutWorkload = link.status === "live" && !link.workload_id
+  const started = withoutWorkload || (link.status === "live" && !!workload && (workload.ready_count > 0 || workload.status === "stopped"))
   if (!started) {
     const building = link.status === "building"
     const steps = allSteps(link.build_steps, !building)
@@ -226,6 +227,30 @@ export function GithubProgress({ linkId }: { linkId: string }) {
             </p>
           )}
           {!link.build_url && <p className="sub foot">この画面を閉じても、準備は続きます。</p>}
+        </section>
+      </>
+    )
+  }
+
+  // 起動しないことを選んだもの(spec と、ジョブ)
+  if (withoutWorkload) {
+    return (
+      <>
+        {stepper(12)}
+        <section className="card pad question">
+          <div>
+            <h2 className="qtitle">spec ができました</h2>
+            <p className="sub">{link.workload_name + "・GitHub " + link.repository}</p>
+          </div>
+          <p>push するたびに、spec が新しい版になります。起動は spec の画面から、ジョブはジョブの画面から行います。</p>
+          <div className="actions">
+            <Link className="btn primary" href={base + "/specs"}>
+              spec を開く
+            </Link>
+            <Link className="btn" href={base + "/jobs"}>
+              ジョブを開く
+            </Link>
+          </div>
         </section>
       </>
     )
