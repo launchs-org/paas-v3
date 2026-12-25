@@ -1,0 +1,1590 @@
+import {
+  ArrowRight,
+  Check,
+  Folder,
+  GitBranch,
+  LoaderCircle,
+  Plus,
+  RefreshCw,
+  RotateCw,
+  Search,
+  Unlink,
+  X,
+} from 'lucide-react'
+import { Link } from '@/lib/router'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Field, ReplicaPicker, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
+import { ConfirmDialog } from '@/components/launchs/dialog'
+import { GithubProgress } from '@/components/launchs/github-progress'
+import {
+  Callout,
+  FieldError,
+  FieldHint,
+  LoadingBlock,
+  Mono,
+  textareaClass,
+  inputClass,
+} from '@/components/launchs/ui'
+import { Button, buttonClass } from '@/components/ui/button'
+import {
+  clearWizardDraft,
+  emptyDraft,
+  loadWizardDraft,
+  presetDraft,
+  saveWizardDraft,
+  setActiveLink,
+  type WizardDraft,
+} from '@/lib/github-wizard-store'
+import { DOMAIN_SUFFIX, currentUser, githubBranches, githubFolders, githubRepos, myLimits, myUsage } from '@/lib/mock'
+import type { GithubRepo } from '@/lib/types'
+import { cn, formatCpu, randomSuffix } from '@/lib/utils'
+
+export type GithubWizardState = 'loading' | 'error' | 'unconfigured' | 'disconnected' | 'connected'
+export type GithubReturnNotice = 'connected' | 'denied' | 'failed' | null
+
+const STEP_LABELS = [
+  'リポジトリ',
+  'フォルダ',
+  '組み立て方',
+  '.env',
+  '設定ファイル',
+  '外への公開',
+  '内部の通信',
+  'データ',
+  '起動',
+  '確認',
+  '準備中',
+  '追加完了',
+]
+
+const NOTICE_TEXT: Record<Exclude<GithubReturnNotice, null>, string> = {
+  connected: 'GitHub につながりました。リポジトリを選んでください。',
+  denied: 'GitHub で許可されませんでした。つなぐには、GitHub の画面で「許可」を押してください。',
+  failed: 'GitHub につなげませんでした。もう一度試してください。直らないときは、時間をおいてからやり直してください。',
+}
+
+const NAME_RULE = /^[a-z][a-z0-9-]*$/
+const HOST_RULE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
+const ENV_LINE = /^[^=#\s][^=]*=.*$/
+const CAPACITY_OPTIONS = [1024, 2048, 3072, 4096, 5120]
+
+function folderLabel(path: string | null) {
+  if (path === null) return ''
+  return path === '' ? '一番上(/)' : path
+}
+
+function validPort(text: string) {
+  const num = Number(text)
+  return text.trim() !== '' && Number.isInteger(num) && num >= 1 && num <= 65535
+}
+
+function slugify(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 28)
+}
+
+function RepoRow({
+  repo,
+  checked,
+  onSelect,
+}: {
+  repo: GithubRepo
+  checked: boolean
+  onSelect: () => void
+}) {
+  const [owner, name] = repo.full_name.split('/')
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      disabled={repo.archived}
+      onClick={onSelect}
+      className={cn(
+        'flex w-full items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+        checked ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong',
+      )}
+    >
+      <span
+        className={cn(
+          'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border',
+          checked ? 'border-accent bg-accent' : 'border-line-strong bg-surface',
+        )}
+        aria-hidden
+      >
+        {checked && <Check className="size-3 text-primary-foreground" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="font-mono text-[12.5px] tracking-tight text-muted-foreground">
+            {owner}/<span className="font-semibold text-foreground">{name}</span>
+          </span>
+          {repo.archived && (
+            <span className="rounded bg-subtle px-1.5 py-px text-[10.5px] font-medium text-muted-foreground">
+              アーカイブされているので選べません
+            </span>
+          )}
+        </span>
+        {repo.description && (
+          <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{repo.description}</span>
+        )}
+        <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
+          {repo.language && <span>{repo.language}</span>}
+          <span>ブランチ {repo.default_branch}</span>
+          {repo.pushed_at && <span>{repo.pushed_at}に更新</span>}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+function RadioCard({
+  checked,
+  onSelect,
+  title,
+  description,
+  disabled,
+}: {
+  checked: boolean
+  onSelect: () => void
+  title: string
+  description: string
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={onSelect}
+      className={cn(
+        'flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-45',
+        checked ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong',
+      )}
+    >
+      <span
+        className={cn(
+          'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border',
+          checked ? 'border-accent bg-accent' : 'border-line-strong bg-surface',
+        )}
+        aria-hidden
+      >
+        {checked && <Check className="size-3 text-primary-foreground" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium text-foreground">{title}</span>
+        <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">{description}</span>
+      </span>
+    </button>
+  )
+}
+
+const QUESTION_TERMS: string[][] = [
+  ['リポジトリ'],
+  [],
+  ['コンテナ', 'Dockerfile', 'Railpack'],
+  ['.env と環境変数'],
+  ['設定ファイル'],
+  ['公開 URL', 'HTTP', 'ポート'],
+  ['サービス', 'TCP と UDP', 'ポート', '内部の名前と IP'],
+  ['コンテナ', 'ボリューム', 'マウント', '容量'],
+  [],
+  [],
+]
+
+const QUESTION_TITLES = [
+  '動かすリポジトリはどれですか?',
+  'どこで組み立てますか?',
+  'どうやって組み立てますか?',
+  '.env はありますか?',
+  '設定ファイルはありますか?',
+  '外に公開する必要はありますか?',
+  '同じプロジェクトのほかのワークロードから通信する必要はありますか?',
+  'データを残す必要はありますか?',
+  'どう動かしますか?',
+  'この設定で大丈夫ですか?',
+]
+
+export function GithubWizard({
+  projectId,
+  initialGithubState = 'connected',
+  initialNotice = null,
+  resumeDraftId = null,
+}: {
+  projectId: string
+  initialGithubState?: GithubWizardState
+  initialNotice?: GithubReturnNotice
+  resumeDraftId?: string | null
+}) {
+  const [draft, setDraft] = useState<WizardDraft>(() => {
+    if (resumeDraftId) {
+      const preset = presetDraft(resumeDraftId)
+      if (preset) return preset
+    }
+    const saved = loadWizardDraft()
+    if (saved) return saved
+    return emptyDraft()
+  })
+  const [githubState, setGithubState] = useState<GithubWizardState>(initialGithubState)
+  const [returnNotice, setReturnNotice] = useState<GithubReturnNotice>(initialNotice)
+  const [readingRepo, setReadingRepo] = useState(false)
+  const [query, setQuery] = useState('')
+  const [ownerFilter, setOwnerFilter] = useState('すべて')
+  const [languageFilter, setLanguageFilter] = useState('すべて')
+  const [disconnectOpen, setDisconnectOpen] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [progressKey, setProgressKey] = useState(0)
+  const [railStep, setRailStep] = useState<number>(Math.min(11, Math.max(0, draft.step)))
+  const [submitted, setSubmitted] = useState<{
+    name: string
+    repository: string
+    branch: string
+    publish: boolean
+    hostName: string
+    runMode: 'workload' | 'job' | 'spec'
+  } | null>(null)
+
+  const step = railStep
+  const questionStep = Math.min(9, Math.max(0, step))
+
+  /* 初回だけ、ランダムな公開 URL の名前を入れる */
+  useEffect(() => {
+    if (!draft.hostName) {
+      setDraft((current) => ({ ...current, hostName: `app-${randomSuffix(6)}` }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /* 入力は自動で下書きに保存する */
+  useEffect(() => {
+    if (railStep <= 9) saveWizardDraft({ ...draft, step: railStep })
+  }, [draft, railStep])
+
+  /* GitHub の読み込み中は、少し待ってから接続済みにする */
+  useEffect(() => {
+    if (githubState !== 'loading') return
+    const timer = window.setTimeout(() => {
+      setGithubState((current) => (current === 'loading' ? 'connected' : current))
+    }, 900)
+    return () => window.clearTimeout(timer)
+  }, [githubState])
+
+  const repo = githubRepos.find((item) => item.full_name === draft.repoName)
+  const branches = repo ? (githubBranches[repo.full_name] ?? [repo.default_branch]) : []
+  const folders = repo ? (githubFolders[repo.full_name] ?? [{ path: '', kinds: [] }]) : []
+  const selectedFolder = folders.find((folder) => draft.folderPath !== null && (folder.path || '') === draft.folderPath)
+  const hasDockerfile = selectedFolder?.kinds.includes('Dockerfile') ?? false
+  const exposePort = repo && repo.full_name === 'yui/attendance-app' ? '3000' : '8000'
+
+  const owners = useMemo(() => {
+    const set = new Set(githubRepos.map((item) => item.full_name.split('/')[0]))
+    return ['すべて', ...Array.from(set)]
+  }, [])
+  const languages = useMemo(() => {
+    const set = new Set(githubRepos.map((item) => item.language).filter((value): value is string => Boolean(value)))
+    return Array.from(set)
+  }, [])
+
+  const matchingRepos = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return githubRepos.filter((item) => {
+      const [owner] = item.full_name.split('/')
+      if (ownerFilter !== 'すべて' && owner !== ownerFilter) return false
+      if (languageFilter !== 'すべて' && item.language !== languageFilter) return false
+      if (q && !`${item.full_name} ${item.description ?? ''}`.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [query, ownerFilter, languageFilter])
+
+  const shownRepos = useMemo(() => {
+    if (!repo) return matchingRepos
+    if (matchingRepos.some((item) => item.full_name === repo.full_name)) return matchingRepos
+    return [repo, ...matchingRepos]
+  }, [matchingRepos, repo])
+
+  /* -------------------------- 入力の誤り -------------------------- */
+
+  const envInvalidLines = useMemo(
+    () =>
+      draft.envText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== '' && !ENV_LINE.test(line)),
+    [draft.envText],
+  )
+  const envError = draft.envChoice === 'yes' && envInvalidLines.length > 0 ? '「名前=値」の形になっていない行があります。' : ''
+
+  const fileError = (file: { path: string; content: string }, index: number) => {
+    const path = file.path.trim()
+    if (path === '') return '置き場所を入れてください。'
+    if (!path.startsWith('/')) return '/ で始まるファイルの場所を入れてください。'
+    if (draft.configFiles.some((other, i) => i !== index && other.path.trim() === path)) return '同じ場所のファイルがあります。'
+    return ''
+  }
+
+  const portError =
+    draft.publish !== true
+      ? ''
+      : !validPort(draft.port)
+        ? '1 〜 65535 の数字を入れてください。'
+        : ''
+  const hostName = draft.hostName.trim()
+  const hostError =
+    draft.publish !== true
+      ? ''
+      : hostName === '' || !HOST_RULE.test(hostName) || hostName.startsWith('-') || hostName.endsWith('-')
+        ? '小文字の英数字とハイフンだけ使えます(先頭と末尾はハイフン以外)'
+        : ''
+  const servicePortError =
+    draft.exposeService !== true
+      ? ''
+      : !validPort(draft.servicePort)
+        ? '1 〜 65535 の数字を入れてください。'
+        : ''
+
+  const mountError = (mount: { size_mb: string; path: string }) => {
+    const size = Number(mount.size_mb)
+    if (mount.size_mb.trim() === '' || !Number.isInteger(size) || size % 1024 !== 0 || size < 1024 || size > 5120) {
+      return '1024 〜 5120 の、1024 の倍数で入れてください。'
+    }
+    if (!mount.path.trim().startsWith('/')) return '/ で始まるフォルダの場所を入れてください。'
+    return ''
+  }
+
+  const replicas = draft.runMode === 'workload' ? (draft.persistData ? 1 : draft.count) : 1
+  const requestCpu = draft.cpu * replicas
+  const requestMem = draft.memoryMb * replicas
+  const remainingCpuBefore = myLimits.cpu_millis / 1000 - myUsage.cpu_millis / 1000
+  const remainingMemBefore = myLimits.memory_mb - myUsage.memory_mb
+  const overLimit = requestCpu > remainingCpuBefore + 0.0001 || requestMem > remainingMemBefore
+
+  const trimmedName = draft.workloadName.trim()
+  const nameError =
+    trimmedName === ''
+      ? '名前を入れてください。'
+      : !NAME_RULE.test(trimmedName)
+        ? '小文字の英字で始めて、英数字とハイフンで入れてください。'
+        : ''
+
+  const canNext = (() => {
+    switch (questionStep) {
+      case 0:
+        return githubState === 'connected' && Boolean(repo) && Boolean(draft.branch) && !readingRepo
+      case 1:
+        return draft.folderPath !== null
+      case 2:
+        return draft.method !== null && (draft.method === 'railpack' || hasDockerfile)
+      case 3:
+        return (
+          draft.envChoice === 'none' ||
+          (draft.envChoice === 'yes' && draft.envText.trim() !== '' && envInvalidLines.length === 0)
+        )
+      case 4:
+        return (
+          draft.configChoice === 'none' ||
+          (draft.configChoice === 'yes' &&
+            draft.configFiles.length > 0 &&
+            draft.configFiles.every((file, index) => fileError(file, index) === '' && file.content.trim() !== ''))
+        )
+      case 5:
+        return draft.publish === false || (draft.publish === true && !portError && !hostError)
+      case 6:
+        return draft.exposeService === false || (draft.exposeService === true && !servicePortError)
+      case 7:
+        return (
+          draft.persistData === false ||
+          (draft.persistData === true && draft.mounts.length > 0 && draft.mounts.every((mount) => mountError(mount) === ''))
+        )
+      case 8:
+        return draft.runMode !== null && (draft.runMode !== 'job' || draft.jobCommand.trim() !== '') && !overLimit
+      case 9:
+        return nameError === ''
+      default:
+        return false
+    }
+  })()
+
+  function update(patch: Partial<WizardDraft>) {
+    setDraft((current) => ({ ...current, ...patch }))
+  }
+
+  function selectRepo(item: GithubRepo) {
+    setQuery('')
+    update({
+      repoName: item.full_name,
+      branch: item.default_branch,
+      folderPath: null,
+      method: null,
+    })
+    if (!draft.workloadName || draft.workloadName === slugify(draft.repoName.split('/')[1] ?? '')) {
+      update({ workloadName: slugify(item.full_name.split('/')[1] ?? '') })
+    }
+    setReadingRepo(true)
+    window.setTimeout(() => setReadingRepo(false), 700)
+  }
+
+  function connectGithub() {
+    setReturnNotice(null)
+    setGithubState('loading')
+    window.setTimeout(() => {
+      setGithubState('connected')
+      setReturnNotice('connected')
+    }, 800)
+  }
+
+  function submit() {
+    if (nameError) return
+    if (trimmedName.endsWith('-fail') || trimmedName === 'fail') {
+      setSubmitError('この内容では追加できませんでした。時間をおいて、もう一度試してください。')
+      return
+    }
+    setSubmitError(null)
+    const link = {
+      id: `link-${Date.now()}`,
+      name: trimmedName,
+      repository: draft.repoName,
+      branch: draft.branch,
+      publish: draft.publish === true,
+      hostName: hostName || `app-${randomSuffix(6)}`,
+      runMode: (draft.runMode ?? 'workload') as 'workload' | 'job' | 'spec',
+    }
+    setActiveLink(link)
+    clearWizardDraft()
+    setSubmitted({
+      name: link.name,
+      repository: link.repository,
+      branch: link.branch,
+      publish: link.publish,
+      hostName: link.hostName,
+      runMode: link.runMode,
+    })
+    setProgressKey((value) => value + 1)
+    setRailStep(10)
+  }
+
+  function goNext() {
+    if (!canNext) return
+    if (questionStep === 9) {
+      submit()
+      return
+    }
+    const next = questionStep + 1
+    if (next === 2) {
+      const dockerfile = hasDockerfile
+      setDraft((current) => ({ ...current, method: dockerfile ? (current.method ?? 'dockerfile') : 'railpack', step: next }))
+    } else if (next === 6 && draft.servicePort === '8000' && draft.publish === true && draft.port) {
+      setDraft((current) => ({ ...current, servicePort: current.port, step: next }))
+    } else {
+      setDraft((current) => ({ ...current, step: next }))
+    }
+    setRailStep(next)
+  }
+
+  function goTo(index: number) {
+    if (index >= railStep) return
+    setSubmitError(null)
+    if (submitted && index < 10) {
+      setSubmitted(null)
+      setRailStep(index)
+      setDraft((current) => ({ ...current, step: index }))
+      return
+    }
+    setRailStep(index)
+    setDraft((current) => ({ ...current, step: index }))
+  }
+
+  const handlePhase = useCallback((phase: 'preparing' | 'done') => {
+    setRailStep((current) => (phase === 'done' ? 11 : current < 10 ? 10 : current))
+  }, [])
+
+  /* -------------------------- 共通の枠 -------------------------- */
+
+  const rail = (
+    <nav aria-label="追加の段">
+      <ol className="no-scrollbar -mx-1 flex items-center gap-0.5 overflow-x-auto px-1 pt-1 pb-1.5">
+        {STEP_LABELS.map((label, index) => {
+          const done = index < railStep
+          const current = index === railStep
+          return (
+            <li key={label} className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                disabled={!done}
+                onClick={() => goTo(index)}
+                aria-current={current ? 'step' : undefined}
+                className={cn(
+                  'inline-flex h-7 items-center gap-0.5 rounded-full border px-1.5 text-[10.5px] font-medium whitespace-nowrap transition-colors disabled:cursor-default',
+                  done
+                    ? 'border-success/30 bg-success-soft text-success hover:border-success'
+                    : current
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-line bg-surface text-muted-foreground',
+                )}
+              >
+                {done && <Check className="size-2.5 shrink-0" aria-hidden />}
+                {label}
+              </button>
+              {index < STEP_LABELS.length - 1 && <span className="h-px w-1 bg-line" aria-hidden />}
+            </li>
+          )
+        })}
+      </ol>
+      {draft.repoName && (
+        <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          <GitBranch className="size-3" aria-hidden />
+          <Mono className="text-foreground">{draft.repoName}</Mono>
+          {draft.branch && <span>({draft.branch})</span>}
+        </p>
+      )}
+    </nav>
+  )
+
+  const noticeText =
+    returnNotice && (returnNotice === 'connected' ? githubState === 'connected' : true) ? NOTICE_TEXT[returnNotice] : null
+
+  /* 準備中・追加完了は、専用の画面を出す */
+  if (submitted && railStep >= 10) {
+    return (
+      <div className="mx-auto max-w-[980px] px-4 py-5 lg:px-6">
+        <h1 className="mb-2 text-[20px] leading-tight font-semibold tracking-tight text-foreground">ワークロードを追加する</h1>
+        {rail}
+        <div className="mt-3">
+          <GithubProgress
+            key={progressKey}
+            projectId={projectId}
+            name={submitted.name}
+            repository={submitted.repository}
+            branch={submitted.branch}
+            publish={submitted.publish}
+            hostName={submitted.hostName}
+            runMode={submitted.runMode}
+            onPhaseChange={handlePhase}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  /* -------------------------- 質問の中身 -------------------------- */
+
+  function renderGithubStates() {
+    if (githubState === 'loading') {
+      return <LoadingBlock label="読み込んでいます..." className="py-8" />
+    }
+    if (githubState === 'error') {
+      return (
+        <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft/60 px-3.5 py-3">
+          <p className="text-[13px] font-medium text-foreground">GitHub の情報を読み込めませんでした。</p>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+            通信が途中で切れました。時間をおいて、もう一度お試しください。
+          </p>
+          <Button variant="outline" size="xs" className="mt-2" onClick={() => setGithubState('loading')}>
+            <RotateCw className="size-3.5" aria-hidden />
+            もう一度読む
+          </Button>
+        </div>
+      )
+    }
+    if (githubState === 'unconfigured') {
+      return (
+        <Callout tone="warn" title="この PaaS では、GitHub との連携が設定されていません。">
+          管理する人が、GitHub の OAuth の設定(GITHUB_CLIENT_ID など)を入れると使えるようになります。それまでは、イメージの名前かテンプレートから追加してください。
+        </Callout>
+      )
+    }
+    if (githubState === 'disconnected') {
+      return (
+        <div className="rounded-xl border border-line bg-inset/60 px-4 py-4">
+          <p className="text-[13px] leading-relaxed text-foreground">
+            GitHub のリポジトリを選ぶには、まず GitHub とつなぎます。GitHub の画面で、このサービスに許可を出してください。
+          </p>
+          <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
+            許可すると、公開のリポジトリの一覧を読み、自動更新用のファイルを 1 つ追加できます。許可は、あとから GitHub の設定で取り消せます。
+          </p>
+          <Button variant="primary" size="md" className="mt-3" onClick={connectGithub}>
+            GitHub につなぐ
+          </Button>
+        </div>
+      )
+    }
+
+    return (
+      <div className="space-y-3">
+        <p className="text-[12.5px] text-muted-foreground">
+          GitHub の <span className="font-medium text-foreground">{currentUser.user_name}</span> さんのリポジトリです。(公開のリポジトリだけ選べます)
+        </p>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" aria-hidden />
+            <label htmlFor="wizard-repo-search" className="sr-only">
+              リポジトリを探す
+            </label>
+            <input
+              id="wizard-repo-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="名前か説明"
+              className={cn(inputClass, 'pl-8')}
+            />
+          </div>
+          <Select
+            aria-label="所有者で絞り込む"
+            value={ownerFilter}
+            onChange={(event) => setOwnerFilter(event.target.value)}
+            className="w-[132px]"
+          >
+            {owners.map((owner) => (
+              <option key={owner} value={owner}>
+                所有者: {owner}
+              </option>
+            ))}
+          </Select>
+          {languages.length > 1 && (
+            <Select
+              aria-label="言語で絞り込む"
+              value={languageFilter}
+              onChange={(event) => setLanguageFilter(event.target.value)}
+              className="w-[128px]"
+            >
+              {['すべて', ...languages].map((language) => (
+                <option key={language} value={language}>
+                  言語: {language}
+                </option>
+              ))}
+            </Select>
+          )}
+        </div>
+
+        <p className="text-[11.5px] text-muted-foreground tnum" aria-live="polite">
+          {githubRepos.length} 件のうち {matchingRepos.length} 件
+        </p>
+
+        {shownRepos.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-6 text-center text-[12.5px] text-muted-foreground">
+            {githubRepos.length === 0 ? '書き込める公開のリポジトリが見つかりませんでした。' : '当てはまるリポジトリはありません。'}
+          </p>
+        ) : (
+          <div
+            role="radiogroup"
+            aria-label="リポジトリ"
+            className="scroll-thin max-h-[260px] space-y-1.5 overflow-y-auto rounded-xl border border-line bg-inset/50 p-1.5"
+          >
+            {shownRepos.map((item) => (
+              <RepoRow
+                key={item.id}
+                repo={item}
+                checked={draft.repoName === item.full_name}
+                onSelect={() => selectRepo(item)}
+              />
+            ))}
+          </div>
+        )}
+
+        {readingRepo && (
+          <p role="status" className="inline-flex items-center gap-2 text-[12.5px] text-muted-foreground">
+            <LoaderCircle className="size-3.5 ls-spin text-accent" aria-hidden />
+            リポジトリの中を読んでいます...
+          </p>
+        )}
+
+        {repo && branches.length > 1 && !readingRepo && (
+          <div className="rounded-xl border border-accent-border bg-accent-soft/40 px-3.5 py-3">
+            <Field
+              label="どのブランチを動かしますか?"
+              htmlFor="wizard-branch"
+              hint="このブランチへ push するたびに、自動で入れ替わります。"
+            >
+              <Select id="wizard-branch" value={draft.branch} onChange={(event) => update({ branch: event.target.value })} className="max-w-xs">
+                {branches.map((branch) => (
+                  <option key={branch} value={branch}>
+                    {branch}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        )}
+
+        <div className="border-t border-line pt-3">
+          <Button
+            variant="ghost"
+            size="xs"
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() => setDisconnectOpen(true)}
+          >
+            <Unlink className="size-3.5" aria-hidden />
+            GitHub との接続を解除する
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  function renderQuestion() {
+    /* 1. リポジトリ */
+    if (questionStep === 0) return renderGithubStates()
+
+    /* 2. フォルダ */
+    if (questionStep === 1) {
+      return (
+        <div className="space-y-3">
+          <p className="text-[13px] leading-relaxed text-muted-foreground">アプリのコードがあるフォルダを選びます。</p>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-[12px]">
+            <Mono className="font-medium text-foreground">{draft.repoName}</Mono>
+            <span className="text-muted-foreground">
+              {draft.branch && <>ブランチ <Mono>{draft.branch}</Mono></>}
+            </span>
+          </p>
+          <div role="radiogroup" aria-label="フォルダ" className="space-y-1.5">
+            {folders.map((folder) => {
+              const path = folder.path || ''
+              const checked = draft.folderPath === path
+              const dockerfile = folder.kinds.includes('Dockerfile')
+              return (
+                <button
+                  key={path || 'root'}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  onClick={() =>
+                    update({
+                      folderPath: path,
+                      method: dockerfile ? (draft.method === 'railpack' ? 'railpack' : 'dockerfile') : 'railpack',
+                    })
+                  }
+                  className={cn(
+                    'flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                    checked ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'grid size-4 shrink-0 place-items-center rounded-full border',
+                      checked ? 'border-accent bg-accent' : 'border-line-strong bg-surface',
+                    )}
+                    aria-hidden
+                  >
+                    {checked && <Check className="size-3 text-primary-foreground" />}
+                  </span>
+                  <Folder className="size-3.5 shrink-0 text-faint" aria-hidden />
+                  <Mono className="min-w-0 flex-1 truncate font-medium text-foreground">
+                    {path === '' ? '一番上(/)' : path}
+                  </Mono>
+                  {dockerfile && (
+                    <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-px text-[10.5px] font-medium text-accent">
+                      Dockerfile あり
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    /* 3. 組み立て方 */
+    if (questionStep === 2) {
+      const label = folderLabel(draft.folderPath)
+      return (
+        <div className="space-y-3">
+          <p
+            className={cn(
+              'flex items-start gap-1.5 text-[12.5px] leading-relaxed',
+              hasDockerfile ? 'text-success' : 'text-muted-foreground',
+            )}
+          >
+            {hasDockerfile && <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+            {hasDockerfile
+              ? `${label} に Dockerfile が見つかりました`
+              : `${label} に Dockerfile はありません。おまかせ(Railpack)で組み立てます。`}
+          </p>
+          <div role="radiogroup" aria-label="組み立て方" className="space-y-1.5">
+            {hasDockerfile && (
+              <RadioCard
+                checked={draft.method === 'dockerfile'}
+                onSelect={() => update({ method: 'dockerfile' })}
+                title="Dockerfile を使う"
+                description="このフォルダの Dockerfile のとおりに組み立てます。"
+              />
+            )}
+            <RadioCard
+              checked={draft.method === 'railpack'}
+              onSelect={() => update({ method: 'railpack' })}
+              title="おまかせ(Railpack)"
+              description="コードを見て、組み立て方を自動で決めます。"
+            />
+          </div>
+        </div>
+      )
+    }
+
+    /* 4. .env */
+    if (questionStep === 3) {
+      return (
+        <div className="space-y-3">
+          <p className="text-[13px] leading-relaxed text-muted-foreground">
+            .env は、秘密の値を書いておくファイルです。
+          </p>
+          <div role="radiogroup" aria-label=".env はあるか" className="space-y-1.5">
+            <RadioCard
+              checked={draft.envChoice === 'none'}
+              onSelect={() => update({ envChoice: 'none' })}
+              title="ありません"
+              description="このまま進めます。"
+            />
+            <RadioCard
+              checked={draft.envChoice === 'yes'}
+              onSelect={() => update({ envChoice: 'yes' })}
+              title="あります"
+              description="API の鍵などの秘密の値を読み込みます。"
+            />
+          </div>
+          {draft.envChoice === 'yes' && (
+            <div>
+              <label htmlFor="wizard-env" className="mb-1.5 block text-[12.5px] font-medium text-foreground">
+                .env の中身
+              </label>
+              <textarea
+                id="wizard-env"
+                value={draft.envText}
+                rows={6}
+                spellCheck={false}
+                placeholder="ここにドロップするか、貼り付けます"
+                aria-invalid={Boolean(envError) || undefined}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  const file = event.dataTransfer.files[0]
+                  if (file) file.text().then((text) => update({ envText: text })).catch(() => undefined)
+                }}
+                onChange={(event) => update({ envText: event.target.value })}
+                className={cn(textareaClass, envError && 'border-danger focus:border-danger')}
+              />
+              {envError ? (
+                <FieldError>{envError}</FieldError>
+              ) : (
+                <FieldHint>「名前=値」の形で、1 行に 1 つ書きます。</FieldHint>
+              )}
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    /* 5. 設定ファイル */
+    if (questionStep === 4) {
+      return (
+        <div className="space-y-3">
+          <p className="text-[13px] leading-relaxed text-muted-foreground">
+            コードを変えずに差し替えたいファイルです。指定した場所に置きます。秘密の値は .env に入れてください。
+          </p>
+          <div role="radiogroup" aria-label="設定ファイルはあるか" className="space-y-1.5">
+            <RadioCard
+              checked={draft.configChoice === 'none'}
+              onSelect={() => update({ configChoice: 'none' })}
+              title="ありません"
+              description="このまま進めます。"
+            />
+            <RadioCard
+              checked={draft.configChoice === 'yes'}
+              onSelect={() =>
+                update({
+                  configChoice: 'yes',
+                  configFiles: draft.configFiles.length > 0 ? draft.configFiles : [{ path: '', content: '' }],
+                })
+              }
+              title="あります"
+              description="config.yaml などを置きます。"
+            />
+          </div>
+          {draft.configChoice === 'yes' && (
+            <div className="space-y-2.5">
+              {draft.configFiles.map((file, index) => {
+                const error = fileError(file, index)
+                return (
+                  <div key={index} className="rounded-xl border border-line bg-inset/60 p-2.5">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <p className="text-[11.5px] font-medium text-muted-foreground">{index + 1} つ目のファイル</p>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className="text-danger hover:bg-danger-soft hover:text-danger"
+                        onClick={() => update({ configFiles: draft.configFiles.filter((_, i) => i !== index) })}
+                      >
+                        <X className="size-3.5" aria-hidden />
+                        このファイルを外す
+                      </Button>
+                    </div>
+                    <div className="space-y-2">
+                      <div>
+                        <label htmlFor={`wizard-file-path-${index}`} className="mb-1 block text-[12px] font-medium text-foreground">
+                          置き場所(アプリの中のパス)
+                        </label>
+                        <input
+                          id={`wizard-file-path-${index}`}
+                          value={file.path}
+                          spellCheck={false}
+                          placeholder="/app/config.yaml"
+                          aria-invalid={Boolean(error) || undefined}
+                          onChange={(event) =>
+                            update({
+                              configFiles: draft.configFiles.map((item, i) =>
+                                i === index ? { ...item, path: event.target.value } : item,
+                              ),
+                            })
+                          }
+                          className={cn(inputClass, 'font-mono text-[12px]', error && 'border-danger focus:border-danger')}
+                        />
+                        {error && <FieldError>{error}</FieldError>}
+                      </div>
+                      <div>
+                        <label htmlFor={`wizard-file-content-${index}`} className="mb-1 block text-[12px] font-medium text-foreground">
+                          中身
+                        </label>
+                        <textarea
+                          id={`wizard-file-content-${index}`}
+                          value={file.content}
+                          rows={4}
+                          spellCheck={false}
+                          placeholder="貼り付けるか、ファイルをドロップします"
+                          onDragOver={(event) => event.preventDefault()}
+                          onDrop={(event) => {
+                            event.preventDefault()
+                            const dropped = event.dataTransfer.files[0]
+                            if (!dropped) return
+                            dropped
+                              .text()
+                              .then((text) =>
+                                update({
+                                  configFiles: draft.configFiles.map((item, i) =>
+                                    i === index ? { ...item, content: text } : item,
+                                  ),
+                                }),
+                              )
+                              .catch(() => undefined)
+                          }}
+                          onChange={(event) =>
+                            update({
+                              configFiles: draft.configFiles.map((item, i) =>
+                                i === index ? { ...item, content: event.target.value } : item,
+                              ),
+                            })
+                          }
+                          className={cn(textareaClass, 'resize-y')}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => update({ configFiles: [...draft.configFiles, { path: '', content: '' }] })}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                ファイルを追加する
+              </Button>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    /* 6. 外への公開 */
+    if (questionStep === 5) {
+      return (
+        <div className="space-y-3">
+          <div role="radiogroup" aria-label="外に公開するか" className="space-y-1.5">
+            <RadioCard
+              checked={draft.publish === true}
+              onSelect={() =>
+                update({
+                  publish: true,
+                  port: draft.portTouched ? draft.port : draft.method === 'dockerfile' ? exposePort : draft.port || '8000',
+                })
+              }
+              title="はい、公開します"
+              description="URL を知っている人が開けるように、ルートを作ります。"
+            />
+            <RadioCard
+              checked={draft.publish === false}
+              onSelect={() => update({ publish: false })}
+              title="いいえ"
+              description="公開 URL は作りません。"
+            />
+          </div>
+
+          {draft.publish === true && (
+            <div className="space-y-3 rounded-xl border border-line bg-inset/50 p-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex h-5 items-center rounded-md bg-kroute-soft px-1.5 font-mono text-[10.5px] font-semibold text-kroute">
+                  HTTP
+                </span>
+                <span className="text-[12px] text-muted-foreground">公開できるのは HTTP だけです。</span>
+              </div>
+
+              <div>
+                <label htmlFor="wizard-port" className="mb-1.5 block text-[12.5px] font-medium text-foreground">
+                  どのポートで待ち受けていますか?
+                </label>
+                <input
+                  id="wizard-port"
+                  value={draft.port}
+                  inputMode="numeric"
+                  aria-invalid={Boolean(portError) || undefined}
+                  onChange={(event) => update({ port: event.target.value, portTouched: true })}
+                  className={cn(
+                    inputClass,
+                    'w-[140px] font-mono text-[12.5px] tnum',
+                    portError && 'border-danger focus:border-danger',
+                  )}
+                />
+                {portError ? (
+                  <FieldError>{portError}</FieldError>
+                ) : (
+                  <FieldHint>
+                    {draft.method === 'dockerfile'
+                      ? 'Dockerfile の EXPOSE から入れています。'
+                      : '待ち受けている HTTP のポートです。分からなければ 8000 のままで大丈夫です。'}
+                  </FieldHint>
+                )}
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-[12.5px] font-medium text-foreground">公開 URL</p>
+                <div
+                  className={cn(
+                    'flex h-[34px] items-center rounded-lg border bg-surface px-2.5 text-[12.5px] focus-within:ring-2 focus-within:ring-accent/15',
+                    hostError ? 'border-danger' : 'border-line hover:border-line-strong focus-within:border-accent',
+                  )}
+                >
+                  <span className="shrink-0 font-mono text-muted-foreground select-none">https://</span>
+                  <input
+                    value={draft.hostName}
+                    onChange={(event) => update({ hostName: event.target.value })}
+                    aria-label="公開 URL の名前"
+                    aria-invalid={Boolean(hostError) || undefined}
+                    spellCheck={false}
+                    autoComplete="off"
+                    className="min-w-0 flex-1 bg-transparent px-0.5 font-mono text-[12.5px] text-foreground outline-none"
+                  />
+                  <span className="shrink-0 font-mono text-muted-foreground select-none">-run.{DOMAIN_SUFFIX}</span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                  <p className="text-[12px] text-muted-foreground">
+                    できあがる URL:{' '}
+                    <Mono className="text-foreground">https://{hostName || '…'}-run.{DOMAIN_SUFFIX}</Mono>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => update({ hostName: `app-${randomSuffix(6)}` })}
+                    className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-accent hover:underline"
+                  >
+                    <RefreshCw className="size-3" aria-hidden />
+                    別のランダムな名前にする
+                  </button>
+                </div>
+                {hostError && <FieldError>{hostError}</FieldError>}
+              </div>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    /* 7. 内部の通信 */
+    if (questionStep === 6) {
+      return (
+        <div className="space-y-3">
+          <div role="radiogroup" aria-label="同じプロジェクトのワークロードから通信するか" className="space-y-1.5">
+            <RadioCard
+              checked={draft.exposeService === false}
+              onSelect={() => update({ exposeService: false })}
+              title="いいえ"
+              description="ほかのワークロードからは呼びません。"
+            />
+            <RadioCard
+              checked={draft.exposeService === true}
+              onSelect={() => update({ exposeService: true })}
+              title="はい"
+              description="ほかのワークロードから呼べるように、サービスを作ります。"
+            />
+          </div>
+
+          {draft.exposeService === true && (
+            <div className="grid gap-3 rounded-xl border border-line bg-inset/50 p-3.5 sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 text-[12.5px] font-medium text-foreground">通信の種類</p>
+                <Segmented
+                  ariaLabel="通信の種類"
+                  value={draft.serviceProtocol}
+                  onChange={(value) => update({ serviceProtocol: value })}
+                  options={[
+                    { value: 'tcp', label: 'TCP' },
+                    { value: 'udp', label: 'UDP' },
+                  ]}
+                />
+              </div>
+              <div>
+                <label htmlFor="wizard-service-port" className="mb-1.5 block text-[12.5px] font-medium text-foreground">
+                  ポート
+                </label>
+                <input
+                  id="wizard-service-port"
+                  value={draft.servicePort}
+                  inputMode="numeric"
+                  aria-invalid={Boolean(servicePortError) || undefined}
+                  onChange={(event) => update({ servicePort: event.target.value })}
+                  className={cn(
+                    inputClass,
+                    'w-[140px] font-mono text-[12.5px] tnum',
+                    servicePortError && 'border-danger focus:border-danger',
+                  )}
+                />
+                {servicePortError && <FieldError>{servicePortError}</FieldError>}
+              </div>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    /* 8. データ */
+    if (questionStep === 7) {
+      return (
+        <div className="space-y-3">
+          <div role="radiogroup" aria-label="データを残すか" className="space-y-1.5">
+            <RadioCard
+              checked={draft.persistData === false}
+              onSelect={() => update({ persistData: false })}
+              title="いいえ"
+              description="起動し直すと、アプリの中に書いたファイルは消えます。"
+            />
+            <RadioCard
+              checked={draft.persistData === true}
+              onSelect={() => update({ persistData: true, count: 1 })}
+              title="はい、残します"
+              description="投稿や画像などを、消えないようにします。"
+            />
+          </div>
+
+          {draft.persistData === true && (
+            <div className="space-y-2.5 rounded-xl border border-line bg-inset/50 p-3.5">
+              <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+                アプリがデータを保存するフォルダパスを入れてください。絶対パス(/ で始まるパス)をおすすめします。
+              </p>
+              {draft.mounts.map((mount, index) => {
+                const error = mountError(mount)
+                return (
+                  <div key={index} className="rounded-lg border border-line bg-surface px-2.5 py-2">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div>
+                        <label htmlFor={`wizard-mount-size-${index}`} className="mb-1 block text-[11.5px] text-muted-foreground">
+                          容量(MB)
+                        </label>
+                        <input
+                          id={`wizard-mount-size-${index}`}
+                          value={mount.size_mb}
+                          inputMode="numeric"
+                          onChange={(event) =>
+                            update({
+                              mounts: draft.mounts.map((item, i) =>
+                                i === index ? { ...item, size_mb: event.target.value } : item,
+                              ),
+                            })
+                          }
+                          className={cn(inputClass, 'h-8 w-[104px] font-mono text-[12px] tnum')}
+                        />
+                      </div>
+                      <ArrowRight className="mb-2 size-3.5 shrink-0 text-faint" aria-hidden />
+                      <div className="min-w-[160px] flex-1">
+                        <label htmlFor={`wizard-mount-path-${index}`} className="mb-1 block text-[11.5px] text-muted-foreground">
+                          マウントするパス
+                        </label>
+                        <input
+                          id={`wizard-mount-path-${index}`}
+                          value={mount.path}
+                          spellCheck={false}
+                          placeholder="/app/data"
+                          onChange={(event) =>
+                            update({
+                              mounts: draft.mounts.map((item, i) =>
+                                i === index ? { ...item, path: event.target.value } : item,
+                              ),
+                            })
+                          }
+                          className={cn(inputClass, 'h-8 font-mono text-[12px]')}
+                        />
+                      </div>
+                      {draft.mounts.length >= 2 && (
+                        <button
+                          type="button"
+                          aria-label={`${index + 1} 行目のマウントを外す`}
+                          onClick={() => update({ mounts: draft.mounts.filter((_, i) => i !== index) })}
+                          className="mb-0.5 grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-danger-soft hover:text-danger"
+                        >
+                          <X className="size-3.5" aria-hidden />
+                        </button>
+                      )}
+                    </div>
+                    {error && <FieldError>{error}</FieldError>}
+                  </div>
+                )
+              })}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => update({ mounts: [...draft.mounts, { size_mb: '1024', path: '' }] })}
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  行を追加する
+                </Button>
+                <Select
+                  aria-label="よく使う容量から選ぶ"
+                  value=""
+                  onChange={(event) => {
+                    if (!event.target.value) return
+                    const lastIndex = draft.mounts.length - 1
+                    update({
+                      mounts: draft.mounts.map((item, i) =>
+                        i === lastIndex ? { ...item, size_mb: event.target.value } : item,
+                      ),
+                    })
+                  }}
+                  className="w-[156px] [&>select]:h-7 [&>select]:text-[12px]"
+                >
+                  <option value="">よく使う容量を入れる…</option>
+                  {CAPACITY_OPTIONS.map((size) => (
+                    <option key={size} value={String(size)}>
+                      {size.toLocaleString('ja-JP')} MB
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+          )}
+
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
+            データベースは、別のワークロードとして、あとからテンプレートで追加します。
+          </p>
+        </div>
+      )
+    }
+
+    /* 9. どう動かすか */
+    if (questionStep === 8) {
+      return (
+        <div className="space-y-4">
+          <div>
+            <p className="mb-1.5 text-[12.5px] font-medium text-foreground">ビルドの後、どうしますか?</p>
+            <div role="radiogroup" aria-label="ビルドの後どうするか" className="space-y-1.5">
+              <RadioCard
+                checked={draft.runMode === 'workload'}
+                onSelect={() => update({ runMode: 'workload', count: draft.persistData ? 1 : draft.count || 1 })}
+                title="起動する"
+                description="ワークロードとして、動かし続けます。"
+              />
+              <RadioCard
+                checked={draft.runMode === 'job'}
+                onSelect={() => update({ runMode: 'job' })}
+                title="ジョブにする"
+                description="押したときに 1 回動かします。予定は、ジョブの画面で決められます。"
+              />
+              <RadioCard
+                checked={draft.runMode === 'spec'}
+                onSelect={() => update({ runMode: 'spec' })}
+                title="spec を保存するだけ"
+                description="あとで、spec の画面から起動します。"
+              />
+            </div>
+          </div>
+
+          {draft.runMode === 'job' && (
+            <div>
+              <label htmlFor="wizard-job-command" className="mb-1.5 block text-[12.5px] font-medium text-foreground">
+                実行するコマンド
+              </label>
+              <input
+                id="wizard-job-command"
+                value={draft.jobCommand}
+                spellCheck={false}
+                placeholder="python send_digest.py"
+                onChange={(event) => update({ jobCommand: event.target.value })}
+                className={cn(inputClass, 'font-mono text-[12.5px]')}
+              />
+            </div>
+          )}
+
+          {draft.runMode !== null && (
+            <>
+              <div>
+                <p className="mb-2 text-[12.5px] font-medium text-foreground">1 台の CPU とメモリ</p>
+                <SizePicker
+                  value={{ cpu: draft.cpu, memory_mb: draft.memoryMb }}
+                  onChange={(size) => update({ cpu: size.cpu, memoryMb: size.memory_mb })}
+                />
+              </div>
+
+              {draft.runMode === 'workload' && (
+                <div>
+                  <p className="mb-1.5 text-[12.5px] font-medium text-foreground">台数</p>
+                  <ReplicaPicker
+                    value={replicas}
+                    onChange={(count) => update({ count })}
+                    min={1}
+                    max={draft.persistData ? 1 : 5}
+                    disabled={Boolean(draft.persistData)}
+                  />
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+                    {draft.persistData
+                      ? 'データを残すワークロードは、1 台で動かします。'
+                      : '2 台以上にすると、1 台が止まっても開けます。同じものが並んで動くので、台数の分だけ CPU とメモリを使います。'}
+                  </p>
+                </div>
+              )}
+
+              <div
+                className={cn(
+                  'rounded-xl border px-3 py-2.5 text-[12px]',
+                  overLimit ? 'border-danger-border bg-danger-soft/50' : 'border-line bg-inset',
+                )}
+              >
+                <p className={overLimit ? 'text-danger' : 'text-muted-foreground'}>
+                  合わせて <span className="font-medium text-foreground tnum">{formatCpu(Math.round(requestCpu * 100) / 100)} コア</span>・
+                  <span className="font-medium text-foreground tnum">{requestMem.toLocaleString('ja-JP')} MB</span> を使います。
+                  使える残りは{' '}
+                  <span className="tnum">
+                    {formatCpu(Math.max(0, Math.round((remainingCpuBefore - requestCpu) * 100) / 100))} コア
+                  </span>
+                  ・
+                  <span className="tnum">{Math.max(0, remainingMemBefore - requestMem).toLocaleString('ja-JP')} MB</span> です。
+                </p>
+                {overLimit && (
+                  <p role="alert" className="mt-1.5 font-medium text-danger">
+                    CPU(とメモリ)が、使える残りを超えます。小さくするか、使っていないワークロードを止めてください。
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )
+    }
+
+    /* 10. 確認 */
+    const rows: { label: string; value: React.ReactNode; step: number }[] = [
+      { label: 'リポジトリ', value: `${draft.repoName}(${draft.branch})`, step: 0 },
+      { label: 'フォルダ', value: folderLabel(draft.folderPath), step: 1 },
+      { label: '組み立て方', value: draft.method === 'dockerfile' ? 'Dockerfile を使う' : 'おまかせ(Railpack)', step: 2 },
+      {
+        label: '.env',
+        value: draft.envChoice === 'yes' ? `${draft.envText.split('\n').filter((line) => line.trim() !== '').length} 件` : 'なし',
+        step: 3,
+      },
+      {
+        label: '設定ファイル',
+        value: draft.configChoice === 'yes' ? `${draft.configFiles.length} 件` : 'なし',
+        step: 4,
+      },
+      {
+        label: '外への公開',
+        value:
+          draft.publish === true
+            ? `https://${hostName}-run.${DOMAIN_SUFFIX}(HTTP・ポート ${draft.port})`
+            : '公開しない',
+        step: 5,
+      },
+      {
+        label: '内部の通信',
+        value: draft.exposeService === true ? `${draft.serviceProtocol.toUpperCase()}・ポート ${draft.servicePort}` : 'なし',
+        step: 6,
+      },
+      {
+        label: 'データ',
+        value:
+          draft.persistData === true
+            ? draft.mounts.map((mount) => `${mount.size_mb} MB → ${mount.path}`).join('、')
+            : 'なし',
+        step: 7,
+      },
+      {
+        label: 'ビルドの後',
+        value:
+          draft.runMode === 'job'
+            ? `ジョブにする(${draft.jobCommand})`
+            : draft.runMode === 'spec'
+              ? 'spec を保存するだけ'
+              : `起動する(${replicas} 台)`,
+        step: 8,
+      },
+    ]
+
+    return (
+      <div className="space-y-3">
+        <div>
+          <label htmlFor="wizard-name" className="mb-1.5 block text-[12.5px] font-medium text-foreground">
+            ワークロードの名前
+          </label>
+          <input
+            id="wizard-name"
+            value={draft.workloadName}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder="attendance-web"
+            aria-invalid={Boolean(trimmedName !== '' && nameError) || undefined}
+            onChange={(event) => update({ workloadName: event.target.value })}
+            className={cn(
+              inputClass,
+              'max-w-sm font-mono text-[12.5px]',
+              trimmedName !== '' && nameError && 'border-danger focus:border-danger',
+            )}
+          />
+          {trimmedName !== '' && nameError ? (
+            <FieldError>{nameError}</FieldError>
+          ) : (
+            <FieldHint>小文字の英字で始めて、英数字とハイフンで入れてください。</FieldHint>
+          )}
+        </div>
+
+        <div className="relative scroll-thin overflow-x-auto rounded-card border border-line">
+          <table className="w-full min-w-[520px] text-left text-[12.5px]">
+            <thead className="bg-inset/70 text-[11.5px] text-muted-foreground">
+              <tr>
+                <th scope="col" className="w-[108px] px-3 py-2 font-medium">項目</th>
+                <th scope="col" className="px-3 py-2 font-medium">内容</th>
+                <th scope="col" className="w-[64px] px-3 py-2 font-medium">
+                  <span className="sr-only">直す</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((row) => (
+                <tr key={row.label}>
+                  <th scope="row" className="px-3 py-2 text-left font-medium text-muted-foreground">
+                    {row.label}
+                  </th>
+                  <td className="px-3 py-2 break-words text-foreground">{row.value}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => goTo(row.step)}
+                      aria-label={`${row.label} を直す`}
+                      className="text-[12px] font-medium text-accent underline-offset-4 hover:underline"
+                    >
+                      直す
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <Callout tone="info">
+          この内容で、スペックの最初の版(v1)を作ります。GitHub のリポジトリには自動更新用のファイルを 1 つ追加します。
+        </Callout>
+
+        {submitError && (
+          <p role="alert" className="rounded-lg border border-danger-border bg-danger-soft/60 px-3 py-2 text-[12.5px] font-medium text-danger">
+            {submitError}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  /* -------------------------- 画面 -------------------------- */
+
+  return (
+    <div className="mx-auto max-w-[980px] px-4 py-5 lg:px-6">
+      <h1 className="mb-2 text-[20px] leading-tight font-semibold tracking-tight text-foreground">ワークロードを追加する</h1>
+      {rail}
+
+      {noticeText && (
+        <div
+          role="status"
+          className={cn(
+            'mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] leading-relaxed',
+            returnNotice === 'connected'
+              ? 'border-success/25 bg-success-soft/70 text-foreground'
+              : 'border-danger-border bg-danger-soft/70 text-foreground',
+          )}
+        >
+          {returnNotice === 'connected' ? (
+            <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />
+          ) : (
+            <X className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden />
+          )}
+          <span>{noticeText}</span>
+        </div>
+      )}
+
+      <section className="mt-3 rounded-card border border-line bg-surface shadow-card">
+        <div className="px-4 pt-4 pb-5 sm:px-6">
+          <p className="text-[11.5px] font-medium text-muted-foreground tnum">質問 {questionStep + 1} / 10</p>
+          <h2 className="mt-1 text-[18px] leading-snug font-semibold tracking-tight text-balance">
+            {QUESTION_TITLES[questionStep]}
+            {QUESTION_TERMS[questionStep].length > 0 && (
+              <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle text-[12px] font-normal">
+                {QUESTION_TERMS[questionStep].map((term) => (
+                  <TermLink key={term} term={term} />
+                ))}
+              </span>
+            )}
+          </h2>
+
+          <div className="mt-4">{renderQuestion()}</div>
+        </div>
+
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-b-card border-t border-line bg-surface/96 px-4 py-3 backdrop-blur sm:px-5">
+          {questionStep === 0 ? (
+            <Link href={`/projects/${projectId}/add`} className={buttonClass('outline', 'md')}>
+              戻る
+            </Link>
+          ) : (
+            <Button variant="outline" size="md" onClick={() => goTo(questionStep - 1)}>
+              戻る
+            </Button>
+          )}
+          <div className="flex items-center gap-2">
+            {!canNext && (
+              <span className="hidden text-[11.5px] text-muted-foreground sm:inline" aria-live="polite">
+                答えを入れると次へ進めます
+              </span>
+            )}
+            <Button variant="primary" size="md" onClick={goNext} disabled={!canNext}>
+              {questionStep === 9 ? 'この内容で追加する' : '次へ'}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <p className="mt-3 text-[11.5px] text-muted-foreground">
+        入力は自動で下書きに保存されます。閉じても「続きから」で、同じ問いに戻れます。
+      </p>
+
+      <ConfirmDialog
+        open={disconnectOpen}
+        onOpenChange={setDisconnectOpen}
+        title="GitHub との接続を解除しますか?"
+        confirmLabel="解除する"
+        onConfirm={() => {
+          setGithubState('disconnected')
+          setReturnNotice(null)
+          update({ repoName: '', branch: '', folderPath: null, method: null })
+        }}
+      >
+        作ったワークロードは、そのまま動き続けます。自動更新は、つなぎ直すまで止まります。
+      </ConfirmDialog>
+    </div>
+  )
+}
