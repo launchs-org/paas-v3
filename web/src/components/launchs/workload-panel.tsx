@@ -15,13 +15,18 @@ import {
 } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useRouter } from '@/lib/router'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
+import { api, ApiError, errorText } from '@/api/client'
+import { githubApi } from '@/api/github'
+import { useRefresh } from '@/api/hooks'
+import type { Mount, Port, Workload, WorkloadStatus } from '@/api/types'
+import { workloadApi, type EnvRow, type FileRow, type WorkloadChange, type WorkloadDetail } from '@/api/workload'
+import { dateTime } from '@/lib/format'
 import {
   CopyButton,
   DiffBar,
   Field,
   ReplicaPicker,
-  Segmented,
   Select,
   SizePicker,
   TermLink,
@@ -33,8 +38,6 @@ import { LogViewer } from '@/components/launchs/log-viewer'
 import { MetricsPanel } from '@/components/launchs/metrics'
 import { Callout, FieldError, Mono, StatusMark, inputClass, textareaClass } from '@/components/launchs/ui'
 import { Button, buttonClass } from '@/components/ui/button'
-import { logs, routes, specs, volumes } from '@/lib/mock'
-import type { EnvRow, FileRow, Mount, Port, WorkloadDetail, WorkloadStatus } from '@/lib/types'
 import { cn, formatSize } from '@/lib/utils'
 
 export type PanelTab = 'overview' | 'run' | 'mounts' | 'files' | 'services' | 'metrics' | 'logs' | 'scaling' | 'versions'
@@ -64,6 +67,25 @@ interface DraftState {
   files: FileRow[]
   mounts: Mount[]
   ports: Port[]
+}
+
+/** 変えた項目だけを、API の形にする。値を変えていない env とファイルは、値を省いて今の値を残す */
+function changeOf(base: DraftState, draft: DraftState): WorkloadChange {
+  const words = (text: string) => text.split(/\s+/).filter(Boolean)
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  const change: WorkloadChange = {}
+  if (draft.cpu !== base.cpu) change.cpu = draft.cpu
+  if (draft.memory_mb !== base.memory_mb) change.memory_mb = draft.memory_mb
+  if (draft.command !== base.command) change.command = words(draft.command)
+  if (draft.args !== base.args) change.args = words(draft.args)
+  if (!same(draft.envs, base.envs)) {
+    change.env = draft.envs.map((env) => (base.envs.some((b) => b.name === env.name && b.value === env.value) ? { name: env.name } : { name: env.name, value: env.value }))
+  }
+  if (!same(draft.files, base.files)) {
+    change.files = draft.files.map((file) => (base.files.some((b) => b.path === file.path && b.content === file.content) ? { path: file.path } : { path: file.path, content: file.content }))
+  }
+  if (!same(draft.ports, base.ports)) change.ports = draft.ports
+  return change
 }
 
 function toDraft(workload: WorkloadDetail): DraftState {
@@ -103,15 +125,12 @@ export function WorkloadPanel({
   initialTab?: PanelTab
 }) {
   const router = useRouter()
+  const refresh = useRefresh(projectId)
+  const actions = workloadApi(projectId, workload.id)
   const [tab, setTab] = useState<PanelTab>(initialTab)
-  const [status, setStatus] = useState<WorkloadStatus>(workload.status)
-  const [base, setBase] = useState<DraftState>(() => toDraft(workload))
-  const [draft, setDraft] = useState<DraftState>(() => toDraft(workload))
-  const [appliedVersion, setAppliedVersion] = useState(workload.spec_version)
-  const [reflectedAt, setReflectedAt] = useState(workload.last_reflected_at)
-  const [autoUpdate, setAutoUpdate] = useState(workload.github?.auto_update ?? false)
-  const [databaseLinks, setDatabaseLinks] = useState<string[]>(workload.database_links)
-  const [logSource, setLogSource] = useState('all')
+  // 直している内容。触っていない間は null で、サーバーの今の値をそのまま出す(読み直しで入力が消えないように)。
+  const [edited, setEdited] = useState<DraftState | null>(null)
+  const [picked, setPicked] = useState<number | null>(null)
 
   const [stopOpen, setStopOpen] = useState(false)
   const [restartOpen, setRestartOpen] = useState(false)
@@ -121,26 +140,35 @@ export function WorkloadPanel({
   const [gitUnlinkOpen, setGitUnlinkOpen] = useState(false)
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
   const [portsTouched, setPortsTouched] = useState(false)
-  const [scalingCount, setScalingCount] = useState(workload.count)
 
-  useEffect(() => {
-    setStatus(workload.status)
-    setBase(toDraft(workload))
-    setDraft(toDraft(workload))
-    setAppliedVersion(workload.spec_version)
-    setReflectedAt(workload.last_reflected_at)
-    setAutoUpdate(workload.github?.auto_update ?? false)
-    setDatabaseLinks(workload.database_links)
-    setScalingCount(workload.count)
-    setPortsTouched(false)
-  }, [workload])
+  const base = toDraft(workload)
+  const draft = edited ?? base
+  const setDraft = (change: (current: DraftState) => DraftState) => setEdited((current) => change(current ?? base))
+  const scalingCount = picked ?? workload.count
+  const setScalingCount = (count: number) => setPicked(count)
+  const status = workload.status
+  const appliedVersion = workload.spec_version
+  const reflectedAt = workload.last_reflected_at ? dateTime(workload.last_reflected_at) : null
+  const autoUpdate = workload.github?.auto_update ?? false
+  const allVolumes = workload.volumes.map((volume) => volume.name)
 
-  const pageHref = `/projects/${projectId}/workloads/${workload.id}`
-  const allVolumes = useMemo(() => volumes.map((volume) => volume.name), [])
+  /** 操作を送って、結果を窓で知らせる */
+  async function run(action: () => Promise<unknown>, done?: { title: string; body: string }) {
+    try {
+      await action()
+      await refresh()
+      if (done) setNotice(done)
+      return true
+    } catch (caught) {
+      await refresh()
+      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+      return false
+    }
+  }
 
   /* -------------------------- 差分 -------------------------- */
 
-  const diffRows = useMemo<DiffRow[]>(() => {
+  const diffRows = ((): DiffRow[] => {
     const rows: DiffRow[] = []
     if (draft.cpu !== base.cpu || draft.memory_mb !== base.memory_mb) {
       rows.push({ kind: 'changed', text: `大きさを ${formatSize(draft.cpu, draft.memory_mb)} に変更` })
@@ -200,7 +228,7 @@ export function WorkloadPanel({
     })
 
     return rows
-  }, [draft, base])
+  })()
 
   const portError = (port: Port, index: number): string => {
     const name = port.name.trim()
@@ -212,42 +240,47 @@ export function WorkloadPanel({
   }
   const hasPortError = draft.ports.some((port, index) => portError(port, index) !== '')
 
-  const otherWorkloads = useMemo(() => {
-    const spec = specs.find((item) => item.id === workload.spec_id)
-    if (!spec) return []
-    return spec.workloads.filter((item) => item.id !== workload.id && item.follow).map((item) => item.name)
-  }, [workload.id, workload.spec_id])
+  // 自動の入れ替えを止めているもの(古い版に戻した)は、このワークロードだけを直す。
+  const follows = workload.spec?.workloads.find((used) => used.id === workload.id)?.follow ?? false
+  const otherWorkloads = follows ? (workload.spec?.workloads ?? []).filter((used) => used.id !== workload.id && used.follow).map((used) => used.name) : []
 
-  const routeHits = useMemo(
-    () =>
-      routes.flatMap((route) =>
-        route.paths
-          .filter((path) => path.workload_id === workload.id)
-          .map((path) => ({
-            host: route.alias ?? route.host,
-            url: route.alias_url ?? route.url,
-            path: path.path,
-            port: path.port,
-          })),
-      ),
-    [workload.id],
+  const routeHits = workload.routes.flatMap((route) =>
+    route.paths
+      .filter((path) => path.workload_id === workload.id)
+      .map((path) => ({ host: route.alias || route.host, url: route.alias_url || route.url, path: path.path, port: path.port })),
   )
 
   function discard() {
-    setDraft(base)
+    setEdited(null)
     setPortsTouched(false)
   }
 
-  function applyDraft() {
-    setBase(draft)
-    setAppliedVersion((value) => value + 1)
-    setReflectedAt('たった今')
+  /** 直した項目だけを送る。spec を追っているワークロードは spec を直す(同じ spec を使うものにも反映される) */
+  async function applyDraft() {
     setApplyOpen(false)
-    setPortsTouched(false)
-    setNotice({
-      title: '反映しました',
-      body: '新しいバージョンとして反映しました。コンテナの入れ替えが終わると、状態の表示が新しいものに切り替わります。前のバージョンには、更新履歴のタブから戻せます。',
-    })
+    const ok = await run(async () => {
+      const change = changeOf(base, draft)
+      if (Object.keys(change).length > 0) {
+        if (workload.spec && follows) {
+          const result = await api.patch<{ failed: string[] }>(`/projects/${projectId}/specs/${workload.spec.id}`, change)
+          if (result.failed.length > 0) throw new ApiError(409, 'apply_failed', `次のワークロードは入れ替えられませんでした: ${result.failed.join('、')}`)
+        } else {
+          await actions.update(change)
+        }
+      }
+      for (const mount of base.mounts) {
+        if (!draft.mounts.some((next) => next.volume === mount.volume && next.path === mount.path)) await actions.unmount(mount.volume)
+      }
+      for (const mount of draft.mounts) {
+        if (!base.mounts.some((before) => before.volume === mount.volume && before.path === mount.path)) await actions.mount(mount.volume, mount.path)
+      }
+      if (draft.count !== base.count) await actions.scale(draft.count)
+    }, { title: '反映しました', body: 'コンテナの入れ替えが終わると、状態の表示が切り替わります。前の版には、更新履歴のタブから戻せます。' })
+    if (ok) {
+      setEdited(null)
+      setPicked(null)
+      setPortsTouched(false)
+    }
   }
 
   const diffBar = (className?: string) =>
@@ -404,19 +437,17 @@ export function WorkloadPanel({
                 {autoUpdate ? '新しい版を作って自動で入れ替わります。' : 'いまは自動では入れ替えません。'}
               </p>
               <p className="mt-1 text-[12px] text-muted-foreground">
-                反映した commit: <Mono>{workload.github.commit}</Mono>
+                反映した commit: <Mono>{workload.github.commit || 'まだありません'}</Mono>
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Button
                   variant="outline"
                   size="xs"
                   onClick={() => {
-                    setAutoUpdate((value) => !value)
-                    setNotice({
+                    const link = workload.github!
+                    void run(() => githubApi.setAutoUpdate(projectId, link.id, !autoUpdate), {
                       title: autoUpdate ? '自動更新を止めました' : '自動更新を始めました',
-                      body: autoUpdate
-                        ? 'これから push しても、自動では入れ替わりません。'
-                        : 'これから push するたびに、新しい版に入れ替わります。',
+                      body: autoUpdate ? 'これから push しても、自動では入れ替わりません。' : 'これから push するたびに、新しい版に入れ替わります。',
                     })
                   }}
                 >
@@ -449,7 +480,7 @@ export function WorkloadPanel({
               <span className="ml-1.5 text-[11.5px] text-success">反映中</span>
               {diffRows.length > 0 && <span className="ml-1.5 text-[11.5px] text-warning">未反映の変更あり</span>}
             </ItemList>
-            <ItemList label="作成">{workload.created_at}</ItemList>
+            <ItemList label="作成">{dateTime(workload.created_at)}</ItemList>
             <ItemList label="最後に反映した日時">{reflectedAt ?? 'まだありません'}</ItemList>
             <ItemList label="環境変数">
               <span className="tnum">{draft.envs.length} 件</span>
@@ -461,12 +492,13 @@ export function WorkloadPanel({
               <Mono className="break-all">{workload.internal_address}</Mono>
             </ItemList>
             <ItemList label="spec" className="col-span-2">
-              <Link
-                href={`/projects/${projectId}/specs`}
-                className="font-mono text-[12px] text-accent underline-offset-4 hover:underline"
-              >
-                {workload.spec_id}
-              </Link>
+              {workload.spec ? (
+                <Link href={`/projects/${projectId}/specs`} className="font-mono text-[12px] text-accent underline-offset-4 hover:underline">
+                  {workload.spec.name}
+                </Link>
+              ) : (
+                <span className="text-muted-foreground">使っていません</span>
+              )}
             </ItemList>
           </dl>
         </Section>
@@ -482,8 +514,7 @@ export function WorkloadPanel({
         {diffBar()}
         <Section title="環境変数">
           <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">
-            <TermLink term="環境変数">環境変数</TermLink>は、アプリに外から渡す名前と値の組です。パスワードなどは
-            <TermLink term="秘密の値">秘密の値</TermLink>にして、画面に中身が出ないようにします。
+            <TermLink term="環境変数">環境変数</TermLink>は、アプリに外から渡す名前と値の組です。保存した値は、このプロジェクトの持ち主だけが読めます。
           </p>
           {draft.envs.length > 0 && (
             <div className="mb-1.5 flex items-center gap-2 px-2.5 text-[11px] text-muted-foreground">
@@ -687,19 +718,6 @@ export function WorkloadPanel({
                     />
                   </div>
                   <div className="flex items-center gap-1.5 self-end">
-                    <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                      <Toggle
-                        checked={file.secret}
-                        label={`${file.path} を秘密の値にする`}
-                        onChange={(secret) =>
-                          setDraft((d) => ({
-                            ...d,
-                            files: d.files.map((f, i) => (i === index ? { ...f, secret } : f)),
-                          }))
-                        }
-                      />
-                      秘密の値
-                    </label>
                     <Button
                       variant="ghost"
                       size="xs"
@@ -754,8 +772,16 @@ export function WorkloadPanel({
   /* -------------------------- サービス -------------------------- */
 
   function renderServices() {
-    // データベースのワークロードは、この画面では独立して扱えないため、つながり先の候補は名前で持つ
-    const databaseCandidates = ['attendance-db']
+    const linkedHost = draft.envs.find((env) => env.name === 'DATABASE_HOST')?.value
+    const connect = (database: Workload) =>
+      setDraft((d) => ({
+        ...d,
+        envs: [
+          ...d.envs.filter((env) => env.name !== 'DATABASE_HOST' && env.name !== 'DATABASE_PORT'),
+          { name: 'DATABASE_HOST', value: database.name, secret: false },
+          { name: 'DATABASE_PORT', value: String(database.ports[0]?.port ?? ''), secret: false },
+        ],
+      }))
     return (
       <div className="space-y-5">
         {diffBar()}
@@ -875,34 +901,27 @@ export function WorkloadPanel({
         </Section>
 
         <Section title="データベースにつなぐ">
-          {databaseCandidates.length === 0 ? (
+          {workload.databases.length === 0 ? (
             <Link href={`/projects/${projectId}/add`} className={buttonClass('outline', 'sm')}>
               データベースを追加する
             </Link>
           ) : (
             <ul className="space-y-1.5">
-              {databaseCandidates.map((name) => {
-                const linked = databaseLinks.includes(name)
-                return (
-                  <li key={name} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-inset/60 px-2.5 py-1.5">
-                    <Mono className="min-w-0 truncate">{name}</Mono>
-                    {linked ? (
-                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-success">
-                        <Check className="size-3.5" aria-hidden />
-                        つながっています
-                      </span>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setDatabaseLinks((current) => [...current, name])}
-                      >
-                        つなぐ
-                      </Button>
-                    )}
-                  </li>
-                )
-              })}
+              {workload.databases.map((database) => (
+                <li key={database.id} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-inset/60 px-2.5 py-1.5">
+                  <Mono className="min-w-0 truncate">{database.name}</Mono>
+                  {linkedHost === database.name ? (
+                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-success">
+                      <Check className="size-3.5" aria-hidden />
+                      {workload.env.some((env) => env.name === 'DATABASE_HOST' && env.value === database.name) ? 'つながっています' : '反映するとつながります'}
+                    </span>
+                  ) : (
+                    <Button variant="outline" size="xs" onClick={() => connect(database)}>
+                      つなぐ
+                    </Button>
+                  )}
+                </li>
+              ))}
             </ul>
           )}
           <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
@@ -916,38 +935,7 @@ export function WorkloadPanel({
   /* -------------------------- ログ -------------------------- */
 
   function renderLogs() {
-    const containerNames = Array.from(new Set(workload.containers.map((container) => container.name)))
-    const workloadLogs = logs.filter((entry) => entry.workload_id === workload.id && (logSource === 'all' || entry.instance === logSource))
-    return (
-      <div className="space-y-2.5">
-        {containerNames.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11.5px] text-muted-foreground">コンテナ</span>
-            <Segmented
-              ariaLabel="ログを出すコンテナ"
-              size="xs"
-              value={logSource}
-              onChange={setLogSource}
-              options={[
-                { value: 'all', label: 'すべて' },
-                ...containerNames.map((name) => ({ value: name, label: name })),
-              ]}
-            />
-          </div>
-        )}
-        {workloadLogs.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-8 text-center text-[12.5px] text-muted-foreground">
-            まだログはありません。
-          </p>
-        ) : (
-          <LogViewer
-            entries={workloadLogs}
-            maxRows={2000}
-            sources={workloadLogs.length > 0 ? [{ id: workload.id, label: workload.name }] : undefined}
-          />
-        )}
-      </div>
-    )
+    return <LogViewer path={`/projects/${projectId}/workloads/${workload.id}/logs`} />
   }
 
   /* -------------------------- スケーリング -------------------------- */
@@ -964,14 +952,7 @@ export function WorkloadPanel({
               disabled={scalingCount === base.count}
               onClick={() => {
                 const next = scalingCount
-                setDraft((d) => ({ ...d, count: next }))
-                setBase((b) => ({ ...b, count: next }))
-                setAppliedVersion((v) => v + 1)
-                setReflectedAt('たった今')
-                setNotice({
-                  title: '台数を変えました',
-                  body: `台数を ${next} 台に変更しました。コンテナの入れ替えが終わると、状態の表示が切り替わります。`,
-                })
+                void run(() => actions.scale(next), { title: '台数を変えました', body: `台数を ${next} 台に変更しました。` }).then(() => setPicked(null))
               }}
             >
               台数を変える
@@ -992,15 +973,7 @@ export function WorkloadPanel({
             size="sm"
             className="mt-2.5"
             disabled={draft.cpu === base.cpu && draft.memory_mb === base.memory_mb}
-            onClick={() => {
-              setBase((b) => ({ ...b, cpu: draft.cpu, memory_mb: draft.memory_mb }))
-              setAppliedVersion((v) => v + 1)
-              setReflectedAt('たった今')
-              setNotice({
-                title: '大きさを変えました',
-                body: `大きさを ${formatSize(draft.cpu, draft.memory_mb)} に変更しました。コンテナの入れ替えが終わると、状態の表示が切り替わります。`,
-              })
-            }}
+            onClick={() => setApplyOpen(true)}
           >
             大きさを変える
           </Button>
@@ -1125,7 +1098,7 @@ export function WorkloadPanel({
                       </span>
                     )}
                   </span>
-                  <span className="text-[11.5px] text-muted-foreground tnum">{version.created_at}</span>
+                  <span className="text-[11.5px] text-muted-foreground tnum">{dateTime(version.created_at)}</span>
                 </div>
                 <p className="mt-1 font-mono text-[11.5px] text-muted-foreground break-all">{version.image}</p>
                 <p className="mt-1 text-[11.5px] text-muted-foreground tnum">{formatSize(version.cpu, version.memory_mb)}</p>
@@ -1162,7 +1135,7 @@ export function WorkloadPanel({
       {tab === 'mounts' && renderMounts()}
       {tab === 'files' && renderFiles()}
       {tab === 'services' && renderServices()}
-      {tab === 'metrics' && <MetricsPanel workloadId={workload.id} />}
+      {tab === 'metrics' && <MetricsPanel projectId={projectId} workloadId={workload.id} />}
       {tab === 'logs' && renderLogs()}
       {tab === 'scaling' && renderScaling()}
       {tab === 'versions' && renderVersions()}
@@ -1176,13 +1149,7 @@ export function WorkloadPanel({
         onOpenChange={setStopOpen}
         title={`${workload.name} を止めますか?`}
         confirmLabel="止める"
-        onConfirm={() => {
-          setStatus('stopped')
-          setNotice({
-            title: '止めました',
-            body: 'コンテナを止めました。もう一度始めるときは「もう一度始める」を押してください。データは残ります。',
-          })
-        }}
+        onConfirm={() => void run(actions.stop, { title: '止めています', body: 'もう一度始めるときは「もう一度始める」を押してください。データは残ります。' })}
       >
         止めると、公開 URL からは開けなくなり、動いていたコンテナは止まります。ボリュームの中身は残ります。
       </ConfirmDialog>
@@ -1193,12 +1160,7 @@ export function WorkloadPanel({
         title="起動し直しますか?"
         confirmLabel="起動し直す"
         tone="primary"
-        onConfirm={() =>
-          setNotice({
-            title: '起動し直しを始めました',
-            body: '同じ設定のまま、コンテナを 1 台ずつ入れ替えます。入れ替えの間も、残りの台で受け止めます。',
-          })
-        }
+        onConfirm={() => void run(actions.restart, { title: '起動し直しを始めました', body: '同じ設定のまま、コンテナを入れ替えます。' })}
       >
         同じ設定のまま、コンテナを新しいものに入れ替えます。少しの間、応答が遅くなることがあります。
       </ConfirmDialog>
@@ -1208,9 +1170,13 @@ export function WorkloadPanel({
         onOpenChange={setDeleteOpen}
         title="ワークロードを削除しますか?"
         confirmLabel="削除する"
-        onConfirm={() => {
-          router.push(`/projects/${projectId}/workloads`)
-        }}
+        onConfirm={() =>
+          void run(actions.remove).then((ok) => {
+            if (!ok) return
+            if (onClose) onClose()
+            else router.push(`/projects/${projectId}/workloads`)
+          })
+        }
       >
         <p>消えるもの:このワークロード、そのサービス、スペックの履歴。残るもの:ボリュームのデータ。</p>
         {workload.urls.length > 0 && (
@@ -1227,7 +1193,7 @@ export function WorkloadPanel({
         onConfirm={() => {
           if (tab === 'services') setPortsTouched(true)
           if (tab === 'services' && hasPortError) return
-          applyDraft()
+          void applyDraft()
         }}
       >
         <p>反映すると、新しいバージョン（v{appliedVersion + 1}）としてコンテナが入れ替わります。</p>
@@ -1263,12 +1229,9 @@ export function WorkloadPanel({
         confirmLabel="戻す"
         tone="primary"
         onConfirm={() => {
-          if (rollbackVersion !== null) setAppliedVersion(rollbackVersion)
-          setReflectedAt('たった今')
-          setNotice({
-            title: `v${rollbackVersion} に戻す準備をしました`,
-            body: 'その版の中身を新しい版として反映します。入れ替えが終わると、状態の表示が切り替わります。',
-          })
+          if (rollbackVersion === null) return
+          const version = rollbackVersion
+          void run(() => actions.rollback(version), { title: `v${version} に戻しています`, body: 'その版の中身を新しい版として反映します。' })
         }}
       >
         戻すと、いまの設定は新しい版として残ります。戻したあとも、もう一度前へ進められます。
@@ -1279,12 +1242,10 @@ export function WorkloadPanel({
         onOpenChange={setGitUnlinkOpen}
         title="GitHub との結び付きを解除しますか?"
         confirmLabel="解除する"
-        onConfirm={() =>
-          setNotice({
-            title: '結び付きを解除しました',
-            body: 'これから push しても、自動では入れ替わりません。ワークロードはそのまま動き続けます。',
-          })
-        }
+        onConfirm={() => {
+          const link = workload.github
+          if (link) void run(() => githubApi.unlink(projectId, link.id), { title: '結び付きを解除しました', body: 'ワークロードはそのまま動き続けます。' })
+        }}
       >
         解除すると、push しても自動で入れ替わらなくなります。ワークロードはそのまま動き続けます。
       </ConfirmDialog>
@@ -1321,10 +1282,7 @@ export function WorkloadPanel({
         <Button
           variant="outline"
           size="xs"
-          onClick={() => {
-            setStatus('running')
-            setNotice({ title: 'もう一度始めました', body: 'コンテナを起動しています。数秒で受け付けられるようになります。' })
-          }}
+          onClick={() => void run(actions.start, { title: 'もう一度始めました', body: 'コンテナを起動しています。' })}
         >
           もう一度始める
         </Button>
@@ -1446,7 +1404,6 @@ function EnvRowEditor({
 }) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(env.value)
-  const [secret, setSecret] = useState(env.secret)
 
   return (
     <li className={cn('rounded-xl border px-2.5 py-2', added ? 'border-success/30 bg-success-soft/40' : changed ? 'border-warning/30 bg-warning-soft/40' : 'border-line bg-surface')}>
@@ -1478,17 +1435,13 @@ function EnvRowEditor({
                 placeholder={env.secret ? '新しい値を入れてください' : ''}
                 className={cn(inputClass, 'font-mono text-[12px]')}
               />
-              <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
-                <Toggle checked={secret} onChange={setSecret} label={`${env.name} を秘密の値にする`} />
-                秘密の値にする（画面に出さない）
-              </label>
               <div className="flex items-center gap-1.5">
                 <Button
                   size="xs"
                   variant="primary"
                   disabled={value.trim() === ''}
                   onClick={() => {
-                    onSave({ ...env, value, secret })
+                    onSave({ ...env, value })
                     setEditing(false)
                   }}
                 >
@@ -1500,7 +1453,6 @@ function EnvRowEditor({
                   onClick={() => {
                     setEditing(false)
                     setValue(env.value)
-                    setSecret(env.secret)
                   }}
                 >
                   やめる
@@ -1516,7 +1468,6 @@ function EnvRowEditor({
               type="button"
               onClick={() => {
                 setValue(env.secret ? '' : env.value)
-                setSecret(env.secret)
                 setEditing(true)
               }}
               aria-label={`${env.name} を変更`}
@@ -1546,7 +1497,6 @@ function AddEnv({ existingNames, onAdd }: { existingNames: string[]; onAdd: (env
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [value, setValue] = useState('')
-  const [secret, setSecret] = useState(true)
   const [touched, setTouched] = useState(false)
 
   const trimmed = name.trim()
@@ -1576,10 +1526,9 @@ function AddEnv({ existingNames, onAdd }: { existingNames: string[]; onAdd: (env
         e.preventDefault()
         setTouched(true)
         if (nameError || valueError) return
-        onAdd({ name: trimmed, value: value.trim(), secret })
+        onAdd({ name: trimmed, value: value.trim(), secret: false })
         setName('')
         setValue('')
-        setSecret(true)
         setTouched(false)
         setOpen(false)
       }}
@@ -1607,10 +1556,6 @@ function AddEnv({ existingNames, onAdd }: { existingNames: string[]; onAdd: (env
           />
         </Field>
       </div>
-      <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-        <Toggle checked={secret} onChange={setSecret} label="秘密の値にする" />
-        秘密の値にする（保存したあと、画面では中身が見えなくなります）
-      </label>
       <div className="flex items-center gap-1.5">
         <Button type="submit" variant="primary" size="sm">
           追加する

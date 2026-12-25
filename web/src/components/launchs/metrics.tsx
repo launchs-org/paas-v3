@@ -1,9 +1,21 @@
 import { Cpu, MemoryStick } from 'lucide-react'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
+import { errorText } from '@/api/client'
+import { useApi } from '@/api/hooks'
+import type { Usage } from '@/api/types'
 import { Segmented } from '@/components/launchs/controls'
 import { Dot } from '@/components/launchs/ui'
-import { PERIODS, metricsFor, type Period } from '@/lib/mock'
+import { clock, dateTime } from '@/lib/format'
 import { cn, formatCpu } from '@/lib/utils'
+
+type Period = '1h' | '6h' | '24h' | '7d'
+
+const PERIODS: { value: Period; label: string }[] = [
+  { value: '1h', label: '1 時間' },
+  { value: '6h', label: '6 時間' },
+  { value: '24h', label: '24 時間' },
+  { value: '7d', label: '7 日' },
+]
 
 interface ChartPoint {
   time: string
@@ -69,7 +81,7 @@ function Chart({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-0 w-3.5 border-t border-dotted border-warning" aria-hidden />
-            上限 {formatValue(limit)}
+            線 {formatValue(limit)}
           </span>
         </div>
       </div>
@@ -210,37 +222,31 @@ function ChartSkeleton() {
 }
 
 export function MetricsPanel({
+  projectId,
   workloadId,
-  defaultPeriod = '24h',
+  defaultPeriod = '1h',
   className,
 }: {
+  projectId: string
   workloadId: string
   defaultPeriod?: Period
   className?: string
 }) {
   const [period, setPeriod] = useState<Period>(defaultPeriod)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    setLoading(true)
-    const timer = window.setTimeout(() => setLoading(false), 420)
-    return () => window.clearTimeout(timer)
-  }, [period, workloadId])
-
-  const series = useMemo(() => metricsFor(workloadId, period), [workloadId, period])
-
-  const cpuPoints: ChartPoint[] = series
-    ? series.points.map((p) => ({ time: p.time, avg: p.cpu_millis_avg, max: p.cpu_millis_max }))
-    : []
-  const memPoints: ChartPoint[] = series
-    ? series.points.map((p) => ({ time: p.time, avg: p.memory_bytes_avg, max: p.memory_bytes_max }))
-    : []
+  const { data, error } = useApi<Usage>(`/projects/${projectId}/workloads/${workloadId}/usage?range=${period}`, { refreshInterval: 10000, keepPreviousData: true })
+  const loading = !data && !error
+  const series = data && data.points.length > 0 ? data : null
+  const timeLabel = (value: string) => (period === '7d' ? dateTime(value) : clock(value).slice(0, 5))
+  const cpuPoints: ChartPoint[] = (series?.points ?? []).map((p) => ({ time: timeLabel(p.time), avg: p.cpu_millis_avg, max: p.cpu_millis_max }))
+  const memPoints: ChartPoint[] = (series?.points ?? []).map((p) => ({ time: timeLabel(p.time), avg: p.memory_bytes_avg, max: p.memory_bytes_max }))
+  // 値は、動いていた全台の合計。線は、いまの台数ぶんの量。
+  const instances = Math.max(1, series?.points.at(-1)?.instances ?? 1)
 
   return (
     <div className={className}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Segmented ariaLabel="表示する時間の長さ" size="xs" value={period} onChange={setPeriod} options={PERIODS} />
-        <span className="text-[11.5px] text-muted-foreground">1 台あたりの値です</span>
+        <span className="text-[11.5px] text-muted-foreground">動いている全台の合計です</span>
       </div>
 
       <div aria-busy={loading} aria-live="polite">
@@ -251,8 +257,8 @@ export function MetricsPanel({
           </>
         ) : !series ? (
           <div className="rounded-xl border border-dashed border-line bg-inset px-4 py-9 text-center">
-            <p className="text-[13px] font-medium text-foreground">まだ数字がありません。</p>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">起動が終わると、ここに推移が出ます。</p>
+            <p className="text-[13px] font-medium text-foreground">{error ? errorText(error) : 'この期間の数字はありません。'}</p>
+            <p className="mt-1 text-[12.5px] text-muted-foreground">動き始めてから、1 分ほどで出ます。</p>
           </div>
         ) : (
           <div className="space-y-5">
@@ -260,7 +266,7 @@ export function MetricsPanel({
               title="CPU"
               icon={<Cpu className="size-3.5" aria-hidden />}
               points={cpuPoints}
-              limit={series.resources.cpu_millis}
+              limit={series.resources.cpu_millis * instances}
               formatValue={(v) => `${formatCpu(Math.round((v / 1000) * 100) / 100)} コア`}
               axisFormat={(v) => formatCpu(Math.round((v / 1000) * 100) / 100)}
             />
@@ -268,7 +274,7 @@ export function MetricsPanel({
               title="メモリ"
               icon={<MemoryStick className="size-3.5" aria-hidden />}
               points={memPoints}
-              limit={series.resources.memory_mib * 1024 * 1024}
+              limit={series.resources.memory_mib * 1024 * 1024 * instances}
               formatValue={(v) => `${Math.round(v / 1024 / 1024).toLocaleString('ja-JP')} MB`}
               axisFormat={(v) => `${Math.round(v / 1024 / 1024).toLocaleString('ja-JP')}`}
             />
@@ -278,7 +284,7 @@ export function MetricsPanel({
 
       {!loading && series && (
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-          <span>点線は、いまの大きさで使える量です</span>
+          <span>点線は、CPU は確保している量、メモリは上限です（台数ぶん）</span>
           <Dot />
           <span>グラフに重ねると、その時刻の値が出ます</span>
         </p>
