@@ -4,7 +4,7 @@ nginx で、簡単なページを公開します。設定ファイルとペー�
 
 ## 構成と注意
 
-nginx で静的なページを公開する。サーバーの設定(default.conf)とページ(index.html)と、バイナリの画像(favicon)を、files/ に置き、共有の ConfigMap として渡す。
+nginx で静的なページを公開する。サーバーの設定(default.conf)とページ(index.html)を、files/ に置き、共有の ConfigMap として渡す。
 
 ## 変数
 

@@ -107,8 +107,6 @@ type Deploy struct {
 	// Spec は、small、medium、large(CPU とメモリの大きさ)。Replicas は、台数(既定 1)。
 	Spec     string `yaml:"spec"`
 	Replicas *int   `yaml:"replicas"`
-	// FSGroup は、ボリュームの所有グループ。runtime で指定できないので、指定のあるテンプレートは使えない扱いにする。
-	FSGroup int `yaml:"fsGroup"`
 	// Command と Args は、起動のコマンドと引数。Env は、環境変数。
 	Command string            `yaml:"command"`
 	Args    []string          `yaml:"args"`
