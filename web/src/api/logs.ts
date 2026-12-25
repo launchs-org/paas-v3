@@ -1,0 +1,29 @@
+// ログの読み出し。直近 24 時間を、新しい方から 500 行まで持つ。
+
+import useSWR from 'swr'
+import { api } from './client'
+import { POLL_MS } from './hooks'
+import type { LogEntry, LogPage } from './types'
+
+async function fetchRecent(path: string): Promise<LogEntry[]> {
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
+  let cursor: string | null = null
+  let all: LogEntry[] = []
+  for (let page = 0; page < 8; page++) {
+    const query = new URLSearchParams({ limit: '500', since })
+    if (cursor) query.set('cursor', cursor)
+    const result: LogPage = await api.get<LogPage>(path + (path.includes('?') ? '&' : '?') + query.toString())
+    all = all.concat(result.items)
+    cursor = result.next_cursor
+    if (!cursor) break
+  }
+  return all.slice(-500)
+}
+
+/** path(ログの API)を読む。live が false の間は、読み直さない */
+export function useRecentLogs(path: string | null, live: boolean) {
+  return useSWR(path ? '/api/v1' + path + '#recent' : null, () => fetchRecent(path as string), {
+    refreshInterval: live ? POLL_MS : 0,
+    shouldRetryOnError: false,
+  })
+}

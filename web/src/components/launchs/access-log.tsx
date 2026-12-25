@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/launchs/controls'
 import { Dot, TableWrap, Td, Th, inputClass } from '@/components/launchs/ui'
-import type { AccessLogEntry } from '@/lib/types'
+import type { AccessLogEntry } from '@/api/types'
 import { cn, formatBytes } from '@/lib/utils'
 
 type StatusFilter = 'all' | '2xx' | '3xx' | '4xx' | '5xx'

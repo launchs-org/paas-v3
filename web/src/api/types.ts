@@ -237,6 +237,9 @@ export interface Route {
   name: string
   host: string
   url: string
+  /** 利用者が足した host と URL(無ければ空) */
+  alias: string
+  alias_url: string
   paths: RoutePath[]
 }
 

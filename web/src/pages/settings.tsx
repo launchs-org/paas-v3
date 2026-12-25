@@ -1,33 +1,62 @@
 import { useParams, useRouter } from '@/lib/router'
 import { useState } from 'react'
+import { api, errorText } from '@/api/client'
+import { useApi, useRefresh } from '@/api/hooks'
+import type { Project } from '@/api/types'
 import { Field } from '@/components/launchs/controls'
 import { ConfirmDialog } from '@/components/launchs/dialog'
 import { Callout, Card, CardHeader, FieldError, PageHeader, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { CURRENT_PROJECT_ID, getProject } from '@/lib/mock'
 import { cn } from '@/lib/utils'
 
 export default function ProjectSettingsPage() {
-  const params = useParams<{ id: string }>()
+  const projectId = useParams<{ id: string }>().id as string
   const router = useRouter()
-  const projectId = params?.id ?? CURRENT_PROJECT_ID
-  const project = getProject(projectId)
+  const refresh = useRefresh(projectId)
+  const { data: project, error: loadError } = useApi<Project>(`/projects/${projectId}`)
 
-  const [name, setName] = useState(project.name)
-  const [savedName, setSavedName] = useState(project.name)
+  const [input, setInput] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)
   const [saved, setSaved] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const [deleting, setDeleting] = useState(project.status === 'deleting')
+  const [failure, setFailure] = useState('')
 
+  if (!project) {
+    return (
+      <p role="status" className="py-16 text-center text-[13px] text-muted-foreground">
+        {loadError ? errorText(loadError) : '読み込んでいます...'}
+      </p>
+    )
+  }
+  const name = input ?? project.name
+  const savedName = project.name
+  const deleting = project.status === 'deleting'
   const trimmed = name.trim()
   const error = trimmed === '' ? '名前を入れてください。' : trimmed.length > 40 ? '名前は 40 文字までにしてください。' : ''
 
-  function rename() {
+  async function rename() {
     setTouched(true)
+    setFailure('')
     if (error) return
-    setSavedName(trimmed)
-    setSaved(false)
+    try {
+      await api.patch(`/projects/${projectId}`, { name: trimmed })
+      await refresh()
+      setInput(null)
+      setSaved(true)
+    } catch (caught) {
+      setFailure(errorText(caught))
+    }
+  }
+
+  async function remove() {
+    setFailure('')
+    try {
+      await api.del(`/projects/${projectId}`)
+      await refresh()
+      router.push('/')
+    } catch (caught) {
+      setFailure(errorText(caught))
+    }
   }
 
   return (
@@ -47,7 +76,7 @@ export default function ProjectSettingsPage() {
             <Field
               label="名前"
               htmlFor="project-rename"
-              error={touched ? error : ''}
+              error={(touched ? error : '') || failure}
               hint="名前を変えても、ワークロードや公開 URL はそのままです。"
             >
               <div className="flex flex-wrap items-start gap-2">
@@ -55,7 +84,7 @@ export default function ProjectSettingsPage() {
                   id="project-rename"
                   value={name}
                   onChange={(e) => {
-                    setName(e.target.value)
+                    setInput(e.target.value)
                     setSaved(false)
                   }}
                   aria-invalid={Boolean(touched && error) || undefined}
@@ -104,10 +133,7 @@ export default function ProjectSettingsPage() {
         onOpenChange={setDeleteOpen}
         title={`「${savedName}」を削除しますか？`}
         confirmLabel="削除する"
-        onConfirm={() => {
-          setDeleting(true)
-          window.setTimeout(() => router.push('/'), 2200)
-        }}
+        onConfirm={() => void remove()}
       >
         このプロジェクトの中の、ワークロード・ボリューム・公開 URL・ルート・ジョブが、ぜんぶなくなります。元には戻せません。
       </ConfirmDialog>

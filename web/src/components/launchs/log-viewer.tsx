@@ -1,24 +1,12 @@
 import { ArrowDownToLine, Eraser, Maximize2, Minimize2, Radio, Search, WrapText } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { errorText } from '@/api/client'
+import { useRecentLogs } from '@/api/logs'
 import { Button } from '@/components/ui/button'
 import { Select, Toggle } from '@/components/launchs/controls'
 import { Dot, inputClass } from '@/components/launchs/ui'
-import type { LogEntry } from '@/lib/types'
+import { clock } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-const LIVE_POOL: { workload_id: string; stream: 'stdout' | 'stderr'; message: string }[] = [
-  { workload_id: 'wl-web', stream: 'stdout', message: 'GET / 200 41ms' },
-  { workload_id: 'wl-web', stream: 'stdout', message: 'GET /attendance 200 37ms' },
-  { workload_id: 'wl-api', stream: 'stdout', message: 'INFO:     127.0.0.1:51241 - "GET /events HTTP/1.1" 200 OK' },
-  { workload_id: 'wl-db', stream: 'stdout', message: '[Note] [Entrypoint]: ready for connections. port: 3306' },
-  { workload_id: 'wl-api', stream: 'stdout', message: 'INFO:     127.0.0.1:51242 - "POST /attendance HTTP/1.1" 201 Created' },
-  { workload_id: 'wl-worker', stream: 'stderr', message: 'Error: 起動に失敗しました (終了コード 1)' },
-]
-
-function nowTime() {
-  const now = new Date()
-  return [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':')
-}
 
 function shortenSource(name: string) {
   return name
@@ -28,14 +16,15 @@ function shortenSource(name: string) {
 }
 
 export function LogViewer({
-  entries,
+  path,
   sources,
-  maxRows = 2000,
+  maxRows = 500,
   className,
   initialLive = true,
   fill = false,
 }: {
-  entries: LogEntry[]
+  /** ログを読む API のパス */
+  path: string
   sources?: { id: string; label: string }[]
   maxRows?: number
   className?: string
@@ -46,57 +35,22 @@ export function LogViewer({
   const [query, setQuery] = useState('')
   const [live, setLive] = useState(initialLive)
   const [wrap, setWrap] = useState(true)
-  const [cleared, setCleared] = useState(false)
+  const [clearedAt, setClearedAt] = useState('')
   const [expanded, setExpanded] = useState(false)
-  const [extra, setExtra] = useState<LogEntry[]>([])
   const [atBottom, setAtBottom] = useState(true)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const tickRef = useRef(0)
+  const { data, error } = useRecentLogs(path, live)
+  const entries = data ?? []
+  const cleared = clearedAt !== ''
 
-  const sourceOptions = useMemo(() => {
-    if (sources) return sources
-    const map = new Map<string, string>()
-    entries.forEach((entry) => {
-      if (entry.workload_id && entry.workload_name) map.set(entry.workload_id, entry.workload_name)
-    })
-    return Array.from(map, ([id, label]) => ({ id, label }))
-  }, [sources, entries])
-
-  useEffect(() => {
-    if (!live) return
-    const timer = window.setInterval(() => {
-      const pick = LIVE_POOL[tickRef.current % LIVE_POOL.length]
-      tickRef.current += 1
-      const base = entries.find((e) => e.workload_id === pick.workload_id)
-      setExtra((prev) =>
-        [
-          ...prev,
-          {
-            partial: false,
-            time: nowTime(),
-            workload_id: pick.workload_id,
-            workload_name: base?.workload_name,
-            instance: base ? `${base.instance.split('-').slice(0, -1).join('-')}-${Math.random().toString(36).slice(2, 5)}` : 'live',
-            spec_version: base?.spec_version ?? 1,
-            stream: pick.stream,
-            message: pick.message,
-          },
-        ].slice(-40),
-      )
-    }, 3200)
-    return () => window.clearInterval(timer)
-  }, [live, entries])
-
-  const rows = useMemo(() => {
-    if (cleared) return extra.filter((e) => source === 'all' || e.workload_id === source)
-    const base = entries.filter((entry) => source === 'all' || entry.workload_id === source)
-    const all = [...base, ...extra.filter((e) => source === 'all' || e.workload_id === source)]
-    const q = query.trim().toLowerCase()
-    const searched = q
-      ? all.filter((e) => e.message.toLowerCase().includes(q) || e.instance.toLowerCase().includes(q))
-      : all
-    return searched.slice(-maxRows)
-  }, [entries, extra, source, query, cleared, maxRows])
+  const sourceOptions = sources ?? []
+  const word = query.trim().toLowerCase()
+  const rows = entries.filter(
+    (entry) =>
+      (source === 'all' || entry.workload_id === source) &&
+      (!clearedAt || entry.time > clearedAt) &&
+      (!word || entry.message.toLowerCase().includes(word) || entry.instance.toLowerCase().includes(word)),
+  )
 
   const visible = rows.slice(-maxRows)
 
@@ -163,10 +117,7 @@ export function LogViewer({
           <Button
             variant="ghost"
             size="xs"
-            onClick={() => {
-              setCleared(true)
-              setExtra([])
-            }}
+            onClick={() => setClearedAt(entries.at(-1)?.time ?? new Date().toISOString())}
             title="画面の行を消す（記録は残ります）"
           >
             <Eraser className="size-3.5" aria-hidden />
@@ -218,7 +169,15 @@ export function LogViewer({
         >
           {visible.length === 0 ? (
             <p className="px-3.5 py-8 text-center font-sans text-[12.5px] text-muted-foreground">
-              {cleared ? '画面を消しました。新しい行が届くと、ここにまた出ます。' : '条件に合う行はありません。'}
+              {error && !data
+                ? errorText(error)
+                : !data
+                  ? '読み込んでいます...'
+                  : cleared
+                    ? '画面を消しました。新しい行が届くと、ここにまた出ます。'
+                    : entries.length === 0
+                      ? 'まだログはありません。'
+                      : '条件に合う行はありません。'}
             </p>
           ) : (
             <div className="py-1.5">
@@ -230,7 +189,7 @@ export function LogViewer({
                     wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre',
                   )}
                 >
-                  <span className="shrink-0 text-faint tnum">{entry.time}</span>
+                  <span className="shrink-0 text-faint tnum">{clock(entry.time)}</span>
                   <span className="w-[92px] shrink-0 truncate text-muted-foreground" title={entry.instance}>
                     {shortenSource(entry.instance)}
                   </span>

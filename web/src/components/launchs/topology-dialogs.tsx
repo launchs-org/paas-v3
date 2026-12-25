@@ -1,3 +1,7 @@
+import type { NewRoute } from '@/api/routes'
+import { ALIAS_PATTERN } from '@/api/routes'
+import { useAuthConfig, useHostSuffix } from '@/api/session'
+import type { Workload } from '@/api/types'
 import { Check, Lock } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CopyButton, Field, Select } from '@/components/launchs/controls'
@@ -198,36 +202,27 @@ function randomRouteName() {
 export function NewRouteDialog({
   open,
   onOpenChange,
-  existingHosts,
   workloads,
   onCreate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  existingHosts: string[]
-  workloads: WorkloadDetail[]
-  onCreate: (route: Route) => void
+  workloads: Workload[]
+  onCreate: (route: NewRoute) => void
 }) {
-  const [name, setName] = useState('')
+  const { data: config } = useAuthConfig()
+  const suffix = useHostSuffix()
   const [aliasName, setAliasName] = useState('')
   const [path, setPath] = useState('/')
   const [target, setTarget] = useState('')
   const [touched, setTouched] = useState(false)
 
-  const targets = useMemo<RouteTarget[]>(
-    () =>
-      workloads.flatMap((workload) =>
-        workload.ports
-          .filter((port) => port.protocol === 'http')
-          .map((port) => ({
-            value: `${workload.id}::${port.name}(${port.port})`,
-            workloadId: workload.id,
-            portName: `${port.name}(${port.port})`,
-            label: `${workload.name}(${port.port})`,
-          })),
-      ),
-    [workloads],
+  const targets = workloads.flatMap((workload) =>
+    workload.ports
+      .filter((port) => port.protocol === 'http')
+      .map((port) => ({ value: `${workload.id}::${port.name}`, workloadId: workload.id, portName: port.name, label: `${workload.name}(${port.port})` })),
   )
+  const picked = target || (targets[0]?.value ?? '')
 
   /* UDP だけのワークロードは、ルートの届け先にできない */
   const nonTargets = useMemo(
@@ -235,65 +230,32 @@ export function NewRouteDialog({
     [workloads],
   )
 
+  // 開くたびに、入力をはじめの状態に戻す。
   useEffect(() => {
     if (!open) return
-    let next = randomRouteName()
-    let guard = 0
-    while (existingHosts.includes(`${next}.${DOMAIN_SUFFIX}`) && guard < 8) {
-      next = randomRouteName()
-      guard += 1
-    }
-    setName(next)
     setAliasName('')
     setPath('/')
-    setTarget(targets[0]?.value ?? '')
+    setTarget('')
     setTouched(false)
-  }, [open, targets, existingHosts])
+  }, [open])
 
-  const host = name ? `${name}.${DOMAIN_SUFFIX}` : ''
   const aliasTrimmed = aliasName.trim().toLowerCase()
-  const aliasHost = aliasTrimmed ? `${aliasTrimmed}-run.${DOMAIN_SUFFIX}` : null
-
-  const aliasError =
-    aliasTrimmed === ''
-      ? ''
-      : !ROUTE_NAME.test(aliasTrimmed) || aliasTrimmed.startsWith('-') || aliasTrimmed.endsWith('-') || aliasTrimmed.length < 3 || aliasTrimmed.length > 32
-        ? '小文字の英数字とハイフンで 3〜32 文字にしてください（例: attendance）。'
-        : aliasHost && existingHosts.includes(aliasHost)
-          ? 'この -run の URL はもう使われています。'
-          : ''
+  const aliasHost = aliasTrimmed ? aliasTrimmed + suffix : null
+  const aliasError = aliasTrimmed === '' || ALIAS_PATTERN.test(aliasTrimmed) ? '' : '小文字の英数字とハイフンで 40 文字までにしてください（例: attendance）。'
   const pathError = path.trim() === '' ? 'パスを入れてください。' : !path.trim().startsWith('/') ? '/ で始まるパスを入れてください。' : ''
   const targetError =
     targets.length === 0
       ? '届け先にできるワークロードがありません。'
-      : targets.some((item) => item.value === target)
+      : targets.some((item) => item.value === picked)
         ? ''
         : '届け先のワークロードを選んでください。'
 
   function submit() {
     setTouched(true)
-    if (!name || aliasError || pathError || targetError) return
-    const chosen = targets.find((item) => item.value === target)
+    if (aliasError || pathError || targetError) return
+    const chosen = targets.find((item) => item.value === picked)
     if (!chosen) return
-    const workload = workloads.find((item) => item.id === chosen.workloadId)
-    onCreate({
-      name,
-      host,
-      url: `https://${host}`,
-      alias: aliasHost,
-      alias_url: aliasHost ? `https://${aliasHost}` : null,
-      paths: [
-        {
-          id: `rp-${Date.now().toString(36)}`,
-          path: path.trim(),
-          workload_id: chosen.workloadId,
-          workload_name: workload?.name ?? '',
-          port: chosen.portName,
-          status: 'ready',
-          reason: '',
-        },
-      ],
-    })
+    onCreate({ path: path.trim(), workload_id: chosen.workloadId, port: chosen.portName, alias: aliasTrimmed })
     onOpenChange(false)
   }
 
@@ -322,17 +284,12 @@ export function NewRouteDialog({
           submit()
         }}
       >
-        <div>
-          <p className="mb-1.5 text-[12.5px] font-medium text-foreground">割り当てられる URL</p>
-          <div className="flex h-[34px] items-center gap-2 rounded-lg border border-line bg-subtle/60 px-2.5">
-            <Lock className="size-3.5 shrink-0 text-faint" aria-hidden />
-            <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground" title={`https://${host}`}>
-              https://{host}
-            </span>
-            <CopyButton value={`https://${host}`} />
-          </div>
-          <FieldHint>自動で割り当てられます。この URL は変えられません。</FieldHint>
-        </div>
+        <p className="flex items-center gap-2 rounded-lg border border-line bg-subtle/60 px-2.5 py-2 text-[12px] text-muted-foreground">
+          <Lock className="size-3.5 shrink-0 text-faint" aria-hidden />
+          <span>
+            作ると、URL が自動で 1 つ割り当てられます（{config?.url_scheme ?? 'https'}://〇〇{suffix}）。あとから変えられません。
+          </span>
+        </p>
 
         <Field
           label="追加の URL（任意）"
@@ -358,7 +315,7 @@ export function NewRouteDialog({
               placeholder="attendance"
               className="min-w-0 flex-1 bg-transparent px-0.5 font-mono text-[12.5px] text-foreground outline-none placeholder:text-faint"
             />
-            <span className="shrink-0 font-mono text-muted-foreground select-none">-run.{DOMAIN_SUFFIX}</span>
+            <span className="shrink-0 font-mono text-muted-foreground select-none">{suffix}</span>
           </div>
         </Field>
 
@@ -394,7 +351,7 @@ export function NewRouteDialog({
               </p>
             ) : (
               <>
-                <Select id="new-route-target" value={target} onChange={(event) => setTarget(event.target.value)} invalid={Boolean(touched && targetError)}>
+                <Select id="new-route-target" value={picked} onChange={(event) => setTarget(event.target.value)} invalid={Boolean(touched && targetError)}>
                   {targets.map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}

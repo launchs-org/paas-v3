@@ -1,7 +1,12 @@
 import { ChevronRight, HardDrive, Plus, X } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useParams } from '@/lib/router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { errorText } from '@/api/client'
+import { useApi, useRefresh } from '@/api/hooks'
+import { useQuota } from '@/api/session'
+import type { Mounted, Volume, Workload } from '@/api/types'
+import { volumeApi } from '@/api/volumes'
 import { Field, Select, TermLink, UsageBar } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import {
@@ -13,8 +18,6 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { CURRENT_PROJECT_ID, myLimits, volumes as seedVolumes } from '@/lib/mock'
-import type { Mounted, Volume } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const NAME = /^[a-z0-9][a-z0-9-]{1,31}$/
@@ -27,21 +30,33 @@ const STATUS_TEXT: Record<Volume['status'], string> = {
 }
 
 export default function VolumesPage() {
-  const params = useParams<{ id: string }>()
-  const projectId = params?.id ?? CURRENT_PROJECT_ID
-  const [items, setItems] = useState<Volume[]>(() => seedVolumes.map((v) => ({ ...v, mounted_by: [...v.mounted_by] })))
+  const projectId = useParams<{ id: string }>().id as string
+  const refresh = useRefresh(projectId)
+  const actions = volumeApi(projectId)
+  const { data, error } = useApi<{ items: Volume[] }>(`/projects/${projectId}/volumes`)
+  const { data: workloadList } = useApi<{ items: Workload[] }>(`/projects/${projectId}/workloads`)
+  const { data: quota } = useQuota()
+  const items = data?.items ?? []
   const [openId, setOpenId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [growId, setGrowId] = useState<string | null>(null)
   const [attachId, setAttachId] = useState<string | null>(null)
-  const [detachTarget, setDetachTarget] = useState<{ volumeId: string; mount: Mounted } | null>(null)
+  const [detachTarget, setDetachTarget] = useState<{ volume: Volume; mount: Mounted } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Volume | null>(null)
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
 
-  const usedMb = useMemo(() => items.reduce((sum, v) => sum + v.size_mb, 0), [items])
+  const limitMb = quota?.limits.volume_total_mb ?? 0
+  const remainingMb = Math.max(0, limitMb - (quota?.usage.volume_total_mb ?? 0))
 
-  function patch(id: string, updater: (volume: Volume) => Volume) {
-    setItems((prev) => prev.map((v) => (v.id === id ? updater(v) : v)))
+  /** 操作を送って、結果を窓で知らせる */
+  async function run(action: () => Promise<unknown>, done: { title: string; body: string }) {
+    try {
+      await action()
+      await refresh()
+      setNotice(done)
+    } catch (caught) {
+      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+    }
   }
 
   return (
@@ -65,11 +80,13 @@ export default function VolumesPage() {
       />
 
       <div className="mb-4 grid gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card sm:grid-cols-2">
-        <UsageBar label="ボリュームの数" value={items.length} max={myLimits.volumes} unit="個" />
-        <UsageBar label="ボリュームの合計" value={usedMb} max={myLimits.volume_total_mb} unit="MB" />
+        <UsageBar label="ボリュームの数" value={quota?.usage.volumes ?? 0} max={quota?.limits.volumes ?? 0} unit="個" />
+        <UsageBar label="ボリュームの合計" value={quota?.usage.volume_total_mb ?? 0} max={limitMb} unit="MB" />
       </div>
 
-      {items.length === 0 ? (
+      {!data ? (
+        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+      ) : items.length === 0 ? (
         <EmptyState
           icon={<HardDrive className="size-5" aria-hidden />}
           title="ボリュームはまだありません。"
@@ -143,7 +160,7 @@ export default function VolumesPage() {
                               variant="ghost"
                               size="xs"
                               className="text-muted-foreground hover:text-danger"
-                              onClick={() => setDetachTarget({ volumeId: volume.id, mount })}
+                              onClick={() => setDetachTarget({ volume, mount })}
                             >
                               <X className="size-3.5" aria-hidden />
                               外す
@@ -180,28 +197,28 @@ export default function VolumesPage() {
       )}
 
       {/* 新しいボリューム */}
-      <CreateVolumeDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        existing={items.map((v) => v.name)}
-        remainingMb={myLimits.volume_total_mb - usedMb}
-        onCreated={(volume) => {
-          setItems((prev) => [...prev, volume])
-          setOpenId(volume.id)
-          setNotice({ title: 'ボリュームを作りました', body: `${volume.name} を用意しました。ワークロードからつないで使えます。` })
-        }}
-      />
+      {createOpen && (
+        <CreateVolumeDialog
+          open
+          onOpenChange={setCreateOpen}
+          existing={items.map((v) => v.name)}
+          remainingMb={remainingMb}
+          onCreate={(body) =>
+            void run(() => actions.create(body), { title: 'ボリュームを作りました', body: `${body.name} を用意しています。ワークロードからつないで使えます。` })
+          }
+        />
+      )}
 
       {/* 容量を増やす */}
       {growId && (
         <GrowDialog
           volume={items.find((v) => v.id === growId) ?? null}
-          remainingMb={myLimits.volume_total_mb - usedMb}
+          remainingMb={remainingMb}
           onClose={() => setGrowId(null)}
           onGrow={(nextMb) => {
-            patch(growId, (v) => ({ ...v, size_mb: nextMb }))
+            const id = growId
             setGrowId(null)
-            setNotice({ title: '容量を増やしました', body: `新しい容量は ${nextMb.toLocaleString('ja-JP')} MB です。小さくは戻せません。` })
+            void run(() => actions.grow(id, nextMb), { title: '容量を増やしています', body: `新しい容量は ${nextMb.toLocaleString('ja-JP')} MB です。小さくは戻せません。` })
           }}
         />
       )}
@@ -210,11 +227,12 @@ export default function VolumesPage() {
       {attachId && items.some((v) => v.id === attachId) && (
         <AttachDialog
           volume={items.find((v) => v.id === attachId)!}
+          workloads={workloadList?.items ?? []}
           onClose={() => setAttachId(null)}
-          onAttach={(mount) => {
-            patch(attachId, (v) => ({ ...v, mounted_by: [...v.mounted_by, mount] }))
+          onAttach={(workloadId, path) => {
+            const name = items.find((v) => v.id === attachId)!.name
             setAttachId(null)
-            setNotice({ title: 'つなぎました', body: 'つないだ内容は、ワークロードを起動し直すと使われます。' })
+            void run(() => actions.attach(workloadId, name, path), { title: 'つなぎました', body: 'ワークロードが起動し直して、使えるようになります。' })
           }}
         />
       )}
@@ -226,11 +244,10 @@ export default function VolumesPage() {
         confirmLabel="外す"
         onConfirm={() => {
           if (!detachTarget) return
-          patch(detachTarget.volumeId, (v) => ({
-            ...v,
-            mounted_by: v.mounted_by.filter((m) => m.workload_id !== detachTarget.mount.workload_id),
-          }))
-          setNotice({ title: '外しました', body: 'ボリュームの中身は残っています。ワークロードを起動し直すと、新しい形で動きます。' })
+          void run(() => actions.detach(detachTarget.mount.workload_id, detachTarget.volume.name), {
+            title: '外しました',
+            body: 'ボリュームの中身は残っています。ワークロードが起動し直します。',
+          })
         }}
       >
         {detachTarget && (
@@ -247,8 +264,7 @@ export default function VolumesPage() {
         confirmLabel="削除する"
         onConfirm={() => {
           if (!deleteTarget) return
-          setItems((prev) => prev.filter((v) => v.id !== deleteTarget.id))
-          setNotice({ title: '削除しました', body: 'ボリュームと、入っていたデータがなくなりました。元には戻せません。' })
+          void run(() => actions.remove(deleteTarget.id), { title: '削除しています', body: 'ボリュームと、入っていたデータがなくなります。元には戻せません。' })
         }}
       >
         保存していたデータがぜんぶなくなります。この操作は元に戻せません。
@@ -268,13 +284,13 @@ function CreateVolumeDialog({
   onOpenChange,
   existing,
   remainingMb,
-  onCreated,
+  onCreate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   existing: string[]
   remainingMb: number
-  onCreated: (volume: Volume) => void
+  onCreate: (body: { name: string; size_mb: number; shared: boolean }) => void
 }) {
   const [name, setName] = useState('')
   const [size, setSize] = useState('1024')
@@ -293,30 +309,15 @@ function CreateVolumeDialog({
   const sizeError =
     !Number.isInteger(sizeNum) || sizeNum < 64
       ? '64 MB 以上にしてください。'
-      : sizeNum > myLimits.volume_mb
-        ? `1 つのボリュームは ${myLimits.volume_mb.toLocaleString('ja-JP')} MB までです。`
-        : sizeNum > remainingMb
-          ? `合計の上限を超えます。残りは ${remainingMb.toLocaleString('ja-JP')} MB です。`
+      : sizeNum > remainingMb
+        ? `合計の上限を超えます。残りは ${remainingMb.toLocaleString('ja-JP')} MB です。`
           : ''
 
   function submit() {
     setTouched(true)
     if (nameError || sizeError) return
-    onCreated({
-      id: `vol-${Date.now().toString(36)}`,
-      name: name.trim(),
-      size_mb: sizeNum,
-      shared,
-      status: 'ready',
-      reason: '',
-      mounted_by: [],
-      created_at: 'たった今',
-    })
+    onCreate({ name: name.trim(), size_mb: sizeNum, shared })
     onOpenChange(false)
-    setTouched(false)
-    setName('')
-    setSize('1024')
-    setShared(false)
   }
 
   return (
@@ -349,7 +350,7 @@ function CreateVolumeDialog({
             className={cn(inputClass, 'font-mono text-[12.5px]')}
           />
         </Field>
-        <Field label="容量（MB）" htmlFor="vol-size" hint={`64〜${myLimits.volume_mb.toLocaleString('ja-JP')} MB。残りは ${remainingMb.toLocaleString('ja-JP')} MB です。`} error={touched ? sizeError : ''}>
+        <Field label="容量（MB）" htmlFor="vol-size" hint={`64 MB 以上。残りは ${remainingMb.toLocaleString('ja-JP')} MB です。`} error={touched ? sizeError : ''}>
           <input
             id="vol-size"
             type="number"
@@ -479,17 +480,17 @@ function GrowDialog({
 
 function AttachDialog({
   volume,
+  workloads,
   onClose,
   onAttach,
 }: {
   volume: Volume
+  workloads: Workload[]
   onClose: () => void
-  onAttach: (mount: Mounted) => void
+  onAttach: (workloadId: string, path: string) => void
 }) {
-  const candidateWorkloads = ['attendance-web', 'attendance-api', 'attendance-db', 'reminder-worker'].filter(
-    (name) => !volume.mounted_by.some((m) => m.workload_name === name),
-  )
-  const [workload, setWorkload] = useState(candidateWorkloads[0] ?? '')
+  const candidateWorkloads = workloads.filter((w) => !volume.mounted_by.some((m) => m.workload_id === w.id))
+  const [workload, setWorkload] = useState(candidateWorkloads[0]?.id ?? '')
   const [path, setPath] = useState('')
   const [touched, setTouched] = useState(false)
   const pathError =
@@ -520,7 +521,7 @@ function AttachDialog({
             onClick={() => {
               setTouched(true)
               if (pathError || !workload) return
-              onAttach({ workload_id: `wl-${workload.split('-')[1] ?? workload}`, workload_name: workload, path: path.trim(), read_only: false })
+              onAttach(workload, path.trim())
             }}
           >
             つなぐ
@@ -534,9 +535,9 @@ function AttachDialog({
         <div className="space-y-3.5">
           <Field label="ワークロード" htmlFor="attach-workload">
             <Select id="attach-workload" value={workload} onChange={(e) => setWorkload(e.target.value)}>
-              {candidateWorkloads.map((name) => (
-                <option key={name} value={name}>
-                  {name}
+              {candidateWorkloads.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
                 </option>
               ))}
             </Select>
@@ -552,7 +553,7 @@ function AttachDialog({
               className={cn(inputClass, 'font-mono text-[12.5px]')}
             />
           </Field>
-          <Callout tone="warn">つないだ内容は、ワークロードを起動し直すと使われます。</Callout>
+          <Callout tone="warn">つなぐと、ワークロードが起動し直します。</Callout>
         </div>
       )}
     </Dialog>

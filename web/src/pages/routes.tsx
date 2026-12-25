@@ -1,7 +1,12 @@
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useParams } from '@/lib/router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { errorText } from '@/api/client'
+import { useApi, useRefresh } from '@/api/hooks'
+import { ALIAS_PATTERN, routeApi } from '@/api/routes'
+import { useHostSuffix } from '@/api/session'
+import type { AccessLogs, Route, RoutePath, Workload } from '@/api/types'
 import { AccessLogTable } from '@/components/launchs/access-log'
 import { CopyButton, Field, Select, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
@@ -17,23 +22,36 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { accessLogsFor, routes as seedRoutes, workloads } from '@/lib/mock'
-import type { Route, RoutePath } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-const httpWorkloads = workloads.filter((w) => w.ports.some((p) => p.protocol === 'http'))
-const nonTargetWorkloads = workloads.filter((w) => w.ports.length > 0 && !w.ports.some((p) => p.protocol === 'http'))
+function hasHttpPort(workload: Workload) {
+  return workload.ports.some((p) => p.protocol === 'http')
+}
 
-function portLabel(workloadId: string) {
-  const w = workloads.find((item) => item.id === workloadId)
-  const port = w?.ports.find((p) => p.protocol === 'http')
-  return w && port ? `${port.name}(${port.port})` : '—'
+/** ポートの名前を、番号つきで見せる */
+function portLabel(workloads: Workload[], workloadId: string, portName: string) {
+  const port = workloads.find((item) => item.id === workloadId)?.ports.find((p) => p.name === portName)
+  return port ? `${portName}(${port.port})` : portName
+}
+
+/** 公開 URL のアクセスログ */
+function RouteLogs({ projectId, route }: { projectId: string; route: Route }) {
+  const { data, error } = useApi<AccessLogs>(`/projects/${projectId}/routes/${encodeURIComponent(route.name)}/access-logs?range=24h&limit=500`)
+  if (!data) return <p className="py-6 text-center text-[12.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+  const names = new Map(route.paths.map((p) => [p.workload_id, p.workload_name]))
+  return <AccessLogTable entries={data.items} workloadName={(id) => names.get(id) ?? '今は無いワークロード'} />
 }
 
 export default function RoutesPage() {
-  const params = useParams<{ id: string }>()
-  const projectId = params?.id ?? 'prj-attendance'
-  const [routes, setRoutes] = useState<Route[]>(() => seedRoutes.map((r) => ({ ...r, paths: r.paths.map((p) => ({ ...p })) })))
+  const projectId = useParams<{ id: string }>().id as string
+  const refresh = useRefresh(projectId)
+  const actions = routeApi(projectId)
+  const { data, error } = useApi<{ items: Route[] }>(`/projects/${projectId}/routes`)
+  const { data: workloadList } = useApi<{ items: Workload[] }>(`/projects/${projectId}/workloads`)
+  const routes = data?.items ?? []
+  const workloads = workloadList?.items ?? []
+  const httpWorkloads = workloads.filter(hasHttpPort)
+  const nonTargetWorkloads = workloads.filter((w) => w.ports.length > 0 && !hasHttpPort(w))
   const [tabByRoute, setTabByRoute] = useState<Record<string, 'paths' | 'logs'>>({})
   const [query, setQuery] = useState('')
   const [destFilter, setDestFilter] = useState<string>('all')
@@ -42,23 +60,35 @@ export default function RoutesPage() {
   const [removePath, setRemovePath] = useState<{ routeName: string; path: RoutePath } | null>(null)
   const [removeRoute, setRemoveRoute] = useState<Route | null>(null)
   const [pendingDest, setPendingDest] = useState<{ routeName: string; pathId: string; workloadId: string } | null>(null)
+  const [aliasFor, setAliasFor] = useState<Route | null>(null)
+  const [removeAlias, setRemoveAlias] = useState<Route | null>(null)
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return routes.filter((route) => {
-      if (destFilter !== 'all' && !route.paths.some((path) => path.workload_id === destFilter)) return false
-      if (!q) return true
-      const haystack = [
-        route.host,
-        route.alias ?? '',
-        ...route.paths.flatMap((path) => [path.path, path.workload_name, path.port]),
-      ]
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(q)
-    })
-  }, [routes, query, destFilter])
+  const q = query.trim().toLowerCase()
+  const filtered = routes.filter((route) => {
+    if (destFilter !== 'all' && !route.paths.some((path) => path.workload_id === destFilter)) return false
+    if (!q) return true
+    const haystack = [route.host, route.alias, ...route.paths.flatMap((path) => [path.path, path.workload_name, path.port])].join(' ').toLowerCase()
+    return haystack.includes(q)
+  })
+
+  /** 操作を送って、結果を窓で知らせる */
+  async function run(action: () => Promise<unknown>, done: { title: string; body: string }) {
+    try {
+      await action()
+      await refresh()
+      setNotice(done)
+    } catch (caught) {
+      await refresh()
+      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+    }
+  }
+
+  /** 届け先のワークロードの、最初の HTTP のポート */
+  function targetOf(workloadId: string) {
+    const port = workloads.find((w) => w.id === workloadId)?.ports.find((p) => p.protocol === 'http')
+    return { workload_id: workloadId, port: port?.name ?? '' }
+  }
 
   const filtering = query.trim() !== '' || destFilter !== 'all'
 
@@ -82,7 +112,9 @@ export default function RoutesPage() {
         }
       />
 
-      {routes.length === 0 ? (
+      {!data ? (
+        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+      ) : routes.length === 0 ? (
         <EmptyState
           title="ルートはまだありません。"
           description="外には何も公開していません。ルートを作って、はじめて URL で開けるようになります。"
@@ -145,7 +177,7 @@ export default function RoutesPage() {
             <div className="space-y-4">
               {filtered.map((route) => {
                 const tab = tabByRoute[route.name] ?? 'paths'
-                const logs = accessLogsFor(route.host)
+                const ready = route.paths.every((p) => p.status === 'ready')
                 return (
                   <section key={route.name} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
                     <div className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line px-4 py-3">
@@ -178,12 +210,21 @@ export default function RoutesPage() {
                               -run
                             </span>
                             <CopyButton value={route.alias_url} />
+                            <Button variant="ghost" size="xs" className="text-muted-foreground hover:text-danger" onClick={() => setRemoveAlias(route)}>
+                              外す
+                            </Button>
                           </div>
                         )}
+                        {!route.alias && (
+                          <Button variant="ghost" size="xs" onClick={() => setAliasFor(route)}>
+                            <Plus className="size-3.5" aria-hidden />
+                            好きな名前の URL を足す
+                          </Button>
+                        )}
                         <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
-                          <span className="inline-flex items-center gap-1.5 text-success">
-                            <span className="inline-block size-1.5 rounded-full bg-success" aria-hidden />
-                            公開中
+                          <span className={cn('inline-flex items-center gap-1.5', ready ? 'text-success' : 'text-warning')}>
+                            <span className={cn('inline-block size-1.5 rounded-full', ready ? 'bg-success' : 'bg-warning')} aria-hidden />
+                            {ready ? '公開中' : (route.paths.find((p) => p.status !== 'ready')?.reason || '準備しています')}
                           </span>
                           <span>パス {route.paths.length} 件</span>
                         </div>
@@ -264,7 +305,7 @@ export default function RoutesPage() {
                                       </Select>
                                     </Td>
                                     <Td>
-                                      <Mono className="text-muted-foreground">{path.port}</Mono>
+                                      <Mono className="text-muted-foreground">{portLabel(workloads, path.workload_id, path.port)}</Mono>
                                     </Td>
                                     <Td>
                                       <button
@@ -292,7 +333,7 @@ export default function RoutesPage() {
                           </div>
                         </>
                       ) : (
-                        <AccessLogTable entries={logs} workloadName={(id) => workloads.find((w) => w.id === id)?.name ?? id} />
+                        <RouteLogs projectId={projectId} route={route} />
                       )}
                     </div>
                   </section>
@@ -307,31 +348,53 @@ export default function RoutesPage() {
       <NewRouteDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        existingHosts={routes.flatMap((route) => [route.host, ...(route.alias ? [route.alias] : [])])}
         workloads={workloads}
-        onCreate={(route) => {
-          setRoutes((prev) => [...prev, route])
-          setNotice({
-            title: 'ルートを作りました',
-            body: `${
-              route.alias_url ? `${route.alias_url} と ${route.url}` : route.url
-            } が、いま作った届け先に届くようになりました。`,
-          })
-        }}
+        onCreate={(body) => void run(() => actions.create(body), { title: 'ルートを作りました', body: '準備ができると、URL が開けるようになります。' })}
       />
 
       {/* パスを追加 */}
       {addPathFor && (
         <AddPathDialog
           route={routes.find((r) => r.name === addPathFor.name) ?? addPathFor}
+          workloads={httpWorkloads}
+          others={nonTargetWorkloads}
           onClose={() => setAddPathFor(null)}
-          onAdd={(path) => {
-            setRoutes((prev) => prev.map((r) => (r.name === addPathFor.name ? { ...r, paths: [...r.paths, path] } : r)))
+          onAdd={(path, workloadId) => {
+            const name = addPathFor.name
             setAddPathFor(null)
-            setNotice({ title: 'パスを追加しました', body: `${path.path} へのアクセスが、${path.workload_name} に届くようになりました。` })
+            void run(() => actions.addPath(name, { path, ...targetOf(workloadId) }), { title: 'パスを追加しました', body: `${path} へのアクセスが、新しい届け先に届きます。` })
           }}
         />
       )}
+
+      {aliasFor && (
+        <AliasDialog
+          route={aliasFor}
+          onClose={() => setAliasFor(null)}
+          onSet={(alias) => {
+            const name = aliasFor.name
+            setAliasFor(null)
+            void run(() => actions.setAlias(name, alias), { title: 'URL を足しました', body: '準備ができると、新しい URL でも開けるようになります。' })
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(removeAlias)}
+        onOpenChange={(open) => !open && setRemoveAlias(null)}
+        title="この URL を外しますか？"
+        confirmLabel="外す"
+        onConfirm={() => {
+          if (!removeAlias) return
+          void run(() => actions.removeAlias(removeAlias.name), { title: 'URL を外しました', body: '自動の URL は、そのまま使えます。' })
+        }}
+      >
+        {removeAlias && (
+          <p>
+            <Mono>{removeAlias.alias}</Mono> では開けなくなります。
+          </p>
+        )}
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={Boolean(removePath)}
@@ -340,10 +403,10 @@ export default function RoutesPage() {
         confirmLabel="削除する"
         onConfirm={() => {
           if (!removePath) return
-          setRoutes((prev) =>
-            prev.map((r) => (r.name === removePath.routeName ? { ...r, paths: r.paths.filter((p) => p.id !== removePath.path.id) } : r)),
-          )
-          setNotice({ title: 'パスを削除しました', body: `${removePath.path.path} へのアクセスは、届かなくなりました。` })
+          void run(() => actions.removePath(removePath.routeName, removePath.path.id), {
+            title: 'パスを削除しました',
+            body: `${removePath.path.path} へのアクセスは、届かなくなりました。`,
+          })
         }}
       >
         {removePath && (
@@ -360,16 +423,12 @@ export default function RoutesPage() {
         confirmLabel="削除する"
         onConfirm={() => {
           if (!removeRoute) return
-          setRoutes((prev) => prev.filter((r) => r.name !== removeRoute.name))
-          setNotice({
-            title: 'ルートを削除しました',
-            body: `${removeRoute.alias ?? removeRoute.host} は外から開けなくなりました。ワークロードは動いたままです。`,
-          })
+          void run(() => actions.remove(removeRoute.name), { title: 'ルートを削除しました', body: '外から開けなくなりました。ワークロードは動いたままです。' })
         }}
       >
         {removeRoute && (
           <p>
-            <Mono>{removeRoute.alias ?? removeRoute.host}</Mono> で外から開けなくなります。{removeRoute.alias && (
+            <Mono>{removeRoute.alias || removeRoute.host}</Mono> で外から開けなくなります。{removeRoute.alias && (
               <>
                 <Mono>{removeRoute.host}</Mono> も同じです。
               </>
@@ -387,28 +446,9 @@ export default function RoutesPage() {
         tone="primary"
         onConfirm={() => {
           if (!pendingDest) return
-          const target = workloads.find((w) => w.id === pendingDest.workloadId)
-          setRoutes((prev) =>
-            prev.map((r) =>
-              r.name === pendingDest.routeName
-                ? {
-                    ...r,
-                    paths: r.paths.map((p) =>
-                      p.id === pendingDest.pathId
-                        ? {
-                            ...p,
-                            workload_id: pendingDest.workloadId,
-                            workload_name: target?.name ?? p.workload_name,
-                            port: portLabel(pendingDest.workloadId),
-                          }
-                        : p,
-                    ),
-                  }
-                : r,
-            ),
-          )
-          setNotice({ title: '届け先を変えました', body: '次のアクセスから、新しい届け先に届きます。' })
+          const change = pendingDest
           setPendingDest(null)
+          void run(() => actions.retarget(change.routeName, change.pathId, targetOf(change.workloadId)), { title: '届け先を変えました', body: '次のアクセスから、新しい届け先に届きます。' })
         }}
       >
         これまでの届け先には、もう届かなくなります。変わった瞬間から、新しい届け先に届くようになります。
@@ -425,15 +465,19 @@ export default function RoutesPage() {
 
 function AddPathDialog({
   route,
+  workloads,
+  others,
   onClose,
   onAdd,
 }: {
   route: Route
+  workloads: Workload[]
+  others: Workload[]
   onClose: () => void
-  onAdd: (path: RoutePath) => void
+  onAdd: (path: string, workloadId: string) => void
 }) {
   const [path, setPath] = useState('')
-  const [workloadId, setWorkloadId] = useState(httpWorkloads[0]?.id ?? '')
+  const [workloadId, setWorkloadId] = useState(workloads[0]?.id ?? '')
   const [touched, setTouched] = useState(false)
 
   const pathError =
@@ -451,7 +495,7 @@ function AddPathDialog({
     <Dialog
       open
       onOpenChange={(next) => !next && onClose()}
-      title={`${route.alias ?? route.host} にパスを追加する`}
+      title={`${route.alias || route.host} にパスを追加する`}
       description="同じ公開 URL の中で、パスごとに別のワークロードへ届けられます。"
       width="md"
       footer={
@@ -462,20 +506,11 @@ function AddPathDialog({
           <Button
             variant="primary"
             size="md"
-            disabled={httpWorkloads.length === 0}
+            disabled={workloads.length === 0}
             onClick={() => {
               setTouched(true)
               if (pathError || !workloadId) return
-              const target = workloads.find((w) => w.id === workloadId)!
-              onAdd({
-                id: `rp-${Date.now().toString(36)}`,
-                path: path.trim(),
-                workload_id: target.id,
-                workload_name: target.name,
-                port: portLabel(target.id),
-                status: 'ready',
-                reason: '',
-              })
+              onAdd(path.trim(), workloadId)
             }}
           >
             追加する
@@ -483,7 +518,7 @@ function AddPathDialog({
         </>
       }
     >
-      {httpWorkloads.length === 0 ? (
+      {workloads.length === 0 ? (
         <Callout tone="info">届け先にできるワークロードがありません。HTTP のポートを持つワークロードを追加してください。</Callout>
       ) : (
         <div className="space-y-3.5">
@@ -499,20 +534,66 @@ function AddPathDialog({
           </Field>
           <Field label="届け先のワークロード" htmlFor="path-workload">
             <Select id="path-workload" value={workloadId} onChange={(e) => setWorkloadId(e.target.value)}>
-              {httpWorkloads.map((w) => (
+              {workloads.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.name}（{portLabel(w.id)}）
+                  {w.name}
                 </option>
               ))}
             </Select>
           </Field>
-          {nonTargetWorkloads.length > 0 && (
+          {others.length > 0 && (
             <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-              UDP や TCP だけのワークロード（{nonTargetWorkloads.map((w) => w.name).join('、')}）には届けられません。
+              UDP や TCP だけのワークロード（{others.map((w) => w.name).join('、')}）には届けられません。
             </p>
           )}
         </div>
       )}
+    </Dialog>
+  )
+}
+
+function AliasDialog({ route, onClose, onSet }: { route: Route; onClose: () => void; onSet: (alias: string) => void }) {
+  const suffix = useHostSuffix()
+  const [alias, setAlias] = useState('')
+  const [touched, setTouched] = useState(false)
+  const value = alias.trim().toLowerCase()
+  const error = ALIAS_PATTERN.test(value) ? '' : '小文字の英数字とハイフンで 40 文字までにしてください（例: attendance）。'
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => !next && onClose()}
+      title="好きな名前の URL を足す"
+      description={`${route.host} と同じ内容を、もう 1 つの URL でも開けるようにします。`}
+      width="sm"
+      footer={
+        <>
+          <Button variant="ghost" size="md" onClick={onClose}>
+            やめる
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => {
+              setTouched(true)
+              if (!error) onSet(value)
+            }}
+          >
+            足す
+          </Button>
+        </>
+      }
+    >
+      <Field label="名前" htmlFor="alias-name" error={touched ? error : ''} hint={value ? `${value}${suffix} を足します。` : `後ろに ${suffix} が付きます。`}>
+        <input
+          id="alias-name"
+          value={alias}
+          data-autofocus
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(e) => setAlias(e.target.value)}
+          className={cn(inputClass, 'font-mono text-[12.5px]')}
+        />
+      </Field>
     </Dialog>
   )
 }
