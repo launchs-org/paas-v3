@@ -7,7 +7,7 @@ import { Dialog, Terms, useDialogs } from "@/components/Dialog"
 import { publicUrl, useAppConfig } from "@/components/Providers"
 import { CopyButton, ErrorLine, LoadFailed, Loading } from "@/components/ui"
 import { api, errorText } from "@/lib/api"
-import { hostNameOk } from "@/lib/format"
+import { hostNameOk, randomHostName } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
 import { useProjectId } from "@/lib/project"
 import type { Route, Service } from "@/lib/types"
@@ -36,7 +36,8 @@ function pathError(path: string, existing: string[]): string {
 export function RouteDialog({ projectId, routes, targets, host, onClose }: { projectId: string; routes: Route[]; targets: ReturnType<typeof targetsOf>; host?: Route; onClose: () => void }) {
   const refresh = useRefresh(projectId)
   const config = useAppConfig()
-  const [hostName, setHostName] = useState("")
+  // 新しい公開 URL の名前は、ランダムに払い出す(自分で書きかえてもよい)。
+  const [hostName, setHostName] = useState(() => (host ? "" : randomHostName("app")))
   const [path, setPath] = useState(host ? "" : "/")
   const [target, setTarget] = useState(targets[0]?.key ?? "")
   const [failure, setFailure] = useState("")
@@ -61,6 +62,9 @@ export function RouteDialog({ projectId, routes, targets, host, onClose }: { pro
               <span>{"-run." + config.appDomain}</span>
             </div>
           </div>
+          <button className="link" onClick={() => setHostName(randomHostName("app"))}>
+            別のランダムな名前にする
+          </button>
           {hostName && hostError && <ErrorLine>{hostError}</ErrorLine>}
         </>
       )}

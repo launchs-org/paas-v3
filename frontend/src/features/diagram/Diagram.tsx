@@ -16,6 +16,7 @@ import { RouteDialog, RouteList, targetsOf } from "@/features/routes/RouteList"
 import { Pending } from "@/features/specs/Pending"
 import { CreateDialog, VolumeList } from "@/features/volumes/VolumeList"
 import { WorkloadDetail } from "@/features/workloads/WorkloadDetail"
+import { KindIcon } from "./KindIcon"
 import { buildDiagram, type CardData } from "./layout"
 import { Panel } from "./Panel"
 
@@ -23,20 +24,49 @@ import { Panel } from "./Panel"
 const FLOW_SECONDS = 3
 const FLOW_OFFSETS = [0, 1, 2]
 
-/** カードの種類ごとの、短い名前 */
+/** カードの種類ごとの、短い名前(読み上げに使う) */
 const KIND_NAMES: Record<CardData["kind"], string> = { internet: "", route: "公開 URL", workload: "ワークロード", volume: "ボリューム" }
 
-/** カード 1 枚 */
+/** 状態の印。準備中は回る輪、ほかは点 */
+function CardStatus({ status }: { status: { label: string; kind: string } }) {
+  return (
+    <span className={"badge st-" + status.kind}>
+      {status.kind === "progressing" ? <span className="mini ring" aria-hidden="true" /> : <span className="dot-mark" aria-hidden="true" />}
+      {status.label}
+    </span>
+  )
+}
+
+/** カード 1 枚: 色つきのアイコン、名前、補足、状態(v2 の構成図と同じ並び) */
 function Card({ data }: NodeProps<Node<CardData>>) {
   return (
     <div className={"rf-node " + data.kind + (data.selected ? " selected" : "")} role={data.opens ? "button" : undefined} tabIndex={data.opens ? 0 : -1} aria-label={(KIND_NAMES[data.kind] + " " + data.title).trim()}>
       {data.kind !== "internet" && <Handle type="target" position={Position.Left} isConnectable={false} />}
-      {KIND_NAMES[data.kind] && <div className="kind">{KIND_NAMES[data.kind]}</div>}
-      <div className="nm" title={data.title}>
-        {data.title}
+      <div className="head">
+        <KindIcon kind={data.kind} />
+        <div className="words">
+          <div className="nm" title={data.title}>
+            {data.title}
+          </div>
+          <div className="sub">{data.subtitle}</div>
+          {data.extra && (
+            <div className="url" title={data.extra}>
+              {data.href ? (
+                <a href={data.href} target="_blank" rel="noopener noreferrer" className="nodrag nopan" onClick={(event) => event.stopPropagation()}>
+                  {data.extra}
+                </a>
+              ) : (
+                data.extra
+              )}
+            </div>
+          )}
+        </div>
       </div>
-      <div className="sub">{data.subtitle}</div>
-      {data.status && <span className={"badge st-" + data.status.kind}>{"● " + data.status.label}</span>}
+      {data.status && (
+        <div className="foot">
+          <CardStatus status={data.status} />
+        </div>
+      )}
       {data.kind !== "volume" && <Handle type="source" position={Position.Right} isConnectable={false} />}
     </div>
   )

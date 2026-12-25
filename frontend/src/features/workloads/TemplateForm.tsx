@@ -9,7 +9,7 @@ import { useAppConfig, publicUrl } from "@/components/Providers"
 import { SizeBox } from "@/components/SizeBox"
 import { ErrorLine, LoadFailed, Loading } from "@/components/ui"
 import { api, errorText } from "@/lib/api"
-import { cpuOk, hostNameOk, memOk, parseEnvLines, sizeText } from "@/lib/format"
+import { cpuOk, hostNameOk, memOk, parseEnvLines, randomHostName, randomSuffix, sizeText } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
 import { useProjectId } from "@/lib/project"
 import type { Route, TemplateApply, TemplateDetail, TemplateOverrides, TemplateVariable, User } from "@/lib/types"
@@ -138,6 +138,7 @@ export function TemplateForm({ templateId }: { templateId: string }) {
   const [values, setValues] = useState<Record<string, string>>({})
   const [own, setOwn] = useState<Record<string, boolean>>({})
   const [nameInput, setNameInput] = useState<string | null>(null)
+  const [suffix, setSuffix] = useState(randomSuffix)
   const [failure, setFailure] = useState("")
   const [busy, setBusy] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -151,7 +152,7 @@ export function TemplateForm({ templateId }: { templateId: string }) {
   }
   const putDraft = (name: string, patch: Partial<WorkloadDraft>) => setDrafts({ ...drafts, [name]: { ...drafts[name], ...patch } })
   const sizeOf = (name: string) => volumeSizes[name] ?? String(template?.volumes.find((item) => item.name === name)?.size_mb ?? 1024)
-  const urlName = nameInput ?? (user ? user.user_name.toLowerCase().replace(/[^a-z0-9-]/g, "") + "-" + templateId : templateId)
+  const urlName = nameInput ?? randomHostName(user ? user.user_name.replace(/[^A-Za-z0-9-]/g, "") + "-" + templateId : templateId, suffix)
   const nameError = useMemo(() => {
     if (!template?.needs_name) return ""
     if (!hostNameOk(urlName)) return "小文字の英数字とハイフンだけ使えます(先頭と末尾はハイフン以外)"
@@ -241,6 +242,9 @@ export function TemplateForm({ templateId }: { templateId: string }) {
                 <input aria-label="公開 URL の名前" value={urlName} onChange={(event) => setNameInput(event.target.value.trim().toLowerCase())} />
                 <span>{"-run." + config.appDomain}</span>
               </div>
+              <button className="link" onClick={() => { setSuffix(randomSuffix()); setNameInput(null) }}>
+                別のランダムな名前にする
+              </button>
               {nameError && <p className="err">{nameError}</p>}
             </div>
           ) : (

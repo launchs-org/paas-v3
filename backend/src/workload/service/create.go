@@ -43,6 +43,7 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 			return limitError
 		}
 		forceSecret(&input.Spec)
+		workloadmodel.DefaultReadiness(&input.Spec)
 		sealed, sealError := svc.sealSpec(input.Spec)
 		if sealError != nil {
 			return sealError

@@ -12,7 +12,7 @@ import { publicUrl, useAppConfig } from "@/components/Providers"
 import { SizeBox } from "@/components/SizeBox"
 import { ErrorLine, Loading } from "@/components/ui"
 import { errorText } from "@/lib/api"
-import { cpuOk, hostNameOk, memOk, parseEnvLines, pathOk, portOk, workloadNameOk } from "@/lib/format"
+import { cpuOk, hostNameOk, memOk, parseEnvLines, pathOk, portOk, randomHostName, randomSuffix, workloadNameOk } from "@/lib/format"
 import { useProjectId } from "@/lib/project"
 import { FileEditor, filesBad, readDropped, type FileDraft } from "@/features/workloads/SpecFields"
 import { useApi } from "@/lib/hooks"
@@ -128,9 +128,11 @@ export function CodeWizard() {
   const [failure, setFailure] = useState("")
   const [launch, setLaunch] = useState<"workload" | "job" | "spec">("workload")
   const [command, setCommand] = useState("")
+  // 公開 URL の名前は、ほかの人と重ならないように、ランダムな文字を足して払い出す(自分で書きかえてもよい)。
+  const [suffix, setSuffix] = useState(randomSuffix)
   // 途中の内容は自動で保存する。閉じても、spec の一覧の「作成中」から続きを開ける。
   const draftId = useSearchParams().get("draft") ?? ""
-  const answers = { step, repo, branch, workloadName, folder, build, hasEnv, env, hasFiles, files, publish, portInput, host, internal, protocol, internalPort, keep, mounts, cpu, memory, count, launch, command }
+  const answers = { step, repo, branch, workloadName, folder, build, hasEnv, env, hasFiles, files, publish, portInput, host, internal, protocol, internalPort, keep, mounts, cpu, memory, count, launch, command, suffix }
   const discardDraft = useDraft({
     projectId,
     draftId,
@@ -142,6 +144,7 @@ export function CodeWizard() {
       setHasEnv(saved.hasEnv); setEnv(saved.env); setHasFiles(saved.hasFiles); setFiles(saved.files); setPublish(saved.publish); setPortInput(saved.portInput); setHost(saved.host)
       setInternal(saved.internal); setProtocol(saved.protocol); setInternalPort(saved.internalPort); setKeep(saved.keep); setMounts(saved.mounts)
       setCpu(saved.cpu); setMemory(saved.memory); setCount(saved.count); setLaunch(saved.launch); setCommand(saved.command)
+      if (saved.suffix) setSuffix(saved.suffix)
     },
   })
   const { data: repos, error: reposError } = useSWR(ready ? "github-repos" : null, () => githubApi.repos(), { refreshInterval: 0 })
@@ -155,7 +158,7 @@ export function CodeWizard() {
   const effectiveName = workloadName ?? nameFromRepo(repo)
   const port = portInput ?? String(exposedPort ?? 8000)
   const buildKind = hasDockerfile ? (build ?? "dockerfile") : "railpack"
-  const hostName = host ?? effectiveName
+  const hostName = host ?? randomHostName(effectiveName, suffix)
   const envBad = hasEnv === "yes" && parseEnvLines(env) === null
   const mountsBad = mounts.some((mount, index) => !mount.path.trim() || !pathOk(mount.path.trim()) || mounts.findIndex((other) => other.path.trim() === mount.path.trim()) !== index || !mountSizeOk(mount.size))
   // 新しく作るボリュームは 1 台だけが使えるものなので、データを残すときは 1 台で動かす。
@@ -379,6 +382,11 @@ export function CodeWizard() {
                         <span>{"-run." + config.appDomain}</span>
                       </span>
                     </label>
+                    <div>
+                      <button className="btn" onClick={() => { setSuffix(randomSuffix()); setHost(null) }}>
+                        別のランダムな名前にする
+                      </button>
+                    </div>
                     {!hostNameOk(hostName) && <ErrorLine>小文字の英数字とハイフンだけ使えます(先頭と末尾はハイフン以外)</ErrorLine>}
                     {hostNameOk(hostName) && <p className="sub">{publicUrl(config, hostName)}</p>}
                   </div>

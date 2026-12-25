@@ -94,3 +94,15 @@ export function originText(workload: { image: string; database: boolean; origin:
   if (workload.origin.kind === "template") return "テンプレート " + workload.origin.template_name
   return workload.image
 }
+
+/** 公開 URL の名前の後ろに付ける、ランダムな 6 文字(読み間違えやすい 0 o 1 l は使わない) */
+export function randomSuffix(): string {
+  const letters = "abcdefghijkmnpqrstuvwxyz23456789"
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (value) => letters[value % letters.length]).join("")
+}
+
+/** 元の名前にランダムな文字を足した、公開 URL の名前。名前の上限に収まるように、元の名前は切る */
+export function randomHostName(base: string, suffix: string = randomSuffix()): string {
+  const head = base.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+/, "").slice(0, 32).replace(/-+$/, "")
+  return (head || "app") + "-" + suffix
+}

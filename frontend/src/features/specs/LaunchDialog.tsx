@@ -9,7 +9,7 @@ import { useAppConfig } from "@/components/Providers"
 import { SizeBox } from "@/components/SizeBox"
 import { ErrorLine } from "@/components/ui"
 import { api, errorText } from "@/lib/api"
-import { cpuOk, hostNameOk, memOk, workloadNameOk } from "@/lib/format"
+import { cpuOk, hostNameOk, memOk, randomHostName, workloadNameOk } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
 import type { Volume, Workload } from "@/lib/types"
 import type { SpecTemplate } from "./api"
@@ -82,6 +82,11 @@ export function LaunchDialog({ projectId, spec, onClose }: { projectId: string; 
         </label>
       ))}
       {single && volumes && volumes.items.length === 0 && <p className="notice">先に、ボリュームのタブでボリュームを作ってください。</p>}
+      {web && (
+        <button className="link" onClick={() => setHost(randomHostName(name))}>
+          ランダムな公開 URL を入れる
+        </button>
+      )}
       {web && (
         <label>
           公開 URL(空なら公開しない)

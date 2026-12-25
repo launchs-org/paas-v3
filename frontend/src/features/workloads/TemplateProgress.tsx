@@ -10,7 +10,7 @@ import { CopyButton, LoadFailed, Loading } from "@/components/ui"
 import { errorText } from "@/lib/api"
 import { useApi } from "@/lib/hooks"
 import { useProjectId } from "@/lib/project"
-import type { ApplyStep, Service, TemplateApply, TemplateApplyValues, TemplateDetail } from "@/lib/types"
+import type { ApplyStep, Service, TemplateApply, TemplateApplyValues, TemplateDetail, Workload } from "@/lib/types"
 import { Stepper, TEMPLATE_STEPS } from "./Stepper"
 
 /** 手順の見出しと、1 行の文 */
@@ -41,7 +41,17 @@ export function TemplateProgress({ templateId, applyId }: { templateId: string; 
   const config = useAppConfig()
   const { data: apply, error, mutate } = useApi<TemplateApply>(base + "/template-applies/" + applyId, { refreshInterval: 2000 })
   const { data: template } = useApi<TemplateDetail>("/templates/" + templateId, { refreshInterval: 0 })
-  const finished = apply?.status === "succeeded"
+  // 適用の記録は「作り終えた」時点で成功になるが、コンテナが受け付けられるようになるまでは、URL を開いてもつながらない。
+  // 作ったワークロードが全部動き始めるまで、完了と言わない。
+  const created = apply?.status === "succeeded"
+  const { data: workloads } = useApi<{ items: Workload[] }>(created ? base + "/workloads" : null, { refreshInterval: 2000 })
+  const starting = (apply?.steps ?? [])
+    .filter((step) => step.kind === "workload" && step.resource_id)
+    .map((step) => workloads?.items.find((workload) => workload.id === step.resource_id))
+    .filter((workload) => !workload || (workload.ready_count === 0 && workload.status !== "stopped"))
+  const finished = created && !!workloads && starting.length === 0
+  const waitingIds = new Set(starting.map((workload) => workload?.id))
+  const problems = starting.flatMap((workload) => (workload?.problems ?? []).map((problem) => ({ workload, problem })))
   const { data: values } = useApi<TemplateApplyValues>(finished ? base + "/template-applies/" + applyId + "/values" : null, { refreshInterval: 0 })
   const { data: services } = useApi<{ items: Service[] }>(finished ? base + "/services" : null, { refreshInterval: 0 })
   const [showPassword, setShowPassword] = useState(false)
@@ -91,9 +101,9 @@ export function TemplateProgress({ templateId, applyId }: { templateId: string; 
               <p className="sub">{(template?.name ?? apply.template_id) + "・テンプレート"}</p>
               <Terms items={[{ term: "container" }, { term: "prov" }]} />
             </div>
-            <div className="count" role="status" aria-label={apply.done + " / " + apply.total}>
+            <div className="count" role="status" aria-label={Math.max(0, apply.done - (created ? starting.length : 0)) + " / " + apply.total}>
               <strong>
-                {apply.done}
+                {Math.max(0, apply.done - (created ? starting.length : 0))}
                 <small> / {apply.total}</small>
               </strong>
             </div>
@@ -106,7 +116,11 @@ export function TemplateProgress({ templateId, applyId }: { templateId: string; 
                 <div className="group" key={group.kind}>
                   <h3>{group.name}</h3>
                   <ol>
-                    {steps.map((step) => (
+                    {steps.map((original) => {
+                      // 作り終えても、まだ受け付けられないワークロードは、起動中として出す。
+                      const starts = created && original.kind === "workload" && (!workloads || waitingIds.has(original.resource_id))
+                      const step = starts ? { ...original, status: "running" as const } : original
+                      return (
                       <li key={step.kind + step.name} className={step.status === "done" ? "done" : step.status === "running" ? "now" : "wait"}>
                         {step.status === "done" && (
                           <span className="mark ok" aria-hidden="true">
@@ -116,14 +130,26 @@ export function TemplateProgress({ templateId, applyId }: { templateId: string; 
                         {step.status === "running" && <span className="mark mini" aria-hidden="true" />}
                         {(step.status === "pending" || step.status === "failed") && <span className="mark todo" aria-hidden="true" />}
                         <span className="t">{group.text(step)}</span>
-                        <span className="sub">{stepState(step)}</span>
+                        <span className="sub">{starts ? "受け付けられるようになるのを待っています" : stepState(step)}</span>
                       </li>
-                    ))}
+                      )
+                    })}
                   </ol>
                 </div>
               )
             })}
           </div>
+          {problems.map(({ workload, problem }) => (
+            <div className="fail" role="alert" key={workload?.id + problem.code}>
+              <strong>{workload?.name + ": " + problem.title}</strong>
+              {problem.next_steps.map((next) => (
+                <p key={next}>{next}</p>
+              ))}
+              <Link className="btn" href={base + "/workloads/" + workload?.id + "?tab=log"}>
+                ログを見る
+              </Link>
+            </div>
+          ))}
           <p className="sub foot">この画面を閉じても準備は続きます。</p>
         </section>
       </>

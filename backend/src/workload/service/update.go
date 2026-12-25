@@ -48,6 +48,7 @@ func (svc *WorkloadService) Mutate(ctx context.Context, userID string, projectID
 			spec.Resources = &runtime.Resources{CPUMillis: model.DefaultCPUMillis, MemoryMiB: model.DefaultMemoryMB}
 		}
 		forceSecret(&spec)
+		model.PruneHealthCheck(&spec)
 		shape, shapeError := model.NewShape(spec.Resources.CPUMillis, spec.Resources.MemoryMiB, entry.Count)
 		if shapeError != nil {
 			return apperror.InvalidRequest(shapeError.Error())
