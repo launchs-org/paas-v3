@@ -1,7 +1,7 @@
 /* 見本(design/Main.dc.html)の CSS をそのまま移したもの。明るい表示は .k、暗い表示は html[data-theme=dark] .k の変数で切り替える */
 body{margin:0}
-.k{--bg:#f8f9fa;--head:#ffffff;--card:#ffffff;--ink:#202124;--sub:#5f6368;--line:#dadce0;--edge:#80868b;--accent:#1a73e8;--go:#1a73e8;--onGo:#ffffff;--navbg:#e8f0fe;--navink:#174ea6;--btnbg:#ffffff;--ok:#137333;--prep:#1967d2;--warn:#a04a00;--stop:#5f6368;--bad:#c5221f;--errbg:#fce8e6;--warnbg:#fef7e0}
-html[data-theme=dark] .k{--bg:#202124;--head:#292a2d;--card:#292a2d;--ink:#e8eaed;--sub:#9aa0a6;--line:#3c4043;--edge:#80868b;--accent:#8ab4f8;--go:#8ab4f8;--onGo:#202124;--navbg:#394457;--navink:#d2e3fc;--btnbg:#292a2d;--ok:#81c995;--prep:#8ab4f8;--warn:#fdd663;--stop:#9aa0a6;--bad:#f28b82;--errbg:#3c2523;--warnbg:#3a3019}
+.k{--bg:#f8f9fa;--head:#ffffff;--card:#ffffff;--ink:#202124;--sub:#5f6368;--line:#dadce0;--edge:#80868b;--accent:#1a73e8;--chart:#1a73e8;--go:#1a73e8;--onGo:#ffffff;--navbg:#e8f0fe;--navink:#174ea6;--btnbg:#ffffff;--ok:#137333;--prep:#1967d2;--warn:#a04a00;--stop:#5f6368;--bad:#c5221f;--errbg:#fce8e6;--warnbg:#fef7e0}
+html[data-theme=dark] .k{--bg:#202124;--head:#292a2d;--card:#292a2d;--ink:#e8eaed;--sub:#9aa0a6;--line:#3c4043;--edge:#80868b;--accent:#8ab4f8;--chart:#669df6;--go:#8ab4f8;--onGo:#202124;--navbg:#394457;--navink:#d2e3fc;--btnbg:#292a2d;--ok:#81c995;--prep:#8ab4f8;--warn:#fdd663;--stop:#9aa0a6;--bad:#f28b82;--errbg:#3c2523;--warnbg:#3a3019}
 .k{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans JP','Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif;font-size:16px;line-height:1.6;min-height:100vh}
 .k h1{font-size:28px;font-weight:600;margin:0;line-height:1.4} .k h2{font-size:19px;font-weight:700;margin:0} .k p{margin:0} .k a{color:var(--accent)}
 .k .sub{color:var(--sub);font-size:14px} .k .lbl{font-size:14px;font-weight:700;color:var(--sub);margin-bottom:6px}
@@ -101,3 +101,10 @@ html[data-theme=dark] .k{--bg:#202124;--head:#292a2d;--card:#292a2d;--ink:#e8eae
 @media (max-width:640px){.k .bar{flex-wrap:nowrap;gap:8px}.k .bar .crumb{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.k .bar .btn{flex:none;padding:4px 10px;white-space:nowrap}.k .bar .brand,.k .bar .user{flex:none}}
 /* 狭い幅でプロジェクトの中にいるときは、ユーザー名を省いて、プロジェクトの名前を残す */
 @media (max-width:640px){.k .crumb.in-project .who,.k .crumb.in-project .sep{display:none}}
+/* 使用量のグラフ(線の色は、明るい表示と暗い表示で、見分けやすさを確かめた値) */
+.k .chart{position:relative}.k .chart svg{display:block;width:100%;touch-action:pan-y}.k .chart text{fill:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+.k .chart .grid{stroke:var(--line);stroke-width:1}.k .chart .hair{stroke:var(--edge);stroke-width:1}.k .chart .limit{stroke:var(--sub);stroke-width:1.5;stroke-dasharray:6 4}
+.k .chart .series{fill:none;stroke:var(--chart);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.k .chart .wash{fill:var(--chart);opacity:.1}.k .chart .point{fill:var(--chart);stroke:var(--card);stroke-width:2}
+.k .chart .tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.15);padding:6px 10px;font-size:13px;line-height:1.5;white-space:nowrap}
+.k .now{display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline}.k .now strong{font-size:24px;font-variant-numeric:tabular-nums}
+.k .filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.k .stale{opacity:.5}.k .scrollx{overflow-x:auto}.k .scrollx td,.k .scrollx th{white-space:nowrap}.k .scrollx td.path{white-space:normal;overflow-wrap:anywhere;min-width:160px}

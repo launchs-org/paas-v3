@@ -164,11 +164,3 @@ func (svc *RouteService) Delete(ctx context.Context, userID string, projectID st
 	_ = svc.hosts.Release(ctx, svc.hostOf(name)) // 控えが残るだけ
 	return nil
 }
-
-// AccessLogs は、アクセスログ。runtime がまだ集めていないので、使えないことを返す。
-func (svc *RouteService) AccessLogs(ctx context.Context, userID string, projectID string, name string) error {
-	if _, getError := svc.Get(ctx, userID, projectID, name); getError != nil {
-		return getError
-	}
-	return apperror.NotSupported("アクセスログは、まだ使えません")
-}

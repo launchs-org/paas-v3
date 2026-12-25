@@ -240,6 +240,47 @@ export interface Route {
   paths: RoutePath[]
 }
 
+/** 使用量のグラフの 1 つの点(値は、動いていた全台の合計) */
+export interface UsagePoint {
+  time: string
+  instances: number
+  cpu_millis_avg: number
+  cpu_millis_max: number
+  memory_bytes_avg: number
+  memory_bytes_max: number
+  received_bytes: number | null
+  sent_bytes: number | null
+}
+
+/** 使用量のグラフ */
+export interface Usage {
+  since: string
+  until: string
+  step_seconds: number
+  /** 1 台に割り当てた量。CPU は確保した量(上限ではない)、メモリは上限 */
+  resources: { cpu_millis: number; memory_mib: number }
+  points: UsagePoint[]
+}
+
+/** 公開 URL に届いた呼びかけ 1 件 */
+export interface AccessLogEntry {
+  time: string
+  workload_id: string
+  method: string
+  host: string
+  path: string
+  status: number
+  duration_ms: number
+  sent_bytes: number
+  client_ip: string | null
+}
+
+/** アクセスログ(新しい順)。has_more は、件数の上限で切ったか */
+export interface AccessLogs {
+  items: AccessLogEntry[]
+  has_more: boolean
+}
+
 /** テンプレートの選択肢 */
 export interface TemplateOption {
   value: string

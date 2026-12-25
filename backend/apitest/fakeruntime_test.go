@@ -181,6 +181,10 @@ func (fake *fakeRuntime) tenantChildren(writer http.ResponseWriter, request *htt
 			}
 		}
 		list(writer, items)
+	case "usage":
+		now := time.Now().UTC().Truncate(time.Second)
+		reply(writer, http.StatusOK, runtime.Usage{Since: now.Add(-time.Hour), Until: now, StepSeconds: 30, Resources: runtime.UsageResources{CPUMillis: 250, MemoryMiB: 256},
+			Points: []runtime.UsagePoint{{Time: now.Add(-time.Minute), Instances: 1, CPUMillisAvg: 1.5, CPUMillisMax: 2, MemoryBytesAvg: 1 << 20, MemoryBytesMax: 1 << 21}}})
 	case "logs":
 		list(writer, fake.logsOf(request.URL.Query().Get("workload_id")))
 	default:
@@ -371,6 +375,10 @@ func (fake *fakeRuntime) route(writer http.ResponseWriter, request *http.Request
 		fail(writer, http.StatusNotFound, "not_found", "ありません")
 		return
 	}
+	if len(parts) == 2 && parts[1] == "access-logs" {
+		fake.accessLogs(writer, request, route)
+		return
+	}
 	switch request.Method {
 	case http.MethodDelete:
 		delete(fake.routes, route.ID)
@@ -388,6 +396,23 @@ func (fake *fakeRuntime) route(writer http.ResponseWriter, request *http.Request
 	default:
 		reply(writer, http.StatusOK, route)
 	}
+}
+
+// accessLogs は、Route ごとに、1 秒おきの 3 件を新しい順に返す。path の長さだけ時刻をずらし、Route をまたいで順番が混ざるようにする。
+func (fake *fakeRuntime) accessLogs(writer http.ResponseWriter, request *http.Request, route *runtime.Route) {
+	limit, _ := strconv.Atoi(request.URL.Query().Get("limit"))
+	start := time.Now().UTC().Truncate(time.Hour).Add(time.Duration(len(route.Path)) * time.Millisecond)
+	entries := []runtime.AccessLogEntry{}
+	for index := 0; index < min(limit, 3); index++ {
+		entries = append(entries, runtime.AccessLogEntry{Time: start.Add(-time.Duration(index) * time.Second), WorkloadID: route.WorkloadID,
+			Method: "GET", Host: route.Host, Path: route.Path, Status: 200, DurationMS: 1.5, SentBytes: 10})
+	}
+	var next *string
+	if limit < 3 {
+		cursor := "next"
+		next = &cursor
+	}
+	reply(writer, http.StatusOK, map[string]any{"items": entries, "next_cursor": next})
 }
 
 // forget は、Workload を、runtime の側だけから消す(台帳との食い違いを作る)。

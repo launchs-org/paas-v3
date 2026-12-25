@@ -1231,6 +1231,68 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/usage":
+    get:
+      summary: "CPU とメモリの使用量のグラフ"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "range"
+          in: "query"
+          description: "直前のどれだけを見るか"
+          schema:
+            type: "string"
+            enum: ["1h", "6h", "24h", "7d"]
+            default: "1h"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WorkloadUsage"
+        "400":
+          description: "条件の間違い(invalid_request)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
   "/api/v1/projects/{project_id}/workloads/{workload_id}/logs":
     get:
       summary: "ワークロードのログ。follow=true だと text/event-stream で流し続ける(切れたら Last-Event-ID を付けてつなぎ直す)"
@@ -2290,7 +2352,7 @@ paths:
         - cookieAuth: []
   "/api/v1/projects/{project_id}/routes/{name}/access-logs":
     get:
-      summary: "アクセスログ(保留。常に 501 not_available)"
+      summary: "公開 URL に届いた呼びかけの記録(新しい順。? から後ろは残していない)"
       parameters:
         - name: "project_id"
           in: "path"
@@ -2303,7 +2365,43 @@ paths:
           required: true
           schema:
             type: "string"
+        - name: "range"
+          in: "query"
+          description: "直前のどれだけを見るか"
+          schema:
+            type: "string"
+            enum: ["1h", "6h", "24h", "7d"]
+            default: "1h"
+        - name: "status"
+          in: "query"
+          description: "応答の番号(404)か、種類(4xx)"
+          schema:
+            type: "string"
+        - name: "path"
+          in: "query"
+          description: "パスの前方一致"
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 1000
+            default: 100
       responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AccessLogs"
+        "400":
+          description: "条件の間違い(invalid_request)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
         "401":
           description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
           content:
@@ -2318,12 +2416,6 @@ paths:
                 "$ref": "#/components/schemas/Error"
         "404":
           description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Error"
-        "501":
-          description: "まだ使えない"
           content:
             "application/json":
               schema:
@@ -5663,6 +5755,134 @@ components:
       required:
         - "events"
         - "exits"
+      additionalProperties: false
+    WorkloadUsage:
+      type: "object"
+      properties:
+        since:
+          type: "string"
+          format: "date-time"
+        until:
+          type: "string"
+          format: "date-time"
+        step_seconds:
+          type: "integer"
+          description: "点の間隔"
+        resources:
+          "$ref": "#/components/schemas/UsageResources"
+        points:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/UsagePoint"
+          description: "古い順。値の無い間の点は入らない"
+      required:
+        - "since"
+        - "until"
+        - "step_seconds"
+        - "resources"
+        - "points"
+      additionalProperties: false
+    UsageResources:
+      type: "object"
+      properties:
+        cpu_millis:
+          type: "integer"
+          description: "1 台に確保した CPU(1000 分の 1 コア。上限ではない)"
+        memory_mib:
+          type: "integer"
+          description: "1 台のメモリの上限"
+      required:
+        - "cpu_millis"
+        - "memory_mib"
+      additionalProperties: false
+    UsagePoint:
+      type: "object"
+      properties:
+        time:
+          type: "string"
+          format: "date-time"
+        instances:
+          type: "integer"
+          description: "動いていた台数"
+        cpu_millis_avg:
+          type: "number"
+          description: "全台の合計の平均"
+        cpu_millis_max:
+          type: "number"
+        memory_bytes_avg:
+          type: "integer"
+          description: "全台の合計の平均"
+        memory_bytes_max:
+          type: "integer"
+        received_bytes:
+          type: "integer"
+          description: "間に受け取った量(測れなければ null)"
+          nullable: true
+        sent_bytes:
+          type: "integer"
+          description: "間に送った量(測れなければ null)"
+          nullable: true
+      required:
+        - "time"
+        - "instances"
+        - "cpu_millis_avg"
+        - "cpu_millis_max"
+        - "memory_bytes_avg"
+        - "memory_bytes_max"
+        - "received_bytes"
+        - "sent_bytes"
+      additionalProperties: false
+    AccessLogs:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/AccessLogEntry"
+          description: "新しい順"
+        has_more:
+          type: "boolean"
+          description: "件数の上限で切ったか"
+      required:
+        - "items"
+        - "has_more"
+      additionalProperties: false
+    AccessLogEntry:
+      type: "object"
+      properties:
+        time:
+          type: "string"
+          format: "date-time"
+        workload_id:
+          type: "string"
+          description: "届けた先"
+        method:
+          type: "string"
+        host:
+          type: "string"
+        path:
+          type: "string"
+          description: "? から後ろは入らない"
+        status:
+          type: "integer"
+        duration_ms:
+          type: "number"
+        sent_bytes:
+          type: "integer"
+        client_ip:
+          type: "string"
+          description: "残さない設定なら null"
+          nullable: true
+      required:
+        - "time"
+        - "workload_id"
+        - "method"
+        - "host"
+        - "path"
+        - "status"
+        - "duration_ms"
+        - "sent_bytes"
+        - "client_ip"
       additionalProperties: false
     LogEntry:
       type: "object"

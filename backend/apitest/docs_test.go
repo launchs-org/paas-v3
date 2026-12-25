@@ -26,12 +26,11 @@ func TestDocs_文書のとおりに応える(test *testing.T) {
 	for _, path := range []string{
 		"/api/v1/auth/config", "/api/v1/auth/me", "/api/v1/auth/login-history", "/api/v1/quota", "/api/v1/projects", base,
 		base + "/workloads", workloadPath, workloadPath + "/values", workloadPath + "/versions", workloadPath + "/instances", workloadPath + "/history",
-		workloadPath + "/logs", base + "/logs", base + "/volumes", base + "/services", base + "/routes", base + "/routes/site",
+		workloadPath + "/logs", base + "/logs", base + "/volumes", base + "/services", base + "/routes", base + "/routes/site", base + "/routes/site/access-logs", workloadPath + "/usage",
 		"/api/v1/templates", "/api/v1/templates/wordpress", "/api/v1/templates/redis", base + "/template-applies",
 	} {
 		user.must(http.StatusOK, "GET", path, nil)
 	}
-	user.must(http.StatusNotImplemented, "GET", base+"/routes/site/access-logs", nil)
 	user.must(http.StatusAccepted, "POST", base+"/services", map[string]any{"workload_id": text(workload, "id"), "name": "metrics", "port": 9100, "protocol": "tcp"})
 	user.must(http.StatusAccepted, "DELETE", base+"/services/"+text(workload, "id")+"/metrics", nil)
 	user.must(http.StatusAccepted, "PUT", workloadPath+"/mounts/data", map[string]any{"path": "/data"})

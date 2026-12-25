@@ -34,7 +34,7 @@ func TestIsolation_他人のものはどのAPIでも404(test *testing.T) {
 		{"GET", workloadPath, nil}, {"PATCH", workloadPath, map[string]any{"image": "nginx:2"}}, {"DELETE", workloadPath, nil},
 		{"GET", workloadPath + "/values", nil}, {"PUT", workloadPath + "/count", map[string]any{"count": 2}}, {"POST", workloadPath + "/stop", nil}, {"POST", workloadPath + "/start", nil},
 		{"POST", workloadPath + "/restart", nil}, {"GET", workloadPath + "/versions", nil}, {"POST", workloadPath + "/rollback", map[string]any{"version": 1}},
-		{"GET", workloadPath + "/instances", nil}, {"GET", workloadPath + "/history", nil}, {"GET", workloadPath + "/logs", nil}, {"GET", workloadPath + "/logs?follow=true", nil},
+		{"GET", workloadPath + "/instances", nil}, {"GET", workloadPath + "/history", nil}, {"GET", workloadPath + "/usage", nil}, {"GET", workloadPath + "/logs", nil}, {"GET", workloadPath + "/logs?follow=true", nil},
 		{"GET", base + "/logs", nil},
 		{"GET", base + "/volumes", nil}, {"POST", base + "/volumes", map[string]any{"name": "x", "size_mb": 1024}},
 		{"PATCH", base + "/volumes/" + volumeID, map[string]any{"size_mb": 2048}}, {"DELETE", base + "/volumes/" + volumeID, nil},

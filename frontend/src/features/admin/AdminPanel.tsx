@@ -848,7 +848,6 @@ export function AdminPanel() {
         {tab.key === "security" && <Security />}
         {tab.key === "audit" && <Audit />}
       </section>
-      <p className="sub">アクセスログは、いまは保留です。</p>
     </>
   )
 }

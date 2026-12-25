@@ -8,6 +8,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
@@ -31,6 +32,7 @@ type RouteAPI interface {
 	GetRoute(ctx context.Context, routeID string) (runtime.Route, error)
 	UpdateRoute(ctx context.Context, routeID string, request runtime.UpdateRouteRequest) (runtime.Route, error)
 	DeleteRoute(ctx context.Context, routeID string) error
+	RouteAccessLogs(ctx context.Context, routeID string, query runtime.AccessLogQuery) ([]runtime.AccessLogEntry, bool, error)
 }
 
 // WorkloadStore は、ワークロードの台帳の読み出し(repository が満たす)。
@@ -59,6 +61,8 @@ type RouteService struct {
 	// appDomain と urlScheme は、公開 URL の組み立てに使う。
 	appDomain string
 	urlScheme string
+	// clock は、今の時刻(アクセスログの期間に使う)。
+	clock func() time.Time
 }
 
 // Settings は、公開 URL の組み立てに使う設定。
@@ -66,6 +70,8 @@ type Settings struct {
 	// AppDomain は、host の後ろのドメイン。URLScheme は、http か https。
 	AppDomain string
 	URLScheme string
+	// Clock は、今の時刻。
+	Clock func() time.Time
 }
 
 // HostTaken は、公開 URL の名前を、どこかのプロジェクトが使っているかを返す(テンプレートの適用の前の確認に使う)。
@@ -79,7 +85,7 @@ func (svc *RouteService) HostTaken(ctx context.Context, name string) (bool, erro
 
 // NewRouteService は、サービスを作る。
 func NewRouteService(projects ProjectGuard, api RouteAPI, workloads WorkloadStore, hosts HostStore, settings Settings) *RouteService {
-	return &RouteService{projects: projects, runtime: api, workloads: workloads, hosts: hosts, appDomain: settings.AppDomain, urlScheme: settings.URLScheme}
+	return &RouteService{projects: projects, runtime: api, workloads: workloads, hosts: hosts, appDomain: settings.AppDomain, urlScheme: settings.URLScheme, clock: settings.Clock}
 }
 
 // Target は、公開 URL の path 1 件と、その届け先。

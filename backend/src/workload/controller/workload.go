@@ -4,8 +4,10 @@ package controller
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/launchs-org/paas-v3/src/base/httpx"
+	"github.com/launchs-org/paas-v3/src/base/period"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	"github.com/launchs-org/paas-v3/src/workload/model"
 	"github.com/launchs-org/paas-v3/src/workload/service"
@@ -27,6 +29,7 @@ type WorkloadUseCase interface {
 	Rollback(ctx context.Context, userID string, projectID string, workloadID string, version int) (service.View, error)
 	Instances(ctx context.Context, userID string, projectID string, workloadID string) ([]runtime.Instance, error)
 	History(ctx context.Context, userID string, projectID string, workloadID string) (service.History, error)
+	Usage(ctx context.Context, userID string, projectID string, workloadID string, length time.Duration) (runtime.Usage, error)
 }
 
 // WorkloadController は、ワークロードの API の入口。
@@ -60,6 +63,7 @@ func (ctrl *WorkloadController) Register(mux *http.ServeMux, requireUser func(ht
 	route("POST "+base+"/{workload_id}/rollback", ctrl.rollback)
 	route("GET "+base+"/{workload_id}/instances", ctrl.instances)
 	route("GET "+base+"/{workload_id}/history", ctrl.history)
+	route("GET "+base+"/{workload_id}/usage", ctrl.usage)
 }
 
 // scope は、要求の利用者とパスの ID。
@@ -338,4 +342,21 @@ func (ctrl *WorkloadController) history(writer http.ResponseWriter, request *htt
 		return historyError
 	}
 	return httpx.WriteJSON(writer, http.StatusOK, history)
+}
+
+// usage は、CPU とメモリの使用量を返す。range は、直前のどれだけを見るか。
+func (ctrl *WorkloadController) usage(writer http.ResponseWriter, request *http.Request) error {
+	current, scopeError := scopeOf(request)
+	if scopeError != nil {
+		return scopeError
+	}
+	length, periodError := period.Parse(request.URL.Query().Get("range"))
+	if periodError != nil {
+		return periodError
+	}
+	usage, usageError := ctrl.useCase.Usage(request.Context(), current.userID, current.projectID, current.workloadID, length)
+	if usageError != nil {
+		return usageError
+	}
+	return httpx.WriteJSON(writer, http.StatusOK, usage)
 }

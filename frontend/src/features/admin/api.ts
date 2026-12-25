@@ -1,4 +1,4 @@
-// 管理者の API を呼ぶ所は、このファイルだけ(backend の /admin/*)。アクセスログは保留なので、ここにもありません。
+// 管理者の API を呼ぶ所は、このファイルだけ(backend の /admin/*)。
 
 import { api } from "@/lib/api"
 
@@ -8,7 +8,7 @@ export interface AdminTab {
   label: string
 }
 
-/** タブの一覧(アクセスログは保留) */
+/** タブの一覧 */
 export const ADMIN_TABS: AdminTab[] = [
   { key: "overview", label: "概要" },
   { key: "users", label: "ユーザー" },

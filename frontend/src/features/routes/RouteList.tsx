@@ -11,6 +11,7 @@ import { hostNameOk } from "@/lib/format"
 import { useApi, useRefresh } from "@/lib/hooks"
 import { useProjectId } from "@/lib/project"
 import type { Route, Service } from "@/lib/types"
+import { AccessLogTab } from "./AccessLogs"
 
 /** 届け先にできるサービス(HTTP のもの)の、選ぶ値と文 */
 function targetsOf(services: Service[]): { key: string; text: string; workloadId: string; port: string }[] {
@@ -221,13 +222,7 @@ function HostCard({ projectId, route, targets }: { projectId: string; route: Rou
           </div>
         </div>
       )}
-      {tab === "logs" && (
-        <div className="cardbody">
-          <div className="notice" role="status">
-            アクセスログは、まだ使えません。この URL に届いた呼びかけの記録は、基盤が集められるようになったら見られます。
-          </div>
-        </div>
-      )}
+      {tab === "logs" && <AccessLogTab projectId={projectId} route={route} />}
       {adding && <RouteDialog projectId={projectId} routes={[route]} targets={targets} host={route} onClose={() => setAdding(false)} />}
     </section>
   )

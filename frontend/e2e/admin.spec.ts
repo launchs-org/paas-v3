@@ -53,7 +53,6 @@ test("管理者の画面", async ({ browser, page }) => {
   await admin.page.getByRole("button", { name: "ログインする" }).click()
   await admin.page.getByRole("link", { name: "管理" }).click()
   await expect(admin.page.getByRole("heading", { name: "管理" })).toBeVisible()
-  await expect(admin.page.getByText("アクセスログは、いまは保留です。")).toBeVisible()
 
   // 招待: コードは作った直後の 1 回だけ
   await admin.page.getByRole("link", { name: "招待" }).click()

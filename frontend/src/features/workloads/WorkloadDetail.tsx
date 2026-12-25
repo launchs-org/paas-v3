@@ -1,6 +1,6 @@
 "use client"
 
-// ワークロード 1 つの画面(見本の app): 状態、操作、変更の下書き、6 つのタブ
+// ワークロード 1 つの画面(見本の app): 状態、操作、変更の下書き、7 つのタブ
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -15,10 +15,12 @@ import { WorkloadGithubCard } from "@/features/github/GithubProgress"
 import { originText } from "@/lib/format"
 import { FileEditor, filesBad, type FileDraft } from "./SpecFields"
 import { HistoryTab, LogTab, NetworkTab, VolumeTab } from "./tabs"
+import { UsageTab } from "./UsageTab"
 
 /** タブの名前と、URL の tab の値 */
 const TABS = [
   { key: "info", label: "概要" },
+  { key: "usage", label: "使用量" },
   { key: "spec", label: "スペック" },
   { key: "vol", label: "ボリューム" },
   { key: "net", label: "ネットワーク" },
@@ -381,6 +383,7 @@ export function WorkloadDetail({ projectId, workloadId }: { projectId: string; w
         ))}
       </nav>
       {tab === "info" && <InfoTab projectId={projectId} workload={workload} go={goTab} />}
+      {tab === "usage" && <UsageTab projectId={projectId} workload={workload} />}
       {tab === "spec" && <SpecTab workload={workload} values={values} draft={draft} setDraft={setDraft} />}
       {tab === "vol" && <VolumeTab projectId={projectId} workload={workload} />}
       {tab === "net" && <NetworkTab projectId={projectId} workload={workload} />}

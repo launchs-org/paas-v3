@@ -4,8 +4,11 @@ package controller
 import (
 	"context"
 	"net/http"
+	"strconv"
 
+	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/base/httpx"
+	"github.com/launchs-org/paas-v3/src/base/period"
 	"github.com/launchs-org/paas-v3/src/route/service"
 )
 
@@ -18,7 +21,7 @@ type RouteUseCase interface {
 	Retarget(ctx context.Context, userID string, projectID string, routeID string, target service.Target) error
 	DeletePath(ctx context.Context, userID string, projectID string, routeID string) error
 	Delete(ctx context.Context, userID string, projectID string, name string) error
-	AccessLogs(ctx context.Context, userID string, projectID string, name string) error
+	AccessLogs(ctx context.Context, userID string, projectID string, name string, query service.AccessQuery) (service.AccessLogs, error)
 }
 
 // RouteController は、ルートの API の入口。
@@ -168,11 +171,43 @@ func (ctrl *RouteController) remove(writer http.ResponseWriter, request *http.Re
 	return nil
 }
 
-// accessLogs は、アクセスログ(まだ使えない。501)。
-func (ctrl *RouteController) accessLogs(_ http.ResponseWriter, request *http.Request) error {
+// maxAccessLogs は、アクセスログを 1 回に返す数の上限(runtime の上限と同じ)。defaultAccessLogs は、省いたときの数。
+const (
+	maxAccessLogs     = 1000
+	defaultAccessLogs = 100
+)
+
+// accessQueryOf は、問い合わせの値を、アクセスログの条件にする。status の形は runtime が確かめる。
+func accessQueryOf(request *http.Request) (service.AccessQuery, error) {
+	values := request.URL.Query()
+	length, periodError := period.Parse(values.Get("range"))
+	if periodError != nil {
+		return service.AccessQuery{}, periodError
+	}
+	query := service.AccessQuery{Length: length, Status: values.Get("status"), Path: values.Get("path"), Limit: defaultAccessLogs}
+	if limit := values.Get("limit"); limit != "" {
+		number, parseError := strconv.Atoi(limit)
+		if parseError != nil || number < 1 || number > maxAccessLogs {
+			return service.AccessQuery{}, apperror.InvalidRequest("limit は 1 〜 1000 の数字にしてください")
+		}
+		query.Limit = number
+	}
+	return query, nil
+}
+
+// accessLogs は、公開 URL に届いた呼びかけの記録を返す。
+func (ctrl *RouteController) accessLogs(writer http.ResponseWriter, request *http.Request) error {
 	user, userError := userID(request)
 	if userError != nil {
 		return userError
 	}
-	return ctrl.useCase.AccessLogs(request.Context(), user, request.PathValue("project_id"), request.PathValue("name"))
+	query, queryError := accessQueryOf(request)
+	if queryError != nil {
+		return queryError
+	}
+	logs, logsError := ctrl.useCase.AccessLogs(request.Context(), user, request.PathValue("project_id"), request.PathValue("name"), query)
+	if logsError != nil {
+		return logsError
+	}
+	return httpx.WriteJSON(writer, http.StatusOK, logs)
 }
