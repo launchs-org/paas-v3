@@ -50,7 +50,7 @@ func TestIsolation_他人のものはどのAPIでも404(test *testing.T) {
 		{"GET", base + "/routes/mine", nil}, {"DELETE", base + "/routes/mine", nil},
 		{"POST", base + "/routes/mine/paths", map[string]any{"path": "/x", "workload_id": workloadID, "port": "http"}},
 		{"PATCH", base + "/routes/mine/paths/" + pathID, workloadRef}, {"DELETE", base + "/routes/mine/paths/" + pathID, nil},
-		{"GET", base + "/routes/mine/access-logs", nil},
+		{"GET", base + "/routes/mine/access-logs", nil}, {"PUT", base + "/routes/mine/alias", map[string]any{"alias": "x"}}, {"DELETE", base + "/routes/mine/alias", nil},
 		{"GET", base + "/template-applies", nil}, {"POST", base + "/template-applies", map[string]any{"template_id": "redis", "name": "x"}},
 		{"GET", base + "/template-applies/" + applyID, nil}, {"GET", base + "/template-applies/" + applyID + "/values", nil},
 	}

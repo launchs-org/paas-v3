@@ -2,44 +2,64 @@ package service
 
 import (
 	"context"
-	"errors"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
-	"github.com/launchs-org/paas-v3/src/route/repository"
 	"github.com/launchs-org/paas-v3/src/runtime"
 )
 
-// Create は、公開 URL(host)を作り、最初の path の届け先を登録する。
-// 同じ名前の host が、このプロジェクトにすでにあれば、path を足す(他のプロジェクトのものなら runtime が 409 にする)。
+// Create は、公開 URL(host)を作り、最初の path の届け先を登録する。名前が空なら、自動で決める。
+// 同じ名前の host が、このプロジェクトにすでにあれば、path を足す(他のプロジェクトのものなら 409)。追加の URL があれば、そちらにも足す。
 func (svc *RouteService) Create(ctx context.Context, userID string, projectID string, target Target) (View, error) {
-	name, path, workloadID, port := target.Name, target.Path, target.WorkloadID, target.Port
 	project, projectError := svc.projects.Require(ctx, userID, projectID)
 	if projectError != nil {
 		return View{}, projectError
 	}
-	if nameError := ValidateName(name); nameError != nil {
-		return View{}, nameError
+	if target.Name == "" {
+		target.Name = generateName()
 	}
-	if targetError := svc.checkTarget(ctx, project.ID, workloadID); targetError != nil {
-		return View{}, targetError
+	if createError := svc.createPath(ctx, project, target); createError != nil {
+		return View{}, createError
 	}
-	host := svc.hostOf(name)
-	claimed, claimError := svc.hosts.Claim(ctx, host, project.ID)
-	if errors.Is(claimError, repository.ErrHostTaken) {
-		return View{}, apperror.Conflict("name_taken", "この名前はすでに使われています")
+	view, getError := svc.get(ctx, project.ID, project.TenantID, target.Name)
+	if getError != nil || target.Alias == "" || view.Alias != "" {
+		return view, getError
 	}
+	if aliasError := svc.addAlias(ctx, project, view, target.Alias); aliasError != nil {
+		return View{}, aliasError
+	}
+	return svc.get(ctx, project.ID, project.TenantID, target.Name)
+}
+
+// createPath は、公開 URL の host に path を 1 件作る。追加の URL があれば、同じ path を作る。
+func (svc *RouteService) createPath(ctx context.Context, project projectmodel.Project, target Target) error {
+	if nameError := ValidateName(target.Name); nameError != nil {
+		return nameError
+	}
+	if targetError := svc.checkTarget(ctx, project.ID, target.WorkloadID); targetError != nil {
+		return targetError
+	}
+	host := svc.hostOf(target.Name)
+	claimed, claimError := svc.claim(ctx, host, project.ID)
 	if claimError != nil {
-		return View{}, apperror.Internal(claimError)
+		return claimError
 	}
-	request := runtime.CreateRouteRequest{Host: host, Path: path, WorkloadID: workloadID, Port: port}
+	request := runtime.CreateRouteRequest{Host: host, Path: target.Path, WorkloadID: target.WorkloadID, Port: target.Port}
 	if _, createError := svc.runtime.CreateRoute(ctx, project.TenantID, request); createError != nil {
 		if claimed {
 			_ = svc.hosts.Release(ctx, host) // 作れなかった host の控えは戻す。失敗しても、同じ名前でやり直せる(同じプロジェクトの控え)
 		}
-		return View{}, runtime.ToAppError(createError)
+		return runtime.ToAppError(createError)
 	}
-	return svc.get(ctx, project.ID, project.TenantID, name)
+	alias, aliasError := svc.aliasHost(ctx, project.ID, target.Name)
+	if aliasError != nil || alias == "" {
+		return aliasError
+	}
+	request.Host = alias
+	if _, createError := svc.runtime.CreateRoute(ctx, project.TenantID, request); createError != nil {
+		return runtime.ToAppError(createError)
+	}
+	return nil
 }
 
 // AddPath は、公開 URL(host)に path を足す。host が無ければ 404。
@@ -65,7 +85,11 @@ func (svc *RouteService) get(ctx context.Context, projectID string, tenantID str
 	if namesError != nil {
 		return View{}, namesError
 	}
-	for _, view := range svc.group(routes, names) {
+	aliases, aliasError := svc.hosts.Aliases(ctx, projectID)
+	if aliasError != nil {
+		return View{}, apperror.Internal(aliasError)
+	}
+	for _, view := range svc.group(routes, names, aliases) {
 		if view.Name == name {
 			return view, nil
 		}
@@ -101,7 +125,8 @@ func (svc *RouteService) Retarget(ctx context.Context, userID string, projectID 
 	if projectError != nil {
 		return projectError
 	}
-	if _, ownError := svc.ownRoute(ctx, project.TenantID, routeID); ownError != nil {
+	route, ownError := svc.ownRoute(ctx, project.TenantID, routeID)
+	if ownError != nil {
 		return ownError
 	}
 	if workloadID != "" {
@@ -109,7 +134,15 @@ func (svc *RouteService) Retarget(ctx context.Context, userID string, projectID 
 			return targetError
 		}
 	}
-	if _, updateError := svc.runtime.UpdateRoute(ctx, routeID, runtime.UpdateRouteRequest{WorkloadID: workloadID, Port: port}); updateError != nil {
+	change := runtime.UpdateRouteRequest{WorkloadID: workloadID, Port: port}
+	if _, updateError := svc.runtime.UpdateRoute(ctx, routeID, change); updateError != nil {
+		return runtime.ToAppError(updateError)
+	}
+	other, twinError := svc.twin(ctx, project, route)
+	if twinError != nil || other == nil {
+		return twinError
+	}
+	if _, updateError := svc.runtime.UpdateRoute(ctx, other.ID, change); updateError != nil {
 		return runtime.ToAppError(updateError)
 	}
 	return nil
@@ -125,8 +158,17 @@ func (svc *RouteService) DeletePath(ctx context.Context, userID string, projectI
 	if ownError != nil {
 		return ownError
 	}
+	other, twinError := svc.twin(ctx, project, route)
+	if twinError != nil {
+		return twinError
+	}
 	if deleteError := svc.runtime.DeleteRoute(ctx, routeID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {
 		return runtime.ToAppError(deleteError)
+	}
+	if other != nil {
+		if deleteError := svc.runtime.DeleteRoute(ctx, other.ID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {
+			return runtime.ToAppError(deleteError)
+		}
 	}
 	svc.releaseIfEmpty(ctx, project, route.Host, routeID)
 	return nil
@@ -155,6 +197,9 @@ func (svc *RouteService) Delete(ctx context.Context, userID string, projectID st
 	view, getError := svc.get(ctx, project.ID, project.TenantID, name)
 	if getError != nil {
 		return getError
+	}
+	if aliasError := svc.dropAlias(ctx, project, name); aliasError != nil {
+		return aliasError
 	}
 	for _, path := range view.Paths {
 		if deleteError := svc.runtime.DeleteRoute(ctx, path.ID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {

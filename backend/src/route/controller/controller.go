@@ -21,6 +21,8 @@ type RouteUseCase interface {
 	Retarget(ctx context.Context, userID string, projectID string, routeID string, target service.Target) error
 	DeletePath(ctx context.Context, userID string, projectID string, routeID string) error
 	Delete(ctx context.Context, userID string, projectID string, name string) error
+	SetAlias(ctx context.Context, userID string, projectID string, name string, alias string) (service.View, error)
+	RemoveAlias(ctx context.Context, userID string, projectID string, name string) error
 	AccessLogs(ctx context.Context, userID string, projectID string, name string, query service.AccessQuery) (service.AccessLogs, error)
 }
 
@@ -49,6 +51,8 @@ func (ctrl *RouteController) Register(mux *http.ServeMux, requireUser func(http.
 	route("PATCH "+base+"/{name}/paths/{route_id}", ctrl.retarget)
 	route("DELETE "+base+"/{name}/paths/{route_id}", ctrl.removePath)
 	route("GET "+base+"/{name}/access-logs", ctrl.accessLogs)
+	route("PUT "+base+"/{name}/alias", ctrl.setAlias)
+	route("DELETE "+base+"/{name}/alias", ctrl.removeAlias)
 }
 
 // pathBody は、path と届け先の本文。
@@ -57,6 +61,8 @@ type pathBody struct {
 	Path       string `json:"path"`
 	WorkloadID string `json:"workload_id"`
 	Port       string `json:"port"`
+	// Alias は、作るときに付ける追加の名前(任意)。
+	Alias string `json:"alias"`
 }
 
 // userID は、ログイン中の利用者の ID を返す。
@@ -101,7 +107,7 @@ func (ctrl *RouteController) create(writer http.ResponseWriter, request *http.Re
 	if userError != nil {
 		return userError
 	}
-	view, createError := ctrl.useCase.Create(request.Context(), user, request.PathValue("project_id"), service.Target{Name: body.Name, Path: body.Path, WorkloadID: body.WorkloadID, Port: body.Port})
+	view, createError := ctrl.useCase.Create(request.Context(), user, request.PathValue("project_id"), service.Target{Name: body.Name, Path: body.Path, WorkloadID: body.WorkloadID, Port: body.Port, Alias: body.Alias})
 	if createError != nil {
 		return createError
 	}
@@ -210,4 +216,36 @@ func (ctrl *RouteController) accessLogs(writer http.ResponseWriter, request *htt
 		return logsError
 	}
 	return httpx.WriteJSON(writer, http.StatusOK, logs)
+}
+
+// setAlias は、公開 URL に追加の名前を付ける。
+func (ctrl *RouteController) setAlias(writer http.ResponseWriter, request *http.Request) error {
+	var body struct {
+		Alias string `json:"alias"`
+	}
+	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
+		return decodeError
+	}
+	user, userError := userID(request)
+	if userError != nil {
+		return userError
+	}
+	view, setError := ctrl.useCase.SetAlias(request.Context(), user, request.PathValue("project_id"), request.PathValue("name"), body.Alias)
+	if setError != nil {
+		return setError
+	}
+	return httpx.WriteJSON(writer, http.StatusAccepted, view)
+}
+
+// removeAlias は、追加の URL を外す。
+func (ctrl *RouteController) removeAlias(writer http.ResponseWriter, request *http.Request) error {
+	user, userError := userID(request)
+	if userError != nil {
+		return userError
+	}
+	if removeError := ctrl.useCase.RemoveAlias(request.Context(), user, request.PathValue("project_id"), request.PathValue("name")); removeError != nil {
+		return removeError
+	}
+	writer.WriteHeader(http.StatusAccepted)
+	return nil
 }

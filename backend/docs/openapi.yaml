@@ -2350,6 +2350,127 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/routes/{name}/alias":
+    put:
+      summary: "公開 URL に、好きな名前の URL を足す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/SetRouteAliasRequest"
+      responses:
+        "202":
+          description: "受け付けた"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Route"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前が使われている、もう付いている"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "runtime につながらない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
+    delete:
+      summary: "足した URL を外す"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "name"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "202":
+          description: "受け付けた"
+        "400":
+          description: "入力の間違い"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "パスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "対象が無い。他の利用者のものも 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前が使われている、もう付いている"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "runtime につながらない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
   "/api/v1/projects/{project_id}/routes/{name}/access-logs":
     get:
       summary: "公開 URL に届いた呼びかけの記録(新しい順。? から後ろは残していない)"
@@ -6807,6 +6928,14 @@ components:
         - "updated_at"
         - "state"
       additionalProperties: false
+    SetRouteAliasRequest:
+      type: "object"
+      properties:
+        alias:
+          type: "string"
+      required:
+        - "alias"
+      additionalProperties: false
     LogEntry:
       type: "object"
       properties:
@@ -7051,6 +7180,11 @@ components:
         host:
           type: "string"
           description: "<name>-run.<APP_DOMAIN>"
+        alias:
+          type: "string"
+          description: "足した host(無ければ空)"
+        alias_url:
+          type: "string"
         url:
           type: "string"
         paths:
@@ -7061,6 +7195,8 @@ components:
         - "name"
         - "host"
         - "url"
+        - "alias"
+        - "alias_url"
         - "paths"
       additionalProperties: false
     CreateRouteRequest:
@@ -7069,6 +7205,9 @@ components:
         name:
           type: "string"
           description: "小文字の英数字と -。全体で一意(他のプロジェクトと重なると 409 name_taken)"
+        alias:
+          type: "string"
+          description: "足す名前(任意)"
         path:
           type: "string"
           description: "/ で始まる"
@@ -7079,7 +7218,6 @@ components:
           type: "string"
           description: "ポートの名前(http のもの)"
       required:
-        - "name"
         - "path"
         - "workload_id"
         - "port"

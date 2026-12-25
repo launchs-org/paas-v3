@@ -36,8 +36,12 @@ func (svc *RouteService) AccessLogs(ctx context.Context, userID string, projectI
 	}
 	condition := runtime.AccessLogQuery{Since: svc.clock().Add(-query.Length), Status: query.Status, Path: query.Path, Limit: query.Limit}
 	logs := AccessLogs{Items: []runtime.AccessLogEntry{}}
-	for _, path := range view.Paths {
-		entries, more, logsError := svc.runtime.RouteAccessLogs(ctx, path.ID, condition)
+	routeIDs, idsError := svc.logRouteIDs(ctx, userID, projectID, view)
+	if idsError != nil {
+		return AccessLogs{}, idsError
+	}
+	for _, routeID := range routeIDs {
+		entries, more, logsError := svc.runtime.RouteAccessLogs(ctx, routeID, condition)
 		if runtime.IsStatus(logsError, 404) {
 			continue // 一覧を読んだ後に、path が消された
 		}
@@ -52,4 +56,29 @@ func (svc *RouteService) AccessLogs(ctx context.Context, userID string, projectI
 		logs.Items, logs.HasMore = logs.Items[:query.Limit], true
 	}
 	return logs, nil
+}
+
+// logRouteIDs は、公開 URL のログを読む Route(追加の URL の側も含む)の ID を返す。
+func (svc *RouteService) logRouteIDs(ctx context.Context, userID string, projectID string, view View) ([]string, error) {
+	routeIDs := make([]string, 0, len(view.Paths))
+	for _, path := range view.Paths {
+		routeIDs = append(routeIDs, path.ID)
+	}
+	if view.Alias == "" {
+		return routeIDs, nil
+	}
+	project, projectError := svc.projects.Require(ctx, userID, projectID)
+	if projectError != nil {
+		return nil, projectError
+	}
+	routes, listError := svc.runtime.ListRoutes(ctx, project.TenantID)
+	if listError != nil {
+		return nil, runtime.ToAppError(listError)
+	}
+	for _, route := range routes {
+		if route.Host == view.Alias {
+			routeIDs = append(routeIDs, route.ID)
+		}
+	}
+	return routeIDs, nil
 }

@@ -494,3 +494,10 @@ func (fake *fakeRuntime) force(path string, status int) {
 	}
 	fake.failures[path] = status
 }
+
+// routeCount は、runtime にある Route の数。
+func (fake *fakeRuntime) routeCount() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return len(fake.routes)
+}

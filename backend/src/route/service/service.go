@@ -46,6 +46,9 @@ type HostStore interface {
 	Claim(ctx context.Context, host string, projectID string) (bool, error)
 	Taken(ctx context.Context, host string) (bool, error)
 	Release(ctx context.Context, host string) error
+	Aliases(ctx context.Context, projectID string) (map[string]string, error)
+	SaveAlias(ctx context.Context, projectID string, name string, host string) error
+	DeleteAlias(ctx context.Context, projectID string, name string) error
 }
 
 // RouteService は、ルートの手順を持つ。
@@ -96,6 +99,8 @@ type Target struct {
 	// WorkloadID と Port は、届け先のワークロードとポートの名前。
 	WorkloadID string
 	Port       string
+	// Alias は、作るときに付ける追加の名前(空なら付けない)。
+	Alias string
 }
 
 // PathView は、ルートの中の path 1 件(届け先)。
@@ -120,6 +125,9 @@ type View struct {
 	// Host と URL は、公開する host と URL。
 	Host string `json:"host"`
 	URL  string `json:"url"`
+	// Alias と AliasURL は、利用者が付けた追加の host と URL(無ければ空)。
+	Alias    string `json:"alias"`
+	AliasURL string `json:"alias_url"`
 	// Paths は、path ごとの届け先。
 	Paths []PathView `json:"paths"`
 }
@@ -133,11 +141,16 @@ func (svc *RouteService) nameOf(host string) string {
 }
 
 // group は、runtime の Route を host ごとにまとめる。host と path の順に並べる。
-func (svc *RouteService) group(routes []runtime.Route, names map[string]string) []View {
+func (svc *RouteService) group(routes []runtime.Route, names map[string]string, aliases map[string]string) []View {
 	byHost := map[string]*View{}
 	var hosts []string
+	// 追加の host の Route は、同じパスの写しなので、1 件の公開 URL にまとめて、別には出さない。
+	extra := map[string]bool{}
+	for _, host := range aliases {
+		extra[host] = true
+	}
 	for _, route := range routes {
-		if route.Status == "deleting" {
+		if route.Status == "deleting" || extra[route.Host] {
 			continue
 		}
 		view, found := byHost[route.Host]
@@ -155,6 +168,9 @@ func (svc *RouteService) group(routes []runtime.Route, names map[string]string) 
 	sort.Strings(hosts)
 	views := make([]View, 0, len(hosts))
 	for _, host := range hosts {
+		if alias := aliases[byHost[host].Name]; alias != "" {
+			byHost[host].Alias, byHost[host].AliasURL = alias, svc.urlScheme+"://"+alias+"/"
+		}
 		sort.Slice(byHost[host].Paths, func(left int, right int) bool { return byHost[host].Paths[left].Path < byHost[host].Paths[right].Path })
 		views = append(views, *byHost[host])
 	}
@@ -188,7 +204,11 @@ func (svc *RouteService) List(ctx context.Context, userID string, projectID stri
 	if namesError != nil {
 		return nil, namesError
 	}
-	return svc.group(routes, names), nil
+	aliases, aliasError := svc.hosts.Aliases(ctx, project.ID)
+	if aliasError != nil {
+		return nil, apperror.Internal(aliasError)
+	}
+	return svc.group(routes, names, aliases), nil
 }
 
 // checkTarget は、届け先のワークロードが、このプロジェクトのものかを確かめる。他のプロジェクトのものは 404。
