@@ -1,5 +1,10 @@
 import { Check, MoreHorizontal, Plus, TriangleAlert } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import useSWR, { useSWRConfig } from 'swr'
+import useSWRInfinite from 'swr/infinite'
+import { ADMIN_TABS, adminApi, type AdminAuditLog, type AdminInvitation, type AdminLoginEvent, type AdminUser, type AdminWorkload, type Page, type QuotaDefaults, type QuotaValues } from '@/api/admin'
+import { errorText } from '@/api/client'
+import { useUser } from '@/api/session'
 import { Field, Select, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog, SecretDialog } from '@/components/launchs/dialog'
 import { Dropdown, MenuDivider, MenuItem, MenuLabel } from '@/components/launchs/menu'
@@ -16,55 +21,72 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import {
-  adminAudit,
-  adminBlocks,
-  adminInvitations,
-  adminLoginEvents,
-  adminOverview,
-  adminUsers,
-  adminWorkloads,
-  currentUser,
-  quotaDefaults,
-  suspiciousIps,
-} from '@/lib/mock'
-import type { AdminAuditLog, AdminBlock, AdminInvitation, AdminUser } from '@/lib/types'
+import { dateTime } from '@/lib/format'
 import { cn, formatCpu } from '@/lib/utils'
 
-type AdminTab = 'overview' | 'users' | 'invites' | 'logins' | 'workloads' | 'limits' | 'security' | 'audit'
+const PAGE = 50
 
-const TABS: { key: AdminTab; label: string }[] = [
-  { key: 'overview', label: '概要' },
-  { key: 'users', label: 'ユーザー' },
-  { key: 'invites', label: '招待' },
-  { key: 'logins', label: 'ログイン履歴' },
-  { key: 'workloads', label: 'ワークロード' },
-  { key: 'limits', label: '上限' },
-  { key: 'security', label: 'セキュリティ' },
-  { key: 'audit', label: '監査ログ' },
-]
+const QUOTA_FIELDS = [
+  { key: 'projects', label: 'プロジェクトの数', unit: '個' },
+  { key: 'workloads', label: 'ワークロードの数', unit: '個' },
+  { key: 'volumes', label: 'ボリュームの数', unit: '個' },
+  { key: 'volume_total_mb', label: 'ボリュームの合計', unit: 'MB' },
+  { key: 'volume_mb', label: 'ボリューム 1 つの大きさ', unit: 'MB' },
+  { key: 'cpu_millis', label: 'CPU の合計', unit: 'ミリコア' },
+  { key: 'memory_mb', label: 'メモリの合計', unit: 'MB' },
+] as const
 
-const PAGE = 8
+type Ask = (confirm: { title: string; body: string; action: () => Promise<unknown> }) => void
+type Run = (action: () => Promise<unknown>) => Promise<boolean>
+type ShowSecret = (secret: { title: string; note: string; value: string }) => void
 
-function generatePassword() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-  let out = ''
-  for (let i = 0; i < 16; i += 1) out += chars[Math.floor(Math.random() * chars.length)]
-  return `${out.slice(0, 4)}-${out.slice(4, 8)}-${out.slice(8, 12)}-${out.slice(12)}`
+/** 管理者の一覧を、続きを読みながら取る */
+function usePages<T>(key: string, fetch: (cursor?: string) => Promise<Page<T>>) {
+  const { data, error, size, setSize, mutate, isLoading } = useSWRInfinite<Page<T>>(
+    (index, previous: Page<T> | null) => (index > 0 && !previous?.next_cursor ? null : ['admin', key, previous?.next_cursor ?? '']),
+    (parts: string[]) => fetch(parts[2] || undefined),
+  )
+  return {
+    items: data?.flatMap((page) => page.items) ?? [],
+    hasMore: Boolean(data?.[data.length - 1]?.next_cursor),
+    loading: isLoading,
+    error,
+    more: () => void setSize(size + 1),
+    reload: () => mutate(),
+  }
+}
+
+/** 一覧の下の「もっと見る」と、読み込みの様子 */
+function ListFooter({ list }: { list: { items: unknown[]; hasMore: boolean; loading: boolean; error: unknown; more: () => void } }) {
+  return (
+    <>
+      {list.items.length === 0 && (
+        <p className="mt-3 text-center text-[12.5px] text-muted-foreground">
+          {list.error ? errorText(list.error) : list.loading ? '読み込んでいます...' : 'まだありません。'}
+        </p>
+      )}
+      {list.hasMore && (
+        <div className="mt-2.5 flex justify-center">
+          <Button variant="outline" size="sm" onClick={list.more}>
+            もっと見る
+          </Button>
+        </div>
+      )}
+    </>
+  )
 }
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<AdminTab>('overview')
-  const [users, setUsers] = useState<AdminUser[]>(adminUsers)
-  const [invites, setInvites] = useState<AdminInvitation[]>(adminInvitations)
-  const [blocks, setBlocks] = useState<AdminBlock[]>(adminBlocks)
-  const [suspicious, setSuspicious] = useState(suspiciousIps)
+  const [tab, setTab] = useState<string>('overview')
+  const user = useUser().data
+  const { mutate } = useSWRConfig()
   const [secret, setSecret] = useState<{ title: string; note: string; value: string } | null>(null)
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
-  const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => void } | null>(null)
+  const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => Promise<unknown> } | null>(null)
   const [quotaUser, setQuotaUser] = useState<AdminUser | null>(null)
 
-  if (currentUser.role !== 'admin') {
+  if (!user) return null
+  if (user.role !== 'admin') {
     return (
       <div className="mx-auto max-w-[720px] px-4 py-10 lg:px-6">
         <EmptyState
@@ -76,8 +98,17 @@ export default function AdminPage() {
     )
   }
 
-  function patchUser(id: string, updater: (user: AdminUser) => AdminUser) {
-    setUsers((prev) => prev.map((u) => (u.id === id ? updater(u) : u)))
+  // 操作のあとは、管理の画面の一覧を全部読み直す。
+  const run: Run = async (action) => {
+    try {
+      await action()
+      return true
+    } catch (caught) {
+      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+      return false
+    } finally {
+      await mutate(() => true)
+    }
   }
 
   return (
@@ -89,7 +120,7 @@ export default function AdminPage() {
       />
 
       <div className="no-scrollbar -mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-line px-4 lg:mx-0 lg:px-0">
-        {TABS.map((item) => (
+        {ADMIN_TABS.map((item) => (
           <button
             key={item.key}
             type="button"
@@ -107,37 +138,12 @@ export default function AdminPage() {
       </div>
 
       {tab === 'overview' && <OverviewTab />}
-      {tab === 'users' && (
-        <UsersTab
-          users={users}
-          onPatch={patchUser}
-          onSecret={setSecret}
-          onQuota={setQuotaUser}
-          onConfirm={setConfirm}
-        />
-      )}
-      {tab === 'invites' && (
-        <InvitesTab
-          invites={invites}
-          setInvites={setInvites}
-          onSecret={setSecret}
-          onNotice={setNotice}
-          onConfirm={setConfirm}
-        />
-      )}
+      {tab === 'users' && <UsersTab selfId={user.id} run={run} onSecret={setSecret} onQuota={setQuotaUser} onConfirm={setConfirm} />}
+      {tab === 'invitations' && <InvitesTab run={run} onSecret={setSecret} onConfirm={setConfirm} />}
       {tab === 'logins' && <LoginsTab />}
       {tab === 'workloads' && <WorkloadsTab />}
-      {tab === 'limits' && <LimitsTab onSaved={() => setNotice({ title: '既定の上限を保存しました', body: 'これから新しく作る人は、この上限で始まります。' })} />}
-      {tab === 'security' && (
-        <SecurityTab
-          blocks={blocks}
-          setBlocks={setBlocks}
-          suspicious={suspicious}
-          setSuspicious={setSuspicious}
-          onNotice={setNotice}
-          onSecret={setSecret}
-        />
-      )}
+      {tab === 'limits' && <LimitsTab run={run} onSaved={() => setNotice({ title: '既定の上限を保存しました', body: '自分の上限を持たない人には、この値が効きます。' })} />}
+      {tab === 'security' && <SecurityTab run={run} />}
       {tab === 'audit' && <AuditTab />}
 
       {secret && (
@@ -159,21 +165,12 @@ export default function AdminPage() {
         onOpenChange={(open) => !open && setConfirm(null)}
         title={confirm?.title ?? ''}
         confirmLabel="実行する"
-        onConfirm={() => confirm?.action()}
+        onConfirm={() => confirm && void run(confirm.action)}
       >
         {confirm?.body}
       </ConfirmDialog>
 
-      {quotaUser && (
-        <QuotaDialog
-          user={quotaUser}
-          onClose={() => setQuotaUser(null)}
-          onSave={() => {
-            setQuotaUser(null)
-            setNotice({ title: 'ユーザーの上限を保存しました', body: 'この利用者の上限を変えました。すぐに効きます。' })
-          }}
-        />
-      )}
+      {quotaUser && <QuotaDialog key={quotaUser.id} user={quotaUser} run={run} onClose={() => setQuotaUser(null)} />}
     </div>
   )
 }
@@ -181,6 +178,8 @@ export default function AdminPage() {
 /* ----------------------------- 概要 ----------------------------- */
 
 function OverviewTab() {
+  const { data: adminOverview, error } = useSWR(['admin', 'overview'], () => adminApi.overview())
+  if (!adminOverview) return <p className="text-center text-[12.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
   const rows = [
     { label: 'ユーザー', value: `${adminOverview.users} 人`, note: `使える ${adminOverview.active_users} ・ BAN ${adminOverview.banned_users} ・ 管理者 ${adminOverview.admins}` },
     { label: 'プロジェクト', value: `${adminOverview.projects} 件`, note: '' },
@@ -218,25 +217,21 @@ function OverviewTab() {
 /* ----------------------------- ユーザー ----------------------------- */
 
 function UsersTab({
-  users,
-  onPatch,
+  selfId,
+  run,
   onSecret,
   onQuota,
   onConfirm,
 }: {
-  users: AdminUser[]
-  onPatch: (id: string, updater: (user: AdminUser) => AdminUser) => void
-  onSecret: (secret: { title: string; note: string; value: string }) => void
+  selfId: string
+  run: Run
+  onSecret: ShowSecret
   onQuota: (user: AdminUser) => void
-  onConfirm: (confirm: { title: string; body: string; action: () => void }) => void
+  onConfirm: Ask
 }) {
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return q ? users.filter((u) => u.user_name.toLowerCase().includes(q)) : users
-  }, [users, query])
-  const visible = filtered.slice(0, limit)
+  const list = usePages<AdminUser>('users:' + query.trim(), (cursor) => adminApi.users(query.trim(), cursor))
+  const visible = list.items
 
   return (
     <div>
@@ -249,12 +244,10 @@ function UsersTab({
           aria-label="ユーザーを名前で探す"
           className={cn(inputClass, 'sm:max-w-xs')}
         />
-        <span className="text-[11.5px] text-muted-foreground tnum">{filtered.length} 人</span>
+        <span className="text-[11.5px] text-muted-foreground tnum">{visible.length} 人を表示</span>
       </div>
 
-      {visible.length === 0 ? (
-        <p className="rounded-card border border-dashed border-line bg-inset px-4 py-8 text-center text-[13px] text-muted-foreground">見つかりません。</p>
-      ) : (
+      {visible.length === 0 ? null : (
         <TableWrap>
           <table>
             <thead>
@@ -270,7 +263,7 @@ function UsersTab({
             </thead>
             <tbody>
               {visible.map((user) => {
-                const isSelf = user.id === currentUser.id
+                const isSelf = user.id === selfId
                 return (
                   <tr key={user.id} className="border-t border-line hover:bg-inset/70">
                     <Td>
@@ -294,7 +287,7 @@ function UsersTab({
                     <Td className="text-right text-[12.5px] tnum">
                       {user.projects} / {user.workloads}
                     </Td>
-                    <Td className="text-[12px] text-muted-foreground tnum">{user.created_at}</Td>
+                    <Td className="text-[12px] text-muted-foreground tnum">{dateTime(user.created_at)}</Td>
                     <Td>
                       <Dropdown
                         align="end"
@@ -318,11 +311,10 @@ function UsersTab({
                                 disabled={isSelf}
                                 onClick={() => {
                                   close()
-                                  onPatch(user.id, (u) => ({ ...u, status: 'active' }))
                                   onConfirm({
-                                    title: `${user.user_name} の BAN を解きますか？`,
+                                    title: `${user.user_name} の BAN を解きますか?`,
                                     body: 'もう一度ログインできるようになります。',
-                                    action: () => undefined,
+                                    action: () => adminApi.unban(user.id),
                                   })
                                 }}
                               >
@@ -335,9 +327,9 @@ function UsersTab({
                                 onClick={() => {
                                   close()
                                   onConfirm({
-                                    title: `${user.user_name} を BAN しますか？`,
+                                    title: `${user.user_name} を BAN しますか?`,
                                     body: 'ログインできなくなります。作ったプロジェクトは残ります。',
-                                    action: () => onPatch(user.id, (u) => ({ ...u, status: 'banned' })),
+                                    action: () => adminApi.ban(user.id),
                                   })
                                 }}
                               >
@@ -348,7 +340,7 @@ function UsersTab({
                               disabled={!user.locked}
                               onClick={() => {
                                 close()
-                                onPatch(user.id, (u) => ({ ...u, locked: false }))
+                                void run(() => adminApi.unlock(user.id))
                               }}
                             >
                               ロックを解く
@@ -356,11 +348,17 @@ function UsersTab({
                             <MenuItem
                               onClick={() => {
                                 close()
-                                onPatch(user.id, (u) => ({ ...u, must_change_password: true }))
-                                onSecret({
-                                  title: `${user.user_name} の一時パスワード`,
-                                  note: 'この値は 1 回だけ表示されます。本人に渡して、最初に入ったときに変更してもらってください。',
-                                  value: generatePassword(),
+                                onConfirm({
+                                  title: `${user.user_name} に一時パスワードを出しますか?`,
+                                  body: '今のパスワードでは入れなくなります。',
+                                  action: async () => {
+                                    const issued = await adminApi.resetPassword(user.id)
+                                    onSecret({
+                                      title: `${user.user_name} の一時パスワード`,
+                                      note: 'この値は 1 回だけ表示されます。本人に渡して、最初に入ったときに変更してもらってください。',
+                                      value: issued.password,
+                                    })
+                                  },
                                 })
                               }}
                             >
@@ -374,7 +372,7 @@ function UsersTab({
                                 onConfirm({
                                   title: user.role === 'admin' ? `${user.user_name} を管理者から外しますか？` : `${user.user_name} を管理者にしますか？`,
                                   body: user.role === 'admin' ? '管理画面を開けなくなります。' : '管理画面を開けるようになり、ほかの人の上限も変えられます。',
-                                  action: () => onPatch(user.id, (u) => ({ ...u, role: u.role === 'admin' ? 'user' : 'admin' })),
+                                  action: () => adminApi.setRole(user.id, user.role === 'admin' ? 'user' : 'admin'),
                                 })
                               }}
                             >
@@ -400,54 +398,49 @@ function UsersTab({
         </TableWrap>
       )}
 
-      {limit < filtered.length && (
-        <div className="mt-2.5 flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
-            もっと見る（残り {filtered.length - limit} 人）
-          </Button>
-        </div>
-      )}
+      <ListFooter list={list} />
     </div>
   )
 }
 
-function QuotaDialog({ user, onClose, onSave }: { user: AdminUser; onClose: () => void; onSave: () => void }) {
-  const fields = [
-    { key: 'projects', label: 'プロジェクトの数', unit: '個' },
-    { key: 'workloads', label: 'ワークロードの数', unit: '個' },
-    { key: 'volumes', label: 'ボリュームの数', unit: '個' },
-    { key: 'volume_total_mb', label: 'ボリュームの合計', unit: 'MB' },
-    { key: 'volume_mb', label: 'ボリューム 1 つの大きさ', unit: 'MB' },
-    { key: 'cpu_millis', label: 'CPU の合計', unit: 'ミリコア' },
-    { key: 'memory_mb', label: 'メモリの合計', unit: 'MB' },
-  ] as const
-  const [values, setValues] = useState<Record<string, string>>({})
+function QuotaDialog({ user, run, onClose }: { user: AdminUser; run: Run; onClose: () => void }) {
+  const { data, error } = useSWR(['admin', 'quota', user.id], () => adminApi.quota(user.id))
+  // 直していない間は、今の上書きの値を出す。
+  const [edited, setEdited] = useState<Record<string, string> | null>(null)
+  const current = Object.fromEntries(QUOTA_FIELDS.map((field) => [field.key, data?.overrides[field.key]?.toString() ?? '']))
+  const values: Record<string, string> = edited ?? current
+  const defaults = useSWR(['admin', 'quota-defaults'], () => adminApi.quotaDefaults()).data
+
+  async function save() {
+    const body = Object.fromEntries(QUOTA_FIELDS.map((field) => [field.key, values[field.key] === '' ? null : Number(values[field.key])])) as unknown as QuotaValues
+    if (await run(() => adminApi.setQuota(user.id, body))) onClose()
+  }
 
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={`${user.user_name} さんの上限`}
-      description="空欄のものは、全員の既定の値になります。"
+      description={error ? errorText(error) : '空欄のものは、全員の既定の値になります。'}
       width="md"
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
             やめる
           </Button>
-          <Button variant="primary" size="md" onClick={onSave}>
+          <Button variant="primary" size="md" disabled={!data} onClick={() => void save()}>
             保存する
           </Button>
         </>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        {fields.map((field) => (
+        {QUOTA_FIELDS.map((field) => (
           <Field
             key={field.key}
             label={field.label}
             htmlFor={`quota-${field.key}`}
-            hint={`既定: ${(quotaDefaults[field.key] as number).toLocaleString('ja-JP')} ${field.unit}`}
+            hint={defaults ? `既定: ${defaults[field.key].toLocaleString('ja-JP')} ${field.unit}` : ''}
           >
             <input
               id={`quota-${field.key}`}
@@ -455,7 +448,7 @@ function QuotaDialog({ user, onClose, onSave }: { user: AdminUser; onClose: () =
               inputMode="numeric"
               value={values[field.key] ?? ''}
               placeholder="既定のまま"
-              onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+              onChange={(e) => setEdited({ ...values, [field.key]: e.target.value })}
               className={cn(inputClass, 'tnum')}
             />
           </Field>
@@ -467,22 +460,11 @@ function QuotaDialog({ user, onClose, onSave }: { user: AdminUser; onClose: () =
 
 /* ----------------------------- 招待 ----------------------------- */
 
-function InvitesTab({
-  invites,
-  setInvites,
-  onSecret,
-  onNotice,
-  onConfirm,
-}: {
-  invites: AdminInvitation[]
-  setInvites: React.Dispatch<React.SetStateAction<AdminInvitation[]>>
-  onSecret: (secret: { title: string; note: string; value: string }) => void
-  onNotice: (notice: { title: string; body: string }) => void
-  onConfirm: (confirm: { title: string; body: string; action: () => void }) => void
-}) {
+function InvitesTab({ run, onSecret, onConfirm }: { run: Run; onSecret: ShowSecret; onConfirm: Ask }) {
   const [hours, setHours] = useState('168')
   const [note, setNote] = useState('')
-  const [limit, setLimit] = useState(PAGE)
+  const list = usePages<AdminInvitation>('invitations', (cursor) => adminApi.invitations(cursor))
+  const invites = list.items
   const hoursNum = Number(hours)
   const hoursError = !Number.isInteger(hoursNum) || hoursNum < 1 || hoursNum > 720 ? '1〜720 時間の間で入れてください。' : ''
 
@@ -493,31 +475,12 @@ function InvitesTab({
     revoked: { label: '取り消しました', className: 'bg-subtle text-muted-foreground' },
   }
 
-  function issue(target?: AdminInvitation) {
+  function issue(memo: string) {
     if (hoursError) return
-    const code = `LN-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
-    const created: AdminInvitation = target
-      ? {
-          ...target,
-          status: 'active',
-          created_at: 'たった今',
-          expires_at: `${hoursNum} 時間後`,
-          used_by: null,
-        }
-      : {
-          id: `inv-${Date.now().toString(36)}`,
-          note: note.trim() || '（メモなし）',
-          status: 'active',
-          created_at: 'たった今',
-          expires_at: `${hoursNum} 時間後`,
-          used_by: null,
-        }
-    setInvites((prev) => (target ? prev.map((i) => (i.id === target.id ? created : i)) : [created, ...prev]))
-    setNote('')
-    onSecret({
-      title: target ? '招待を再発行しました' : '招待コードを作りました',
-      note: 'このコードは 1 回だけ表示されます。登録したい人に渡してください。',
-      value: code,
+    void run(async () => {
+      const created = await adminApi.createInvitation(hoursNum, memo)
+      setNote('')
+      onSecret({ title: '招待コードを作りました', note: 'このコードは 1 回だけ表示されます。登録したい人に渡してください。', value: created.code })
     })
   }
 
@@ -529,11 +492,11 @@ function InvitesTab({
           className="px-4 pb-4 sm:px-5"
           onSubmit={(e) => {
             e.preventDefault()
-            issue()
+            issue(note.trim())
           }}
         >
           <div className="flex flex-wrap items-start gap-3">
-            <Field label="使える時間（時間）" htmlFor="inv-hopurs" error={hoursError} className="w-[168px]">
+            <Field label="使える時間（時間）" htmlFor="inv-hours" error={hoursError} className="w-[168px]">
               <input
                 id="inv-hours"
                 type="number"
@@ -579,16 +542,16 @@ function InvitesTab({
             </tr>
           </thead>
           <tbody>
-            {invites.slice(0, limit).map((invite) => (
+            {invites.map((invite) => (
               <tr key={invite.id} className="border-t border-line hover:bg-inset/70">
-                <Td className="text-[12.5px]">{invite.note}</Td>
+                <Td className="text-[12.5px]">{invite.note || '(メモなし)'}</Td>
                 <Td>
                   <span className={cn('rounded-md px-1.5 py-0.5 text-[11px] font-medium', statusLabel[invite.status].className)}>
                     {statusLabel[invite.status].label}
                   </span>
                 </Td>
-                <Td className="text-[12px] text-muted-foreground tnum">{invite.created_at}</Td>
-                <Td className="text-[12px] text-muted-foreground tnum">{invite.expires_at}</Td>
+                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(invite.created_at)}</Td>
+                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(invite.expires_at)}</Td>
                 <Td className="font-mono text-[12px] text-muted-foreground">{invite.used_by ?? '—'}</Td>
                 <Td>
                   <div className="flex items-center justify-end gap-1">
@@ -601,10 +564,7 @@ function InvitesTab({
                           onConfirm({
                             title: 'この招待を取り消しますか？',
                             body: 'この招待コードでは、もう登録できなくなります。',
-                            action: () => {
-                              setInvites((prev) => prev.map((i) => (i.id === invite.id ? { ...i, status: 'revoked' } : i)))
-                              onNotice({ title: '取り消しました', body: 'この招待コードは使えなくなりました。' })
-                            },
+                            action: () => adminApi.revokeInvitation(invite.id),
                           })
                         }
                       >
@@ -612,7 +572,7 @@ function InvitesTab({
                       </Button>
                     )}
                     {(invite.status === 'expired' || invite.status === 'revoked') && (
-                      <Button variant="ghost" size="xs" onClick={() => issue(invite)}>
+                      <Button variant="ghost" size="xs" onClick={() => issue(invite.note)}>
                         再発行
                       </Button>
                     )}
@@ -623,13 +583,7 @@ function InvitesTab({
           </tbody>
         </table>
       </TableWrap>
-      {limit < invites.length && (
-        <div className="flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
-            もっと見る
-          </Button>
-        </div>
-      )}
+      <ListFooter list={list} />
     </div>
   )
 }
@@ -639,15 +593,7 @@ function InvitesTab({
 function LoginsTab() {
   const [result, setResult] = useState<'all' | 'success' | 'failure'>('all')
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return adminLoginEvents.filter((event) => {
-      if (result !== 'all' && event.result !== result) return false
-      if (q && !event.user_name.toLowerCase().includes(q)) return false
-      return true
-    })
-  }, [result, query])
+  const list = usePages<AdminLoginEvent>(`logins:${result}:${query.trim()}`, (cursor) => adminApi.loginEvents(result === 'all' ? '' : result, query.trim(), cursor))
 
   return (
     <div>
@@ -670,7 +616,7 @@ function LoginsTab() {
           <option value="success">成功</option>
           <option value="failure">失敗</option>
         </Select>
-        <span className="text-[11.5px] text-muted-foreground tnum">{filtered.length} 件</span>
+        <span className="text-[11.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
       </div>
       <TableWrap>
         <table>
@@ -684,9 +630,9 @@ function LoginsTab() {
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, limit).map((event) => (
+            {list.items.map((event) => (
               <tr key={event.id} className="border-t border-line hover:bg-inset/70">
-                <Td className="text-[12px] text-muted-foreground tnum">{event.occurred_at}</Td>
+                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(event.occurred_at)}</Td>
                 <Td>
                   <Mono className="text-[12px] font-medium">{event.user_name}</Mono>
                 </Td>
@@ -710,14 +656,7 @@ function LoginsTab() {
           </tbody>
         </table>
       </TableWrap>
-      {filtered.length === 0 && <p className="mt-3 text-center text-[12.5px] text-muted-foreground">まだありません。</p>}
-      {limit < filtered.length && (
-        <div className="mt-2.5 flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
-            もっと見る
-          </Button>
-        </div>
-      )}
+      <ListFooter list={list} />
     </div>
   )
 }
@@ -726,11 +665,7 @@ function LoginsTab() {
 
 function WorkloadsTab() {
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return q ? adminWorkloads.filter((w) => w.name.toLowerCase().includes(q) || w.user_name.toLowerCase().includes(q)) : adminWorkloads
-  }, [query])
+  const list = usePages<AdminWorkload>('workloads:' + query.trim(), (cursor) => adminApi.workloads(query.trim(), cursor))
 
   return (
     <div>
@@ -743,7 +678,7 @@ function WorkloadsTab() {
           aria-label="ワークロードを名前で探す"
           className={cn(inputClass, 'sm:max-w-xs')}
         />
-        <span className="text-[11.5px] text-muted-foreground tnum">{filtered.length} 件</span>
+        <span className="text-[11.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
       </div>
       <TableWrap>
         <table>
@@ -758,7 +693,7 @@ function WorkloadsTab() {
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, limit).map((w) => (
+            {list.items.map((w) => (
               <tr key={w.id} className="border-t border-line hover:bg-inset/70">
                 <Td>
                   <Mono className="text-[12px]">{w.user_name}</Mono>
@@ -771,66 +706,60 @@ function WorkloadsTab() {
                   {formatCpu(w.cpu)} コア / {w.memory_mb} MB
                 </Td>
                 <Td className="text-right text-[12.5px] tnum">{w.count}</Td>
-                <Td className="text-[12px] text-muted-foreground tnum">{w.created_at}</Td>
+                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(w.created_at)}</Td>
               </tr>
             ))}
           </tbody>
         </table>
       </TableWrap>
-      {filtered.length === 0 && <p className="mt-3 text-center text-[12.5px] text-muted-foreground">まだありません。</p>}
-      {limit < filtered.length && (
-        <div className="mt-2.5 flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
-            もっと見る
-          </Button>
-        </div>
-      )}
+      <ListFooter list={list} />
     </div>
   )
 }
 
 /* ----------------------------- 上限 ----------------------------- */
 
-function LimitsTab({ onSaved }: { onSaved: () => void }) {
-  const fields = [
-    { key: 'projects', label: 'プロジェクトの数', unit: '個' },
-    { key: 'workloads', label: 'ワークロードの数', unit: '個' },
-    { key: 'volumes', label: 'ボリュームの数', unit: '個' },
-    { key: 'volume_total_mb', label: 'ボリュームの合計', unit: 'MB' },
-    { key: 'volume_mb', label: 'ボリューム 1 つの大きさ', unit: 'MB' },
-    { key: 'cpu_millis', label: 'CPU の合計', unit: 'ミリコア' },
-    { key: 'memory_mb', label: 'メモリの合計', unit: 'MB' },
-  ] as const
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(fields.map((f) => [f.key, String(quotaDefaults[f.key])])),
-  )
+function LimitsTab({ run, onSaved }: { run: Run; onSaved: () => void }) {
+  const { data, error } = useSWR(['admin', 'quota-defaults'], () => adminApi.quotaDefaults())
+  const [edited, setEdited] = useState<Record<string, string> | null>(null)
+  const current = Object.fromEntries(QUOTA_FIELDS.map((field) => [field.key, data?.[field.key]?.toString() ?? '']))
+  const values: Record<string, string> = edited ?? current
+
+  async function save() {
+    if (!data || QUOTA_FIELDS.some((field) => values[field.key] === '')) return
+    const body = Object.fromEntries(QUOTA_FIELDS.map((field) => [field.key, Number(values[field.key])])) as unknown as QuotaDefaults
+    if (await run(() => adminApi.setQuotaDefaults(body))) {
+      setEdited(null)
+      onSaved()
+    }
+  }
 
   return (
     <Card>
-      <CardHeader title="全員の既定の上限" description="あとから入る人の上限です。すでにいる人は、ユーザーの画面から変えられます。" />
+      <CardHeader title="全員の既定の上限" description={error ? errorText(error) : '自分の上限を持たない人に効きます。一人ずつの値は、ユーザーの画面で変えます。'} />
       <form
         className="px-4 pb-4 sm:px-5"
         onSubmit={(e) => {
           e.preventDefault()
-          onSaved()
+          void save()
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {fields.map((field) => (
+          {QUOTA_FIELDS.map((field) => (
             <Field key={field.key} label={`${field.label}（${field.unit}）`} htmlFor={`limit-${field.key}`}>
               <input
                 id={`limit-${field.key}`}
                 type="number"
                 inputMode="numeric"
                 value={values[field.key] ?? ''}
-                onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                onChange={(e) => setEdited({ ...values, [field.key]: e.target.value })}
                 className={cn(inputClass, 'tnum')}
               />
             </Field>
           ))}
         </div>
         <div className="mt-4">
-          <Button type="submit" variant="primary" size="md">
+          <Button type="submit" variant="primary" size="md" disabled={!data}>
             既定の上限を保存する
           </Button>
         </div>
@@ -841,27 +770,15 @@ function LimitsTab({ onSaved }: { onSaved: () => void }) {
 
 /* ----------------------------- セキュリティ ----------------------------- */
 
-function SecurityTab({
-  blocks,
-  setBlocks,
-  suspicious,
-  setSuspicious,
-  onNotice,
-  onSecret,
-}: {
-  blocks: AdminBlock[]
-  setBlocks: React.Dispatch<React.SetStateAction<AdminBlock[]>>
-  suspicious: typeof suspiciousIps
-  setSuspicious: React.Dispatch<React.SetStateAction<typeof suspiciousIps>>
-  onNotice: (notice: { title: string; body: string }) => void
-  onSecret: (secret: { title: string; note: string; value: string }) => void
-}) {
+function SecurityTab({ run }: { run: Run }) {
   const [network, setNetwork] = useState('')
   const [reason, setReason] = useState('')
   const [hours, setHours] = useState('24')
   const [touched, setTouched] = useState(false)
+  const blocks = useSWR(['admin', 'blocks'], () => adminApi.blocks()).data?.items ?? []
+  const suspicious = useSWR(['admin', 'suspicious'], () => adminApi.suspiciousIps()).data?.items ?? []
 
-  const ipPattern = /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/
+  const ipPattern = /^([0-9]{1,3}\.){3}[0-9]{1,3}(\/[0-9]{1,2})?$|^[0-9a-fA-F:]+(\/[0-9]{1,3})?$/
   const networkError =
     network.trim() === ''
       ? 'IP か範囲を入れてください。'
@@ -870,14 +787,7 @@ function SecurityTab({
         : ''
   const reasonError = reason.trim() === '' ? '理由を入れてください。' : ''
 
-  function block(target: string, why: string) {
-    setBlocks((prev) => [
-      { id: `blk-${Date.now().toString(36)}`, network: target, reason: why, created_at: 'たった今', expires_at: hours === '' ? null : `${hours} 時間後` },
-      ...prev,
-    ])
-    setSuspicious((prev) => prev.map((s) => (s.ip === target ? { ...s, blocked: true } : s)))
-    onNotice({ title: 'ブロックしました', body: `${target} からのログインや登録を、しばらく受け付けません。` })
-  }
+  const block = (target: string, why: string) => run(() => adminApi.block(target, why, hours === '' ? undefined : Number(hours)))
 
   return (
     <div className="space-y-4">
@@ -889,10 +799,12 @@ function SecurityTab({
             e.preventDefault()
             setTouched(true)
             if (networkError || reasonError) return
-            block(network.trim(), reason.trim())
-            setNetwork('')
-            setReason('')
-            setTouched(false)
+            void block(network.trim(), reason.trim()).then((ok) => {
+              if (!ok) return
+              setNetwork('')
+              setReason('')
+              setTouched(false)
+            })
           }}
         >
           <div className="flex flex-wrap items-start gap-3">
@@ -946,17 +858,13 @@ function SecurityTab({
                       <Mono className="text-[12px] font-medium">{blockItem.network}</Mono>
                     </Td>
                     <Td className="text-[12.5px]">{blockItem.reason}</Td>
-                    <Td className="text-[12px] text-muted-foreground tnum">{blockItem.created_at}</Td>
-                    <Td className="text-[12px] text-muted-foreground tnum">{blockItem.expires_at ?? '期限なし'}</Td>
+                    <Td className="text-[12px] text-muted-foreground tnum">{dateTime(blockItem.created_at)}</Td>
+                    <Td className="text-[12px] text-muted-foreground tnum">{blockItem.expires_at ? dateTime(blockItem.expires_at) : '期限なし'}</Td>
                     <Td>
                       <Button
                         variant="ghost"
                         size="xs"
-                        onClick={() => {
-                          setBlocks((prev) => prev.filter((b) => b.id !== blockItem.id))
-                          setSuspicious((prev) => prev.map((s) => (s.ip === blockItem.network ? { ...s, blocked: false } : s)))
-                          onNotice({ title: 'ブロックを解きました', body: `${blockItem.network} から、またログインできるようになります。` })
-                        }}
+                        onClick={() => void run(() => adminApi.unblock(blockItem.id))}
                       >
                         解く
                       </Button>
@@ -994,12 +902,12 @@ function SecurityTab({
                   <Td className="text-right text-[12.5px] text-danger tnum">{item.failures}</Td>
                   <Td className="text-right text-[12.5px] tnum">{item.successes}</Td>
                   <Td className="text-right text-[12.5px] tnum">{item.user_names}</Td>
-                  <Td className="text-[12px] text-muted-foreground tnum">{item.last_seen}</Td>
+                  <Td className="text-[12px] text-muted-foreground tnum">{dateTime(item.last_seen)}</Td>
                   <Td>
                     {item.blocked ? (
                       <span className="text-[11.5px] text-muted-foreground">ブロック中</span>
                     ) : (
-                      <Button variant="outline" size="xs" onClick={() => block(item.ip, '短い時間に何度もログインに失敗しました')}>
+                      <Button variant="outline" size="xs" onClick={() => void block(item.ip, '短い時間に何度もログインに失敗しました')}>
                         ブロックする
                       </Button>
                     )}
@@ -1024,23 +932,24 @@ function SecurityTab({
 /* ----------------------------- 監査ログ ----------------------------- */
 
 function AuditTab() {
-  const [action, setAction] = useState('all')
-  const [limit, setLimit] = useState(PAGE)
-  const actions = useMemo(() => Array.from(new Set(adminAudit.map((a) => a.action))), [])
-  const filtered = useMemo(() => (action === 'all' ? adminAudit : adminAudit.filter((a) => a.action === action)), [action])
+  const [action, setAction] = useState('')
+  const list = usePages<AdminAuditLog>('audit:' + action, (cursor) => adminApi.auditLogs(action, cursor))
+  // 絞り込みの選択肢は、絞っていないときに読んだ分から作る。
+  const all = usePages<AdminAuditLog>('audit:', (cursor) => adminApi.auditLogs('', cursor))
+  const actions = Array.from(new Set(all.items.map((a) => a.action)))
 
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select aria-label="操作で絞る" value={action} onChange={(e) => setAction(e.target.value)} className="w-[220px]">
-          <option value="all">すべての操作</option>
+          <option value="">すべての操作</option>
           {actions.map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
           ))}
         </Select>
-        <span className="text-[11.5px] text-muted-foreground tnum">{filtered.length} 件</span>
+        <span className="text-[11.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
       </div>
       <TableWrap>
         <table>
@@ -1054,9 +963,9 @@ function AuditTab() {
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, limit).map((log: AdminAuditLog) => (
+            {list.items.map((log) => (
               <tr key={log.id} className="border-t border-line hover:bg-inset/70">
-                <Td className="text-[12px] text-muted-foreground tnum">{log.time}</Td>
+                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(log.time)}</Td>
                 <Td>
                   <Mono className="text-[12px]">{log.actor_name}</Mono>
                 </Td>
@@ -1073,14 +982,7 @@ function AuditTab() {
           </tbody>
         </table>
       </TableWrap>
-      {filtered.length === 0 && <p className="mt-3 text-center text-[12.5px] text-muted-foreground">まだありません。</p>}
-      {limit < filtered.length && (
-        <div className="mt-2.5 flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
-            もっと見る
-          </Button>
-        </div>
-      )}
+      <ListFooter list={list} />
     </div>
   )
 }

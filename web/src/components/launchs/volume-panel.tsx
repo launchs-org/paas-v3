@@ -48,7 +48,9 @@ export function VolumePanel({
   const actions = volumeApi(projectId)
   const { data: quota } = useQuota()
   const [failure, setFailure] = useState('')
-  const maxMb = volume.size_mb + Math.max(0, (quota?.limits.volume_total_mb ?? 0) - (quota?.usage.volume_total_mb ?? 0))
+  // 1 つの上限と、合計の残りの、小さい方まで増やせる。
+  const headroom = Math.max(0, (quota?.limits.volume_total_mb ?? 0) - (quota?.usage.volume_total_mb ?? 0))
+  const maxMb = Math.min(quota?.limits.volume_mb ?? 0, volume.size_mb + headroom)
 
   /** 操作を送る。うまくいかなければ理由を出す */
   async function run(action: () => Promise<unknown>) {
@@ -78,7 +80,7 @@ export function VolumePanel({
         : sizeNum <= volume.size_mb
           ? 'いまの容量より大きくしてください。容量は小さくできません。'
           : sizeNum > maxMb
-            ? `合計の上限を超えます。このボリュームは ${maxMb.toLocaleString('ja-JP')} MB まで増やせます。`
+            ? `上限を超えます。このボリュームは ${maxMb.toLocaleString('ja-JP')} MB まで増やせます。`
             : ''
 
   function expand() {

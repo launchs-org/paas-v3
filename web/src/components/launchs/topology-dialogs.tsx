@@ -1,6 +1,6 @@
 import type { NewRoute } from '@/api/routes'
 import { ALIAS_PATTERN } from '@/api/routes'
-import { useAuthConfig, useHostSuffix } from '@/api/session'
+import { useAuthConfig, useHostSuffix, useQuota } from '@/api/session'
 import type { Workload } from '@/api/types'
 import { Check, Lock } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -8,12 +8,9 @@ import { CopyButton, Field, Select } from '@/components/launchs/controls'
 import { Dialog } from '@/components/launchs/dialog'
 import { FieldError, FieldHint, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { DOMAIN_SUFFIX } from '@/lib/mock'
-import type { Route, WorkloadDetail } from '@/lib/types'
 import { cn, randomSuffix } from '@/lib/utils'
 
 const VOLUME_NAME = /^[a-z][a-z0-9-]*$/
-const ROUTE_NAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 
 function ChoiceCard({
   checked,
@@ -71,6 +68,7 @@ export function NewVolumeDialog({
   const [size, setSize] = useState('')
   const [shared, setShared] = useState(false)
   const [touched, setTouched] = useState(false)
+  const maxMb = useQuota().data?.limits.volume_mb ?? 1024
 
   useEffect(() => {
     if (!open) return
@@ -93,8 +91,8 @@ export function NewVolumeDialog({
   const sizeError =
     size.trim() === '' || !Number.isFinite(sizeNum)
       ? '容量を入れてください。'
-      : !Number.isInteger(sizeNum) || sizeNum % 1024 !== 0 || sizeNum < 1024 || sizeNum > 5120
-        ? '1024 〜 5120 の、1024 の倍数で入れてください。'
+      : !Number.isInteger(sizeNum) || sizeNum % 1024 !== 0 || sizeNum < 1024 || sizeNum > maxMb
+        ? `1024 〜 ${maxMb} の、1024 の倍数で入れてください。`
         : ''
   const nameMessage = touched || name !== '' ? nameError : ''
   const sizeMessage = touched || size !== '' ? sizeError : ''
@@ -148,14 +146,14 @@ export function NewVolumeDialog({
           />
         </Field>
 
-        <Field label="容量(MB)" htmlFor="new-volume-size" error={sizeMessage} hint="1024 MB きざみで、1024 〜 5120 MB です。">
+        <Field label="容量(MB)" htmlFor="new-volume-size" error={sizeMessage} hint={`1024 MB きざみで、1024 〜 ${maxMb} MB です。`}>
           <input
             id="new-volume-size"
             type="number"
             inputMode="numeric"
             step={1024}
             min={1024}
-            max={5120}
+            max={maxMb}
             value={size}
             onChange={(event) => setSize(event.target.value)}
             placeholder="1024"
