@@ -5,6 +5,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"net"
+	"time"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
@@ -29,6 +31,14 @@ type WorkloadMutator interface {
 	List(ctx context.Context, userID string, projectID string) ([]workloadservice.View, error)
 }
 
+// Resolver は、名前から IP を引く(net.Resolver が満たす)。
+type Resolver interface {
+	LookupHost(ctx context.Context, host string) ([]string, error)
+}
+
+// lookupTimeout は、IP を引くのを待つ長さ。引けなくても一覧は返すので、短くする。
+const lookupTimeout = time.Second
+
 // PortService は、サービスの手順を持つ。
 type PortService struct {
 	// projects は、プロジェクトの確認。
@@ -37,11 +47,13 @@ type PortService struct {
 	routes RouteAPI
 	// workloads は、ワークロードの変更と一覧。
 	workloads WorkloadMutator
+	// resolver は、サービスの IP を引く。runtime は IP を持たないので、同じクラスタの DNS に聞く。
+	resolver Resolver
 }
 
 // NewPortService は、サービスを作る。
-func NewPortService(projects ProjectGuard, routes RouteAPI, workloads WorkloadMutator) *PortService {
-	return &PortService{projects: projects, routes: routes, workloads: workloads}
+func NewPortService(projects ProjectGuard, routes RouteAPI, workloads WorkloadMutator, resolver Resolver) *PortService {
+	return &PortService{projects: projects, routes: routes, workloads: workloads, resolver: resolver}
 }
 
 // RouteUse は、サービスを使っているルート。
@@ -62,6 +74,8 @@ type View struct {
 	Protocol string `json:"protocol"`
 	// Address は、同じプロジェクトの中から呼ぶアドレス(名前:ポート)。
 	Address string `json:"address"`
+	// IP は、クラスタの中の IP(名前を引けないときは空)。
+	IP string `json:"ip"`
 	// UsedByRoutes は、このサービスに届けているルート。
 	UsedByRoutes []RouteUse `json:"used_by_routes"`
 }
@@ -82,8 +96,9 @@ func (svc *PortService) List(ctx context.Context, userID string, projectID strin
 	}
 	views := []View{}
 	for _, workload := range workloads {
+		address := svc.lookup(ctx, workload.InternalAddress, len(workload.Ports))
 		for _, port := range workload.Ports {
-			view := View{WorkloadID: workload.ID, WorkloadName: workload.Name, Name: port.Name, Port: port.Port, Protocol: port.Protocol,
+			view := View{WorkloadID: workload.ID, WorkloadName: workload.Name, Name: port.Name, Port: port.Port, Protocol: port.Protocol, IP: address,
 				Address: fmt.Sprintf("%s:%d", workload.Name, port.Port), UsedByRoutes: []RouteUse{}}
 			for _, route := range routes {
 				if route.WorkloadID == workload.ID && route.Port == port.Name && route.Status != "deleting" {
@@ -94,6 +109,24 @@ func (svc *PortService) List(ctx context.Context, userID string, projectID strin
 		}
 	}
 	return views, nil
+}
+
+// lookup は、内部の名前の IP を引く。引けない(クラスタの外で動かしている、まだ作られていない)ときは空にする。
+func (svc *PortService) lookup(ctx context.Context, internalAddress string, ports int) string {
+	if internalAddress == "" || ports == 0 {
+		return ""
+	}
+	host, _, splitError := net.SplitHostPort(internalAddress)
+	if splitError != nil {
+		host = internalAddress
+	}
+	limited, cancel := context.WithTimeout(ctx, lookupTimeout)
+	defer cancel()
+	addresses, lookupError := svc.resolver.LookupHost(limited, host)
+	if lookupError != nil || len(addresses) == 0 {
+		return ""
+	}
+	return addresses[0]
 }
 
 // Add は、ワークロードにサービス(ポート)を足す。名前と番号の重複は 409。

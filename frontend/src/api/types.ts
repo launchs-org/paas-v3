@@ -218,6 +218,8 @@ export interface Service {
   port: number
   protocol: string
   address: string
+  /** クラスタの中の IP(引けないときは空) */
+  ip: string
   used_by_routes: RouteUse[]
 }
 

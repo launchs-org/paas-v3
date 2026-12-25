@@ -29,7 +29,7 @@ export interface GraphEdge {
 export interface RouteNode {
   route: Route
   rect: Rect
-  status: 'running' | 'preparing'
+  status: 'running' | 'preparing' | 'deleting'
   targetsRunning: boolean
 }
 
@@ -46,7 +46,7 @@ export interface ServiceNode {
 export interface VolumeNode {
   volume: Volume
   rect: Rect
-  status: 'ready' | 'preparing'
+  status: 'ready' | 'preparing' | 'deleting'
 }
 
 export interface JobNode {
@@ -250,7 +250,7 @@ export function buildGraph(
     routeNodes.push({
       route,
       rect: { x: routeX, y: posY, w: SIZES.route.w, h: SIZES.route.h },
-      status: preparing ? 'preparing' : 'running',
+      status: route.paths.some((path) => path.status === 'deleting') ? 'deleting' : preparing ? 'preparing' : 'running',
       targetsRunning,
     })
   })
@@ -302,7 +302,7 @@ export function buildGraph(
     volumeNodes.push({
       volume,
       rect: { x: volumeX, y: posY, w: SIZES.volume.w, h: SIZES.volume.h },
-      status: volume.status === 'ready' ? 'ready' : 'preparing',
+      status: volume.status === 'ready' ? 'ready' : volume.status === 'deleting' ? 'deleting' : 'preparing',
     })
   })
 

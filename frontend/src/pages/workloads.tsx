@@ -61,7 +61,7 @@ export default function WorkloadsPage() {
       )}
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : own.length === 0 ? (
         <EmptyState
           title="まだ何も動いていません。"
@@ -101,7 +101,7 @@ export default function WorkloadsPage() {
           </div>
 
           {rows.length === 0 ? (
-            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[13px] text-muted-foreground">
+            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[14px] text-muted-foreground">
               条件に合うワークロードはありません。
             </p>
           ) : (
@@ -133,16 +133,16 @@ export default function WorkloadsPage() {
                         <Td>
                           <Link
                             href={`/projects/${projectId}/workloads/${workload.id}`}
-                            className="font-mono text-[12.5px] font-semibold text-foreground underline-offset-4 hover:underline"
+                            className="font-mono text-[13.5px] font-semibold text-foreground underline-offset-4 hover:underline"
                           >
                             {workload.name}
                           </Link>
-                          <p className="mt-0.5 text-[11.5px] text-muted-foreground">{workload.image}</p>
+                          <p className="mt-0.5 text-[12.5px] text-muted-foreground">{workload.image}</p>
                         </Td>
                         <Td>
                           <StatusMark status={workload.status} />
                         </Td>
-                        <Td className="text-[12px]">
+                        <Td className="text-[13px]">
                           {path && route ? (
                             <Link href={`/projects/${projectId}/routes`} className="font-mono text-accent underline-offset-2 hover:underline">
                               {route.alias || route.host}
@@ -152,8 +152,8 @@ export default function WorkloadsPage() {
                             <span className="text-muted-foreground">外には公開していません</span>
                           )}
                         </Td>
-                        <Td className="text-[12.5px] text-muted-foreground">{origin}</Td>
-                        <Td className="text-[12px] text-muted-foreground">{workload.last_reflected_at ? dateTime(workload.last_reflected_at) : 'まだありません'}</Td>
+                        <Td className="text-[13.5px] text-muted-foreground">{origin}</Td>
+                        <Td className="text-[13px] text-muted-foreground">{workload.last_reflected_at ? dateTime(workload.last_reflected_at) : 'まだありません'}</Td>
                       </tr>
                     )
                   })}

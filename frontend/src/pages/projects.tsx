@@ -122,7 +122,7 @@ export default function ProjectsPage() {
               create()
             }}
           >
-            <label htmlFor="project-name" className="text-[12.5px] font-medium">
+            <label htmlFor="project-name" className="text-[13.5px] font-medium">
               プロジェクトの名前
             </label>
             <div className="mt-1.5 flex flex-wrap items-start gap-2">
@@ -162,7 +162,7 @@ export default function ProjectsPage() {
       {loadError && !data ? (
         <Callout tone="danger" title="読み込めませんでした。">{errorText(loadError)}</Callout>
       ) : !data ? (
-        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">読み込んでいます...</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">読み込んでいます...</p>
       ) : rows.length === 0 ? (
         <EmptyState
           title="まだプロジェクトがありません。"
@@ -197,7 +197,7 @@ export default function ProjectsPage() {
                       >
                         {row.name}
                       </Link>
-                      <p className="mt-0.5 text-[11.5px] text-muted-foreground">{new Date(row.created_at).toLocaleDateString('ja-JP')} に作成</p>
+                      <p className="mt-0.5 text-[12.5px] text-muted-foreground">{new Date(row.created_at).toLocaleDateString('ja-JP')} に作成</p>
                     </Td>
                     <Td>
                       {row.names.length === 0 ? (
@@ -205,7 +205,7 @@ export default function ProjectsPage() {
                       ) : (
                         <span className="flex flex-wrap gap-1.5">
                           {row.names.map((count) => (
-                            <span key={count} className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[11.5px]">
+                            <span key={count} className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[12.5px]">
                               {count}
                             </span>
                           ))}
@@ -215,9 +215,9 @@ export default function ProjectsPage() {
                     <Td className="text-right text-muted-foreground tnum">{row.names.length}</Td>
                     <Td>
                       {state.status === 'empty' ? (
-                        <span className="text-[12.5px] text-muted-foreground">{state.label}</span>
+                        <span className="text-[13.5px] text-muted-foreground">{state.label}</span>
                       ) : state.status === 'problem' ? (
-                        <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-warning">
+                        <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-warning">
                           <TriangleAlert className="size-3.5" aria-hidden />
                           {state.label}
                         </span>

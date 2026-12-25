@@ -171,7 +171,7 @@ func (patrol *Patrol) existingVolumeName(ctx context.Context, userID string, pro
 
 // createVolume は、ボリュームを作る。同じ名前がすでにあれば(前の見回りが、作った後に記録できずに止まったとき)、どこにもつながっていない同じ容量のものだけを、自分のものとして引き継ぐ。
 func (patrol *Patrol) createVolume(ctx context.Context, userID string, projectID string, name string, sizeMB int) (string, error) {
-	view, createError := patrol.parts.Volumes.Create(ctx, userID, projectID, volumeservice.CreateInput{Name: name, SizeMB: sizeMB})
+	view, createError := patrol.parts.Volumes.Create(ctx, userID, projectID, volumeservice.CreateInput{Name: name, SizeMB: sizeMB, Shared: true})
 	if createError == nil {
 		return view.ID, nil
 	}

@@ -30,15 +30,15 @@ export function TermDialog({
         </Button>
       }
     >
-      <div className="space-y-3 text-[13px] leading-relaxed">
+      <div className="space-y-3 text-[14px] leading-relaxed">
         <p className="text-foreground">{entry.description}</p>
         <div className="rounded-xl border border-line bg-inset px-3 py-2.5">
-          <p className="text-[11.5px] font-semibold text-muted-foreground">なぜ大事？</p>
+          <p className="text-[12.5px] font-semibold text-muted-foreground">なぜ大事？</p>
           <p className="mt-1 text-muted-foreground">{entry.why}</p>
         </div>
         {entry.example && (
           <div>
-            <p className="text-[11.5px] font-semibold text-muted-foreground">たとえば</p>
+            <p className="text-[12.5px] font-semibold text-muted-foreground">たとえば</p>
             <p className="mt-1 text-foreground/85">{entry.example}</p>
           </div>
         )}
@@ -116,7 +116,7 @@ export function CopyButton({
       aria-label={copied ? 'コピーしました' : 'コピー'}
       className={cn(
         'inline-flex shrink-0 items-center justify-center gap-1 rounded-md transition-colors disabled:pointer-events-none disabled:opacity-45',
-        label ? 'h-6 px-1.5 text-[11.5px] font-medium' : 'size-6',
+        label ? 'h-6 px-1.5 text-[12.5px] font-medium' : 'size-6',
         copied ? 'text-success' : 'text-faint hover:bg-subtle hover:text-foreground',
         className,
       )}
@@ -165,7 +165,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1 rounded-md font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-40',
-              size === 'xs' ? 'h-6 px-2 text-[11.5px]' : 'h-7 px-2.5 text-[12.5px]',
+              size === 'xs' ? 'h-6 px-2 text-[12.5px]' : 'h-7 px-2.5 text-[13.5px]',
               active
                 ? 'bg-surface text-foreground shadow-card'
                 : 'text-muted-foreground hover:text-foreground',
@@ -257,7 +257,7 @@ export function Field({
   return (
     <div className={className}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-[12.5px] leading-none font-medium text-foreground">
+        <label htmlFor={htmlFor} className="text-[13.5px] leading-none font-medium text-foreground">
           {label}
           {term && (
             <TermLink term={term} className="ml-1.5 font-normal">
@@ -285,8 +285,6 @@ const SIZE_PRESETS = [
   { cpu: 0.25, memory_mb: 256, desc: '小さなサイト、bot' },
   { cpu: 0.5, memory_mb: 512, desc: 'ふつうの Web アプリ、API' },
   { cpu: 1, memory_mb: 1024, desc: '画像を扱うアプリ、WordPress' },
-  { cpu: 1, memory_mb: 2048, desc: 'データベース、Java のアプリ' },
-  { cpu: 2, memory_mb: 4096, desc: '計算やメモリを多く使うもの' },
 ]
 
 export function SizePicker({
@@ -306,8 +304,8 @@ export function SizePicker({
 
   const cpuNum = Number(cpuText)
   const memNum = Number(memText)
-  const cpuOk = cpuText.trim() !== '' && Number.isFinite(cpuNum) && cpuNum >= 0.05 && cpuNum <= 4
-  const memOk = memText.trim() !== '' && Number.isInteger(memNum) && memNum >= 64 && memNum <= 8192
+  const cpuOk = cpuText.trim() !== '' && Number.isFinite(cpuNum) && cpuNum >= 0.05 && cpuNum <= 1
+  const memOk = memText.trim() !== '' && Number.isInteger(memNum) && memNum >= 64 && memNum <= 1024
 
   function enterCustom() {
     setCustomMode(true)
@@ -318,7 +316,7 @@ export function SizePicker({
   function handleCpu(next: string) {
     setCpuText(next)
     const count = Number(next)
-    if (next.trim() !== '' && Number.isFinite(count) && count >= 0.05 && count <= 4 && memOk) {
+    if (next.trim() !== '' && Number.isFinite(count) && count >= 0.05 && count <= 1 && memOk) {
       onChange({ cpu: Math.round(count * 100) / 100, memory_mb: memNum })
     }
   }
@@ -326,14 +324,14 @@ export function SizePicker({
   function handleMem(next: string) {
     setMemText(next)
     const count = Number(next)
-    if (next.trim() !== '' && Number.isInteger(count) && count >= 64 && count <= 8192 && cpuOk) {
+    if (next.trim() !== '' && Number.isInteger(count) && count >= 64 && count <= 1024 && cpuOk) {
       onChange({ cpu: cpuNum, memory_mb: count })
     }
   }
 
   return (
     <div>
-      <div role="radiogroup" aria-label={ariaLabel} className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+      <div role="radiogroup" aria-label={ariaLabel} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {SIZE_PRESETS.map((preset) => {
           const selected = !custom && matched === preset
           return (
@@ -354,12 +352,12 @@ export function SizePicker({
               )}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[12.5px] font-medium tracking-tight text-foreground">
+                <span className="font-mono text-[13.5px] font-medium text-foreground">
                   {preset.cpu} コア / {preset.memory_mb} MB
                 </span>
                 {selected && <Check className="size-3.5 shrink-0 text-accent" aria-hidden />}
               </span>
-              <span className="mt-1 block text-[11.5px] leading-snug text-muted-foreground">{preset.desc}</span>
+              <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">{preset.desc}</span>
             </button>
           )
         })}
@@ -376,17 +374,17 @@ export function SizePicker({
           )}
         >
           <span className="flex items-center justify-between gap-2">
-            <span className="text-[12.5px] font-medium text-foreground">数字で決める</span>
+            <span className="text-[13.5px] font-medium text-foreground">数字で決める</span>
             {custom && <Check className="size-3.5 shrink-0 text-accent" aria-hidden />}
           </span>
-          <span className="mt-1 block text-[11.5px] leading-snug text-muted-foreground">0.05〜4 コア / 64〜8192 MB</span>
+          <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">0.05〜1 コア / 64〜1024 MB</span>
         </button>
       </div>
 
       {custom && (
         <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-line bg-inset px-3 py-3 sm:max-w-md">
           <div>
-            <label htmlFor="size-cpu" className="mb-1 block text-[12px] font-medium text-muted-foreground">
+            <label htmlFor="size-cpu" className="mb-1 block text-[13px] font-medium text-muted-foreground">
               CPU（コア）
             </label>
             <input
@@ -394,17 +392,17 @@ export function SizePicker({
               type="number"
               inputMode="decimal"
               min={0.05}
-              max={4}
+              max={1}
               step={0.05}
               value={cpuText}
               onChange={(event) => handleCpu(event.target.value)}
               aria-invalid={!cpuOk || undefined}
               className={cn(inputClass, 'tnum', !cpuOk && 'border-danger')}
             />
-            <FieldError>{!cpuOk && '0.05 から 4 の間で入れてください。'}</FieldError>
+            <FieldError>{!cpuOk && '0.05 から 1 の間で入れてください。'}</FieldError>
           </div>
           <div>
-            <label htmlFor="size-mem" className="mb-1 block text-[12px] font-medium text-muted-foreground">
+            <label htmlFor="size-mem" className="mb-1 block text-[13px] font-medium text-muted-foreground">
               メモリ（MB）
             </label>
             <input
@@ -412,14 +410,14 @@ export function SizePicker({
               type="number"
               inputMode="numeric"
               min={64}
-              max={8192}
+              max={1024}
               step={64}
               value={memText}
               onChange={(event) => handleMem(event.target.value)}
               aria-invalid={!memOk || undefined}
               className={cn(inputClass, 'tnum', !memOk && 'border-danger')}
             />
-            <FieldError>{!memOk && '64 から 8192 の間で入れてください。'}</FieldError>
+            <FieldError>{!memOk && '64 から 1024 の間で入れてください。'}</FieldError>
           </div>
         </div>
       )}
@@ -463,7 +461,7 @@ export function ReplicaPicker({
             disabled={disabled}
             onClick={() => onChange(count)}
             className={cn(
-              'h-7 min-w-8 rounded-md px-2 text-[12.5px] font-medium tnum transition-colors disabled:pointer-events-none disabled:opacity-45',
+              'h-7 min-w-8 rounded-md px-2 text-[13.5px] font-medium tnum transition-colors disabled:pointer-events-none disabled:opacity-45',
               active ? 'bg-surface text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -517,7 +515,7 @@ export function DiffBar({
     >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-[220px]">
-          <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground">
+          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-foreground">
             <span className="inline-block size-2 shrink-0 rounded-full bg-warning" aria-hidden />
             未反映の変更があります
           </p>
@@ -527,7 +525,7 @@ export function DiffBar({
               return (
                 <li
                   key={`${row.text}-${index}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-md border border-warning/20 bg-surface/85 px-1.5 py-0.5 text-[11.5px] leading-snug text-foreground"
+                  className="inline-flex max-w-full items-center gap-1 rounded-md border border-warning/20 bg-surface/85 px-1.5 py-0.5 text-[12.5px] leading-snug text-foreground"
                 >
                   <span className={cn('font-mono font-semibold', meta.className)} aria-hidden>
                     {meta.sign}
@@ -540,7 +538,7 @@ export function DiffBar({
               )
             })}
           </ul>
-          {note && <p className="mt-1.5 text-[11.5px] text-muted-foreground">{note}</p>}
+          {note && <p className="mt-1.5 text-[12.5px] text-muted-foreground">{note}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <Button variant="ghost" size="sm" onClick={onDiscard}>
@@ -578,8 +576,8 @@ export function UsageBar({
   return (
     <div className={className}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cn('text-muted-foreground', compact ? 'text-[11.5px]' : 'text-[12.5px]')}>{label}</span>
-        <span className={cn('tnum text-foreground', compact ? 'text-[11.5px]' : 'text-[12.5px] font-medium')}>
+        <span className={cn('text-muted-foreground', compact ? 'text-[12.5px]' : 'text-[13.5px]')}>{label}</span>
+        <span className={cn('tnum text-foreground', compact ? 'text-[12.5px]' : 'text-[13.5px] font-medium')}>
           {value.toLocaleString('ja-JP')}
           <span className="text-muted-foreground"> / {max.toLocaleString('ja-JP')}</span>
           {unit && <span className="ml-1 text-muted-foreground">{unit}</span>}

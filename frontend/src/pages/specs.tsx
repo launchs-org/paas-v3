@@ -96,8 +96,8 @@ export default function SpecsPage() {
           <ul className="divide-y divide-line border-t border-line">
             {builds.map((build) => (
               <li key={build.id} className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-5">
-                <Mono className="text-[12.5px] font-medium">{build.workload_name}</Mono>
-                <span className={cn('rounded-md px-1.5 py-px text-[11px] font-medium', build.status === 'failed' ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent')}>
+                <Mono className="text-[13.5px] font-medium">{build.workload_name}</Mono>
+                <span className={cn('rounded-md px-1.5 py-px text-[12px] font-medium', build.status === 'failed' ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent')}>
                   {build.status === 'failed' ? '失敗しました' : build.status === 'deploying' ? '起動しています' : 'ビルド中'}
                 </span>
                 <span className="ml-auto">
@@ -109,8 +109,8 @@ export default function SpecsPage() {
             ))}
             {drafts.map((draft) => (
               <li key={draft.id} className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-5">
-                <Mono className="text-[12.5px] font-medium">{draft.title}</Mono>
-                <span className="text-[11.5px] text-muted-foreground">入力の途中・{ago(draft.updated_at)}</span>
+                <Mono className="text-[13.5px] font-medium">{draft.title}</Mono>
+                <span className="text-[12.5px] text-muted-foreground">入力の途中・{ago(draft.updated_at)}</span>
                 <span className="ml-auto flex items-center gap-1.5">
                   <Link href={`/projects/${projectId}/add/code?draft=${draft.id}`} className={buttonClass('outline', 'xs')}>
                     続きから
@@ -131,7 +131,7 @@ export default function SpecsPage() {
       )}
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : specs.length === 0 ? (
         <EmptyState
           title="spec はまだありません。"
@@ -167,7 +167,7 @@ export default function SpecsPage() {
                 { value: 'unused', label: <>未使用 <span className="tnum text-faint">{unusedCount}</span></> },
               ]}
             />
-            <span className="text-[12px] text-muted-foreground tnum">
+            <span className="text-[13px] text-muted-foreground tnum">
               {filtered.length} / {specs.length} 件
             </span>
             {filtering && (
@@ -185,7 +185,7 @@ export default function SpecsPage() {
           </div>
 
           {filtered.length === 0 ? (
-            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[13px] text-muted-foreground">
+            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[14px] text-muted-foreground">
               条件に合う spec はありません。
             </p>
           ) : (
@@ -212,32 +212,32 @@ export default function SpecsPage() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <Mono className="text-[13px] font-semibold text-foreground">{spec.name}</Mono>
-                            <span className="rounded-md bg-subtle px-1.5 py-px text-[10.5px] font-medium text-muted-foreground tnum">
+                            <Mono className="text-[14px] font-semibold text-foreground">{spec.name}</Mono>
+                            <span className="rounded-md bg-subtle px-1.5 py-px text-[11.5px] font-medium text-muted-foreground tnum">
                               v{spec.version}
                             </span>
                             {used ? (
-                              <span className="text-[11px] text-muted-foreground">{spec.workloads.length} 件で使用中</span>
+                              <span className="text-[12px] text-muted-foreground">{spec.workloads.length} 件で使用中</span>
                             ) : (
-                              <span className="rounded-md bg-success-soft px-1.5 py-px text-[10.5px] font-medium text-success">
+                              <span className="rounded-md bg-success-soft px-1.5 py-px text-[11.5px] font-medium text-success">
                                 未使用
                               </span>
                             )}
                           </span>
-                          <span className="mt-0.5 block truncate font-mono text-[11.5px] text-muted-foreground">
+                          <span className="mt-0.5 block truncate font-mono text-[12.5px] text-muted-foreground">
                             {spec.image}
                           </span>
                         </span>
                       </button>
 
-                      <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground xl:flex">
+                      <div className="hidden items-center gap-1.5 text-[12px] text-muted-foreground xl:flex">
                         <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 tnum">ポート {spec.ports.length}</span>
                         <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 tnum">環境変数 {spec.env_names.length}</span>
                         <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 tnum">ファイル {spec.file_paths.length}</span>
                         <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 tnum">データ {spec.data_paths.length}</span>
                       </div>
 
-                      <span className="hidden text-[11.5px] whitespace-nowrap text-muted-foreground tnum lg:inline">
+                      <span className="hidden text-[12.5px] whitespace-nowrap text-muted-foreground tnum lg:inline">
                         更新 {ago(spec.updated_at)}
                       </span>
 
@@ -263,20 +263,20 @@ export default function SpecsPage() {
                         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                           <div className="space-y-2.5">
                             <div>
-                              <p className="text-[11px] font-semibold tracking-wide text-muted-foreground">イメージ</p>
-                              <p className="mt-0.5 font-mono text-[12px] break-all text-foreground">{spec.image}</p>
+                              <p className="text-[12px] font-semibold text-muted-foreground">イメージ</p>
+                              <p className="mt-0.5 font-mono text-[13px] break-all text-foreground">{spec.image}</p>
                             </div>
                             {(spec.command.length > 0 || spec.args.length > 0) && (
                               <div>
-                                <p className="text-[11px] font-semibold tracking-wide text-muted-foreground">Command と Args</p>
-                                <p className="mt-0.5 font-mono text-[12px] text-muted-foreground">
+                                <p className="text-[12px] font-semibold text-muted-foreground">Command と Args</p>
+                                <p className="mt-0.5 font-mono text-[13px] text-muted-foreground">
                                   Command: {spec.command.join(' ') || '—'}
                                   {spec.args.length > 0 && ` ・ Args: ${spec.args.join(' ')}`}
                                 </p>
                               </div>
                             )}
                             {link && (
-                              <p className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px]">
+                              <p className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px]">
                                 <span className="font-medium">
                                   <Mono>{link.repository}</Mono> に push すると、新しい版になります。
                                 </span>
@@ -297,26 +297,26 @@ export default function SpecsPage() {
 
                           <div className="space-y-2.5">
                             <div>
-                              <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">使っているワークロード</p>
+                              <p className="mb-1.5 text-[12px] font-semibold text-muted-foreground">使っているワークロード</p>
                               {spec.workloads.length === 0 ? (
-                                <p className="text-[12px] text-muted-foreground">まだありません。</p>
+                                <p className="text-[13px] text-muted-foreground">まだありません。</p>
                               ) : (
                                 <ul className="flex flex-wrap gap-1.5">
                                   {spec.workloads.map((width) => (
                                     <li key={width.id}>
                                       <Link
                                         href={`/projects/${projectId}/workloads/${width.id}`}
-                                        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[12px] hover:border-line-strong"
+                                        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[13px] hover:border-line-strong"
                                       >
                                         {width.name}
-                                        {!width.follow && <span className="text-[10.5px] text-muted-foreground">（自動の入れ替えは停止中）</span>}
+                                        {!width.follow && <span className="text-[11.5px] text-muted-foreground">（自動の入れ替えは停止中）</span>}
                                       </Link>
                                     </li>
                                   ))}
                                 </ul>
                               )}
                             </div>
-                            <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+                            <div className="flex flex-wrap gap-1.5 text-[12px] text-muted-foreground">
                               <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 tnum">ポート {spec.ports.length}</span>
                               <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 tnum">環境変数 {spec.env_names.length}</span>
                               <span className="rounded-md border border-line bg-surface px-1.5 py-0.5 tnum">設定ファイル {spec.file_paths.length}</span>
@@ -349,7 +349,7 @@ export default function SpecsPage() {
                             ジョブにする
                           </Button>
                           {used && (
-                            <span className="ml-auto text-[11.5px] text-muted-foreground">
+                            <span className="ml-auto text-[12.5px] text-muted-foreground">
                               使っているワークロードがあると削除できません。
                             </span>
                           )}
@@ -507,12 +507,12 @@ function LaunchDialog({
               data-autofocus
               spellCheck={false}
               onChange={(event) => setName(event.target.value)}
-              className={cn(inputClass, 'font-mono text-[12.5px]')}
+              className={cn(inputClass, 'font-mono text-[13.5px]')}
             />
           </Field>
           {web && (
             <div>
-              <label className="flex items-center gap-2 text-[12.5px] font-medium">
+              <label className="flex items-center gap-2 text-[13.5px] font-medium">
                 <input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
                 外に公開する（URL は自動で割り当て）
               </label>
@@ -524,7 +524,7 @@ function LaunchDialog({
                     spellCheck={false}
                     placeholder="例: attendance"
                     onChange={(event) => setAlias(event.target.value.toLowerCase())}
-                    className={cn(inputClass, 'font-mono text-[12.5px]')}
+                    className={cn(inputClass, 'font-mono text-[13.5px]')}
                   />
                 </Field>
               )}
@@ -533,7 +533,7 @@ function LaunchDialog({
         </div>
 
         <div>
-          <p className="mb-1.5 text-[12.5px] font-medium">大きさ</p>
+          <p className="mb-1.5 text-[13.5px] font-medium">大きさ</p>
           <SizePicker
             value={{ cpu, memory_mb: memoryMb }}
             onChange={(size) => {
@@ -544,9 +544,9 @@ function LaunchDialog({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[12.5px] font-medium">台数</span>
+          <span className="text-[13.5px] font-medium">台数</span>
           <ReplicaPicker value={count} onChange={setCount} disabled={hasData} />
-          <span className="text-[11.5px] text-muted-foreground">
+          <span className="text-[12.5px] text-muted-foreground">
             {hasData
               ? `データを使うので、台数は 1 台だけです。${spec.data_paths.map((item) => `（${item}）`).join('')}`
               : '1〜5 台の間で選べます'}
@@ -626,7 +626,7 @@ function EditSpecDialog({
             data-autofocus
             spellCheck={false}
             onChange={(event) => setImage(event.target.value)}
-            className={cn(inputClass, 'font-mono text-[12.5px]')}
+            className={cn(inputClass, 'font-mono text-[13.5px]')}
           />
         </Field>
         <Field label="環境変数" htmlFor="edit-env" hint="1 行に「名前=値」で入れてください。" error={parsed ? '' : '「名前=値」の形になっていない行があります。'}>
@@ -679,7 +679,7 @@ function ApplyDialog({ spec, onClose, onApply }: { spec: SpecTemplate; onClose: 
           ))}
         </Select>
       </Field>
-      <p className="mt-3 text-[12px] text-muted-foreground">
+      <p className="mt-3 text-[13px] text-muted-foreground">
         <Check className="mr-1 inline size-3.5 text-success" aria-hidden />
         適用すると、選んだワークロードの設定が新しい版に入れ替わります。
       </p>

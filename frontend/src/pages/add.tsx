@@ -72,7 +72,7 @@ export default function AddPage() {
     <div className="mx-auto w-full max-w-[1400px] px-4 py-6 lg:px-6">
       <Link
         href={`/projects/${projectId}/workloads`}
-        className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+        className="mb-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         ワークロードの一覧
@@ -85,8 +85,8 @@ export default function AddPage() {
 
       <div className="mb-6 grid gap-3 md:grid-cols-2">
         <Card className="flex flex-col p-4">
-          <h2 className="text-[14px] font-semibold tracking-tight">自分のコード</h2>
-          <p className="mt-1 flex-1 text-[12.5px] leading-relaxed text-muted-foreground">
+          <h2 className="text-[14px] font-semibold">自分のコード</h2>
+          <p className="mt-1 flex-1 text-[13.5px] leading-relaxed text-muted-foreground">
             GitHub のリポジトリを選びます。Dockerfile があればそのまま使え、無くてもおまかせ（Railpack）で組み立てます。push のたびに新しい版にできます。
           </p>
           <div className="mt-3">
@@ -96,8 +96,8 @@ export default function AddPage() {
           </div>
         </Card>
         <Card className="flex flex-col p-4">
-          <h2 className="text-[14px] font-semibold tracking-tight">イメージの名前から</h2>
-          <p className="mt-1 flex-1 text-[12.5px] leading-relaxed text-muted-foreground">
+          <h2 className="text-[14px] font-semibold">イメージの名前から</h2>
+          <p className="mt-1 flex-1 text-[13.5px] leading-relaxed text-muted-foreground">
             Docker Hub などに置いてあるイメージの名前を入れて、そのまま起動します。ビルドはしません。
           </p>
           <div className="mt-3">
@@ -109,8 +109,8 @@ export default function AddPage() {
       </div>
 
       <div className="mb-3">
-        <h2 className="text-[16px] font-semibold tracking-tight">テンプレート</h2>
-        <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
+        <h2 className="text-[16px] font-semibold">テンプレート</h2>
+        <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-muted-foreground">
           よく使う道具やデータベースを、すぐ使える形で作ります。ワークロード・ボリューム・公開 URL を、まとめて用意します。
         </p>
         <div className="mt-1.5">
@@ -127,7 +127,7 @@ export default function AddPage() {
               aria-pressed={category === item}
               onClick={() => setCategory(item)}
               className={cn(
-                'h-7 shrink-0 rounded-full border px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors',
+                'h-7 shrink-0 rounded-full border px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors',
                 category === item ? 'border-foreground bg-foreground text-background' : 'border-line bg-surface text-muted-foreground hover:text-foreground',
               )}
             >
@@ -150,11 +150,11 @@ export default function AddPage() {
       </div>
 
       {!data ? (
-        <p role="status" className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[13px] text-muted-foreground">
+        <p role="status" className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[14px] text-muted-foreground">
           {error ? errorText(error) : '読み込んでいます...'}
         </p>
       ) : filtered.length === 0 ? (
-        <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[13px] text-muted-foreground">
+        <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[14px] text-muted-foreground">
           見つかりませんでした。言葉を短くするか、「すべて」を選んでください。
         </p>
       ) : (
@@ -172,14 +172,14 @@ export default function AddPage() {
                       <Icon className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[13.5px] font-semibold tracking-tight">{template.name}</span>
-                      <span className="mt-0.5 block text-[11.5px] text-muted-foreground">
+                      <span className="block text-[13.5px] font-semibold">{template.name}</span>
+                      <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
                         {CATEGORY_NAMES[template.category] ?? template.category}・v{template.version}
                       </span>
                     </span>
                   </span>
-                  <span className="mt-2.5 flex-1 text-[12.5px] leading-relaxed text-muted-foreground text-pretty">{template.description}</span>
-                  <span className="mt-3 flex items-center gap-2 text-[11.5px] text-muted-foreground tnum">
+                  <span className="mt-2.5 flex-1 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{template.description}</span>
+                  <span className="mt-3 flex items-center gap-2 text-[12.5px] text-muted-foreground tnum">
                     ワークロード {template.summary.workloads} ・ ボリューム {template.summary.volumes} ・ 公開 URL {template.summary.routes}
                   </span>
                 </Link>

@@ -17,7 +17,7 @@ export default function WorkloadDetailPage() {
       ) : error ? (
         <EmptyState title="開けませんでした" description={errorText(error)} />
       ) : (
-        <p role="status" className="py-16 text-center text-[13px] text-muted-foreground">読み込んでいます...</p>
+        <p role="status" className="py-16 text-center text-[14px] text-muted-foreground">読み込んでいます...</p>
       )}
     </div>
   )

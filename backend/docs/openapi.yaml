@@ -7103,6 +7103,9 @@ components:
         address:
           type: "string"
           description: "同じプロジェクトの中から届くアドレス"
+        ip:
+          type: "string"
+          description: "クラスタの中の IP(名前を引けないときは空)"
         used_by_routes:
           type: "array"
           items:
@@ -7114,6 +7117,7 @@ components:
         - "port"
         - "protocol"
         - "address"
+        - "ip"
         - "used_by_routes"
       additionalProperties: false
     AddServiceRequest:

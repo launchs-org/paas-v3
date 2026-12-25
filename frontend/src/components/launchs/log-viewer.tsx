@@ -93,7 +93,7 @@ export function LogViewer({
               いまに追える
             </Button>
           </div>
-          <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[13px] text-muted-foreground">
             <Toggle checked={live} onChange={setLive} label="自動で流れる" />
             <span className="inline-flex items-center gap-1">
               <Radio className={cn('size-3.5', live ? 'text-success' : 'text-faint')} aria-hidden />
@@ -130,7 +130,7 @@ export function LogViewer({
                 aria-label="表示するワークロード"
                 value={source}
                 onChange={(event) => setSource(event.target.value)}
-                className="w-[152px] [&_select]:h-7 [&_select]:text-[12px]"
+                className="w-[152px] [&_select]:h-7 [&_select]:text-[13px]"
               >
                 <option value="all">すべてのワークロード</option>
                 {sourceOptions.map((option) => (
@@ -148,7 +148,7 @@ export function LogViewer({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="語で絞り込む"
                 aria-label="ログを語で絞り込む"
-                className={cn(inputClass, 'h-7 w-[168px] pl-7 text-[12px]')}
+                className={cn(inputClass, 'h-7 w-[168px] pl-7 text-[13px]')}
               />
             </div>
           </div>
@@ -162,13 +162,13 @@ export function LogViewer({
           aria-live={live ? 'polite' : 'off'}
           aria-label="ログの流れ"
           className={cn(
-            'scroll-thin overflow-y-auto bg-surface font-mono text-[12px] leading-[1.75]',
-            expanded || fill ? 'min-h-0 flex-1' : 'h-[320px]',
+            'scroll-thin overflow-y-auto bg-surface font-mono text-[13px] leading-[1.75]',
+            expanded || fill ? 'min-h-0 flex-1' : 'h-[min(64vh,760px)] min-h-[380px]',
             !wrap && 'overflow-x-auto',
           )}
         >
           {visible.length === 0 ? (
-            <p className="px-3.5 py-8 text-center font-sans text-[12.5px] text-muted-foreground">
+            <p className="px-3.5 py-8 text-center font-sans text-[13.5px] text-muted-foreground">
               {error && !data
                 ? errorText(error)
                 : !data
@@ -201,7 +201,7 @@ export function LogViewer({
         </div>
 
         {/* 量の表示 */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line bg-inset/60 px-3 py-1.5 text-[11.5px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line bg-inset/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <span className="inline-flex items-center gap-1">
               <span className="inline-block size-1.5 rounded-full bg-success" aria-hidden />

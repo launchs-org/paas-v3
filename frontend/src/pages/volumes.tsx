@@ -84,7 +84,7 @@ export default function VolumesPage() {
       </div>
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : items.length === 0 ? (
         <EmptyState
           icon={<HardDrive className="size-5" aria-hidden />}
@@ -116,17 +116,17 @@ export default function VolumesPage() {
                     </span>
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <Mono className="text-[13px] font-semibold text-foreground">{volume.name}</Mono>
-                        <span className="rounded-md bg-subtle px-1.5 py-px text-[10.5px] font-medium text-muted-foreground">
+                        <Mono className="text-[14px] font-semibold text-foreground">{volume.name}</Mono>
+                        <span className="rounded-md bg-subtle px-1.5 py-px text-[11.5px] font-medium text-muted-foreground">
                           {volume.shared ? '共有' : '専用'}
                         </span>
                         {volume.status !== 'ready' && (
-                          <span className="rounded-md bg-accent-soft px-1.5 py-px text-[10.5px] font-medium text-accent">
+                          <span className="rounded-md bg-accent-soft px-1.5 py-px text-[11.5px] font-medium text-accent">
                             {STATUS_TEXT[volume.status]}
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">
+                      <span className="mt-0.5 block text-[12.5px] text-muted-foreground tnum">
                         {volume.size_mb.toLocaleString('ja-JP')} MB ・ つないでいる {volume.mounted_by.length} 件
                       </span>
                     </span>
@@ -138,16 +138,16 @@ export default function VolumesPage() {
 
                 {open && (
                   <div className="border-t border-line bg-inset px-4 py-3.5">
-                    <p className="mb-2 text-[11.5px] font-semibold tracking-wide text-muted-foreground">つないでいるワークロード</p>
+                    <p className="mb-2 text-[12.5px] font-semibold text-muted-foreground">つないでいるワークロード</p>
                     {volume.mounted_by.length === 0 ? (
-                      <p className="text-[12.5px] text-muted-foreground">どこにもつないでいません。つなぐと、ワークロードから読み書きできるようになります。</p>
+                      <p className="text-[13.5px] text-muted-foreground">どこにもつないでいません。つなぐと、ワークロードから読み書きできるようになります。</p>
                     ) : (
                       <ul className="space-y-1.5">
                         {volume.mounted_by.map((mount) => (
                           <li key={mount.workload_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5">
                             <Link
                               href={`/projects/${projectId}/workloads/${mount.workload_id}`}
-                              className="font-mono text-[12px] font-medium text-foreground underline-offset-4 hover:underline"
+                              className="font-mono text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
                             >
                               {mount.workload_name}
                             </Link>
@@ -184,7 +184,7 @@ export default function VolumesPage() {
                         ボリュームを削除する
                       </Button>
                       {volume.mounted_by.length > 0 && (
-                        <span className="text-[11.5px] text-muted-foreground">削除するには、先にすべて外します。</span>
+                        <span className="text-[12.5px] text-muted-foreground">削除するには、先にすべて外します。</span>
                       )}
                     </div>
                   </div>
@@ -293,7 +293,7 @@ function CreateVolumeDialog({
 }) {
   const [name, setName] = useState('')
   const [size, setSize] = useState('1024')
-  const [shared, setShared] = useState(false)
+  const [shared, setShared] = useState(true)
   const [touched, setTouched] = useState(false)
 
   const sizeNum = Number(size)
@@ -346,7 +346,7 @@ function CreateVolumeDialog({
             spellCheck={false}
             placeholder="例: uploads"
             onChange={(event) => setName(event.target.value)}
-            className={cn(inputClass, 'font-mono text-[12.5px]')}
+            className={cn(inputClass, 'font-mono text-[13.5px]')}
           />
         </Field>
         <Field label="容量（MB）" htmlFor="vol-size" hint={`64 MB 以上。残りは ${remainingMb.toLocaleString('ja-JP')} MB です。`} error={touched ? sizeError : ''}>
@@ -362,11 +362,11 @@ function CreateVolumeDialog({
           />
         </Field>
         <fieldset>
-          <legend className="mb-1.5 text-[12.5px] font-medium">使い方</legend>
+          <legend className="mb-1.5 text-[13.5px] font-medium">使い方</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {[
-              { value: false, title: '1 つのワークロードだけで使う', desc: 'ふつうはこちら。1 台のワークロードが読み書きします。' },
-              { value: true, title: '複数で一緒に使う', desc: '同じボリュームを、複数のワークロードから読み書きします。' },
+              { value: true, title: '複数で一緒に使う', desc: 'ふつうはこちら。同じボリュームを、複数のワークロードから読み書きします。' },
+              { value: false, title: '1 つのワークロードだけで使う', desc: '1 台のワークロードだけが読み書きします。' },
             ].map((option) => (
               <button
                 key={String(option.value)}
@@ -379,8 +379,8 @@ function CreateVolumeDialog({
                   shared === option.value ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong',
                 )}
               >
-                <span className="block text-[12.5px] font-medium">{option.title}</span>
-                <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">{option.desc}</span>
+                <span className="block text-[13.5px] font-medium">{option.title}</span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">{option.desc}</span>
               </button>
             ))}
           </div>
@@ -440,7 +440,7 @@ function GrowDialog({
       }
     >
       <div className="space-y-3">
-        <div className="flex items-center justify-between rounded-lg border border-line bg-inset px-3 py-2 text-[13px]">
+        <div className="flex items-center justify-between rounded-lg border border-line bg-inset px-3 py-2 text-[14px]">
           <span className="text-muted-foreground">今の容量</span>
           <span className="font-medium tnum">{volume.size_mb.toLocaleString('ja-JP')} MB</span>
         </div>
@@ -549,7 +549,7 @@ function AttachDialog({
               spellCheck={false}
               placeholder="例: /data"
               onChange={(event) => setPath(event.target.value)}
-              className={cn(inputClass, 'font-mono text-[12.5px]')}
+              className={cn(inputClass, 'font-mono text-[13.5px]')}
             />
           </Field>
           <Callout tone="warn">つなぐと、ワークロードが起動し直します。</Callout>

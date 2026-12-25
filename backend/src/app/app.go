@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"time"
 
@@ -102,7 +103,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	drafts := draftservice.NewDraftService(projects, draftrepository.NewDraftRepository(database, clock), box)
 	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
 	routes := routeservice.NewRouteService(projects, client, workloadStore, routerepository.NewHostRepository(database, clock), routeservice.Settings{AppDomain: settings.AppDomain, URLScheme: settings.URLScheme, Clock: clock})
-	ports := portservice.NewPortService(projects, client, workloads)
+	ports := portservice.NewPortService(projects, client, workloads, net.DefaultResolver)
 	logs := logsservice.NewLogService(projects, client, workloadStore)
 	applies := templaterepository.NewApplyRepository(database, clock)
 	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Limits: ledger, Box: box})

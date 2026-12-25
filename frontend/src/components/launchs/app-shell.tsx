@@ -157,7 +157,7 @@ function ProjectSwitcher({ currentId }: { currentId: string }) {
           type="button"
           aria-haspopup="menu"
           aria-label="プロジェクトを切り替え"
-          className="inline-flex h-7 max-w-[184px] items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-subtle sm:max-w-[260px]"
+          className="inline-flex h-7 max-w-[184px] items-center gap-1.5 rounded-lg px-1.5 text-[14px] font-medium text-foreground transition-colors hover:bg-subtle sm:max-w-[260px]"
         >
           <span className="truncate">{current?.name ?? 'プロジェクト'}</span>
           {current?.status === 'creating' && <StatusGlyph status="preparing" />}
@@ -221,7 +221,7 @@ function UserMenu({ user }: { user: User }) {
           aria-label={`${user.user_name} さんのメニュー`}
           className="inline-flex h-7 items-center gap-1.5 rounded-lg px-1 pr-1.5 transition-colors hover:bg-subtle"
         >
-          <span className="grid size-6 place-items-center rounded-full bg-kwork-soft text-[11px] font-semibold text-kwork">
+          <span className="grid size-6 place-items-center rounded-full bg-kwork-soft text-[12px] font-semibold text-kwork">
             {user.user_name.slice(0, 1)}
           </span>
           <ChevronDown className="size-3.5 text-faint" aria-hidden />
@@ -231,8 +231,8 @@ function UserMenu({ user }: { user: User }) {
       {(close) => (
         <>
           <div className="px-2.5 pt-1.5 pb-2">
-            <p className="text-[13px] font-medium text-foreground">{user.user_name}</p>
-            <p className="text-[11.5px] text-muted-foreground">{user.role === 'admin' ? '管理者' : '利用者'}</p>
+            <p className="text-[14px] font-medium text-foreground">{user.user_name}</p>
+            <p className="text-[12.5px] text-muted-foreground">{user.role === 'admin' ? '管理者' : '利用者'}</p>
           </div>
           <MenuDivider />
           <Link href="/" onClick={close} className={menuItemClass}>
@@ -289,7 +289,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // ログインを確かめるまで、中身は出さない。
   if (!user) {
     return (
-      <p role="status" className="grid min-h-dvh place-items-center px-6 text-center text-[13px] text-muted-foreground">
+      <p role="status" className="grid min-h-dvh place-items-center px-6 text-center text-[14px] text-muted-foreground">
         {error && !unauthorized ? 'サーバーにつながりません。しばらくしてから、画面を読み直してください。' : '読み込んでいます...'}
       </p>
     )
@@ -299,7 +299,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[13px] focus:shadow-float"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[14px] focus:shadow-float"
       >
         本文へスキップ
       </a>
@@ -308,7 +308,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-12 items-center gap-1.5 px-3 lg:px-5">
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold tracking-tight text-foreground"
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold text-foreground"
           >
             <LaunchsMark />
             launchs
@@ -316,7 +316,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="mx-0.5 hidden text-faint sm:inline" aria-hidden>
             /
           </span>
-          <span className="hidden text-[13px] text-muted-foreground sm:inline">{user.user_name}</span>
+          <span className="hidden text-[14px] text-muted-foreground sm:inline">{user.user_name}</span>
           <span className="mx-0.5 hidden text-faint sm:inline" aria-hidden>
             /
           </span>
@@ -339,7 +339,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors',
+                    'relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors',
                     active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >

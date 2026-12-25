@@ -6,11 +6,11 @@ import { CopyButton } from '@/components/launchs/controls'
 import { cn } from '@/lib/utils'
 
 const WIDTHS = {
-  sm: 'sm:max-w-[400px]',
-  md: 'sm:max-w-[500px]',
-  lg: 'sm:max-w-[640px]',
-  xl: 'sm:max-w-[780px]',
-  '2xl': 'sm:max-w-[920px]',
+  sm: 'sm:max-w-[460px]',
+  md: 'sm:max-w-[620px]',
+  lg: 'sm:max-w-[880px]',
+  xl: 'sm:max-w-[1000px]',
+  '2xl': 'sm:max-w-[1100px]',
   '3xl': 'sm:max-w-[1160px]',
 }
 
@@ -99,10 +99,10 @@ export function Dialog({
       >
         <div className="flex items-start gap-3 px-5 pt-4 pb-3">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-[15px] leading-snug font-semibold tracking-tight text-balance">
+            <h2 id={titleId} className="text-[15px] leading-snug font-semibold text-balance">
               {title}
             </h2>
-            {description && <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
+            {description && <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
           </div>
           <button
             type="button"
@@ -166,7 +166,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      {children && <div className="text-[13px] leading-relaxed text-muted-foreground">{children}</div>}
+      {children && <div className="text-[14px] leading-relaxed text-muted-foreground">{children}</div>}
     </Dialog>
   )
 }
@@ -198,7 +198,7 @@ export function NoticeDialog({
         </Button>
       }
     >
-      {children && <div className="text-[13px] leading-relaxed text-muted-foreground">{children}</div>}
+      {children && <div className="text-[14px] leading-relaxed text-muted-foreground">{children}</div>}
     </Dialog>
   )
 }
@@ -237,7 +237,7 @@ export function SecretDialog({
       }
     >
       <div className="space-y-3">
-        {note && <div className="text-[12.5px] leading-relaxed text-muted-foreground">{note}</div>}
+        {note && <div className="text-[13.5px] leading-relaxed text-muted-foreground">{note}</div>}
         <SecretValue value={value} />
       </div>
     </Dialog>
@@ -247,7 +247,7 @@ export function SecretDialog({
 export function SecretValue({ value }: { value: string }) {
   return (
     <div className="flex items-center gap-2 rounded-xl border border-warning/30 bg-warning-soft/60 px-3 py-2.5">
-      <code className="min-w-0 flex-1 font-mono text-[13px] break-all text-foreground select-all">{value}</code>
+      <code className="min-w-0 flex-1 font-mono text-[14px] break-all text-foreground select-all">{value}</code>
       <CopyButton value={value} label />
     </div>
   )

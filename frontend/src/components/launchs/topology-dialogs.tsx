@@ -44,8 +44,8 @@ function ChoiceCard({
         {checked && <Check className="size-3 text-primary-foreground" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-medium text-foreground">{title}</span>
-        <span className="mt-1 block text-[12px] leading-relaxed text-muted-foreground">{description}</span>
+        <span className="block text-[14px] font-medium text-foreground">{title}</span>
+        <span className="mt-1 block text-[13px] leading-relaxed text-muted-foreground">{description}</span>
       </span>
     </button>
   )
@@ -66,7 +66,7 @@ export function NewVolumeDialog({
 }) {
   const [name, setName] = useState('')
   const [size, setSize] = useState('')
-  const [shared, setShared] = useState(false)
+  const [shared, setShared] = useState(true)
   const [touched, setTouched] = useState(false)
   const maxMb = useQuota().data?.limits.volume_mb ?? 1024
 
@@ -74,7 +74,7 @@ export function NewVolumeDialog({
     if (!open) return
     setName('')
     setSize('')
-    setShared(false)
+    setShared(true)
     setTouched(false)
   }, [open])
 
@@ -142,7 +142,7 @@ export function NewVolumeDialog({
             spellCheck={false}
             autoComplete="off"
             aria-invalid={Boolean(nameMessage) || undefined}
-            className={cn(inputClass, 'font-mono text-[12.5px]', nameMessage && 'border-danger focus:border-danger')}
+            className={cn(inputClass, 'font-mono text-[13.5px]', nameMessage && 'border-danger focus:border-danger')}
           />
         </Field>
 
@@ -158,24 +158,24 @@ export function NewVolumeDialog({
             onChange={(event) => setSize(event.target.value)}
             placeholder="1024"
             aria-invalid={Boolean(sizeMessage) || undefined}
-            className={cn(inputClass, 'font-mono text-[12.5px] tnum', sizeMessage && 'border-danger focus:border-danger')}
+            className={cn(inputClass, 'font-mono text-[13.5px] tnum', sizeMessage && 'border-danger focus:border-danger')}
           />
         </Field>
 
         <fieldset>
-          <legend className="mb-1.5 text-[12.5px] font-medium text-foreground">使い方</legend>
+          <legend className="mb-1.5 text-[13.5px] font-medium text-foreground">使い方</legend>
           <div role="radiogroup" aria-label="使い方" className="space-y-1.5">
-            <ChoiceCard
-              checked={!shared}
-              onSelect={() => setShared(false)}
-              title="1 つのワークロードだけで使う"
-              description="専用のボリュームにします。"
-            />
             <ChoiceCard
               checked={shared}
               onSelect={() => setShared(true)}
               title="複数で一緒に使う"
               description="複数のワークロードから同じボリュームを使えるようにします。"
+            />
+            <ChoiceCard
+              checked={!shared}
+              onSelect={() => setShared(false)}
+              title="1 つのワークロードだけで使う"
+              description="専用のボリュームにします。"
             />
           </div>
         </fieldset>
@@ -271,7 +271,7 @@ export function NewRouteDialog({
           submit()
         }}
       >
-        <p className="flex items-center gap-2 rounded-lg border border-line bg-subtle/60 px-2.5 py-2 text-[12px] text-muted-foreground">
+        <p className="flex items-center gap-2 rounded-lg border border-line bg-subtle/60 px-2.5 py-2 text-[13px] text-muted-foreground">
           <Lock className="size-3.5 shrink-0 text-faint" aria-hidden />
           <span>
             作ると、URL が自動で 1 つ割り当てられます（{config?.url_scheme ?? 'https'}://〇〇{suffix}）。あとから変えられません。
@@ -286,7 +286,7 @@ export function NewRouteDialog({
         >
           <div
             className={cn(
-              'flex h-[34px] items-center rounded-lg border bg-surface px-2.5 text-[12.5px] focus-within:ring-2 focus-within:ring-accent/15',
+              'flex h-[34px] items-center rounded-lg border bg-surface px-2.5 text-[13.5px] focus-within:ring-2 focus-within:ring-accent/15',
               touched && aliasError ? 'border-danger' : 'border-line hover:border-line-strong focus-within:border-accent',
             )}
           >
@@ -300,7 +300,7 @@ export function NewRouteDialog({
               spellCheck={false}
               autoComplete="off"
               placeholder="attendance"
-              className="min-w-0 flex-1 bg-transparent px-0.5 font-mono text-[12.5px] text-foreground outline-none placeholder:text-faint"
+              className="min-w-0 flex-1 bg-transparent px-0.5 font-mono text-[13.5px] text-foreground outline-none placeholder:text-faint"
             />
             <span className="shrink-0 font-mono text-muted-foreground select-none">{suffix}</span>
           </div>
@@ -321,18 +321,18 @@ export function NewRouteDialog({
               autoComplete="off"
               placeholder="/"
               aria-invalid={Boolean(touched && pathError) || undefined}
-              className={cn(inputClass, 'font-mono text-[12.5px]', touched && pathError && 'border-danger focus:border-danger')}
+              className={cn(inputClass, 'font-mono text-[13.5px]', touched && pathError && 'border-danger focus:border-danger')}
             />
           </Field>
 
           <div>
-            <label htmlFor="new-route-target" className="mb-1.5 block text-[12.5px] font-medium text-foreground">
+            <label htmlFor="new-route-target" className="mb-1.5 block text-[13.5px] font-medium text-foreground">
               届け先のワークロード
             </label>
             {targets.length === 0 ? (
               <p
                 role="alert"
-                className="rounded-xl border border-warning/30 bg-warning-soft/70 px-3 py-2.5 text-[12.5px] leading-relaxed text-foreground"
+                className="rounded-xl border border-warning/30 bg-warning-soft/70 px-3 py-2.5 text-[13.5px] leading-relaxed text-foreground"
               >
                 届け先にできるワークロードがありません。HTTP のポートを持つワークロードが要ります。UDP や TCP だけのワークロードには届けられません。
               </p>
@@ -352,7 +352,7 @@ export function NewRouteDialog({
         </div>
 
         {nonTargets.length > 0 && (
-          <p className="rounded-lg border border-line bg-inset px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+          <p className="rounded-lg border border-line bg-inset px-3 py-2 text-[12.5px] leading-relaxed text-muted-foreground">
             UDP や TCP だけのワークロード（{nonTargets.map((workload) => workload.name).join('、')}）には届けられません。HTTP のポートを持つワークロードだけが届け先に選べます。
           </p>
         )}

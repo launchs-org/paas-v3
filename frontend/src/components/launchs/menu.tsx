@@ -61,7 +61,7 @@ export function Dropdown({
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
-  return <div className="px-2.5 pt-1.5 pb-1 text-[11.5px] font-medium text-faint">{children}</div>
+  return <div className="px-2.5 pt-1.5 pb-1 text-[12.5px] font-medium text-faint">{children}</div>
 }
 
 export function MenuDivider() {
@@ -69,7 +69,7 @@ export function MenuDivider() {
 }
 
 export const menuItemClass =
-  'flex w-full items-center gap-2 rounded-lg px-2.5 py-[7px] text-left text-[13px] text-foreground transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45'
+  'flex w-full items-center gap-2 rounded-lg px-2.5 py-[7px] text-left text-[14px] text-foreground transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45'
 
 export function MenuItem({
   children,

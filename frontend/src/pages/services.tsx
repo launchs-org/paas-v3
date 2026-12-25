@@ -73,7 +73,7 @@ export default function ServicesPage() {
       />
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : items.length === 0 ? (
         <EmptyState
           title="サービスはまだありません。"
@@ -86,9 +86,9 @@ export default function ServicesPage() {
               <tr>
                 <Th>ワークロード</Th>
                 <Th>内部の接続先</Th>
+                <Th>IP</Th>
                 <Th className="w-[92px]">種類</Th>
-                <Th>公開 URL</Th>
-                <Th className="w-[92px]">操作</Th>
+                                <Th className="w-[92px]">操作</Th>
               </tr>
             </thead>
             <tbody>
@@ -97,7 +97,7 @@ export default function ServicesPage() {
                   <Td>
                     <Link
                       href={`/projects/${projectId}/workloads/${service.workload_id}`}
-                      className="font-mono text-[12.5px] font-medium text-foreground underline-offset-4 hover:underline"
+                      className="font-mono text-[13.5px] font-medium text-foreground underline-offset-4 hover:underline"
                     >
                       {service.workload_name}
                     </Link>
@@ -109,23 +109,19 @@ export default function ServicesPage() {
                     </span>
                   </Td>
                   <Td>
-                    <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[11px] uppercase">
+                    {service.ip ? (
+                      <span className="flex items-center gap-1.5">
+                        <Mono>{service.ip}</Mono>
+                        <CopyButton value={service.ip} />
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </Td>
+                  <Td>
+                    <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[12px] uppercase">
                       {service.protocol}
                     </span>
-                  </Td>
-                  <Td className="text-[12.5px]">
-                    {service.used_by_routes.length === 0 ? (
-                      <span className="text-muted-foreground">なし</span>
-                    ) : (
-                      <span className="flex flex-wrap gap-1.5">
-                        {service.used_by_routes.map((use) => (
-                          <Mono key={`${use.host}${use.path}`} className="rounded-md border border-line bg-inset px-1.5 py-0.5">
-                            {use.host}
-                            {use.path === '/' ? '' : use.path}
-                          </Mono>
-                        ))}
-                      </span>
-                    )}
                   </Td>
                   <Td>
                     <Button
@@ -184,7 +180,7 @@ export default function ServicesPage() {
                   </Link>
                   の届け先を変えるか、パスを削除してください。
                 </p>
-                <ul className="list-disc pl-5 text-[12.5px]">
+                <ul className="list-disc pl-5 text-[13.5px]">
                   {blocked.used_by_routes.map((use) => (
                     <li key={`${use.host}${use.path}`}>
                       <Mono>{use.host}</Mono> の <Mono>{use.path}</Mono>

@@ -119,7 +119,7 @@ export default function TemplateConfirmPage() {
     <div className="mx-auto max-w-[860px] px-4 py-6 lg:px-6">
       <Link
         href={`/projects/${projectId}/add`}
-        className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+        className="mb-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         テンプレートを選び直す
@@ -129,25 +129,25 @@ export default function TemplateConfirmPage() {
         <TemplateProgress projectId={projectId} template={detail} applyId={applyId} />
       ) : (
         <>
-          <h1 className="text-[22px] leading-tight font-semibold tracking-tight">{detail.name} を追加します</h1>
-          <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
+          <h1 className="text-[22px] leading-tight font-semibold">{detail.name} を追加します</h1>
+          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground">
             {detail.description} このまま追加できます。あとから大きさや環境変数は変えられます。
           </p>
 
           <div className="mt-5 space-y-4">
             {detail.needs_name && (
               <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-                <h2 className="mb-2 text-[13.5px] font-semibold tracking-tight">公開 URL</h2>
+                <h2 className="mb-2 text-[13.5px] font-semibold">公開 URL</h2>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[12px] text-muted-foreground">{scheme}://</span>
+                  <span className="font-mono text-[13px] text-muted-foreground">{scheme}://</span>
                   <input
                     aria-label="公開 URL の名前"
                     value={hostName}
                     spellCheck={false}
                     onChange={(event) => setNameInput(event.target.value.trim().toLowerCase())}
-                    className={cn(inputClass, 'max-w-[220px] font-mono text-[12.5px]')}
+                    className={cn(inputClass, 'max-w-[220px] font-mono text-[13.5px]')}
                   />
-                  <span className="font-mono text-[12px] text-muted-foreground">{suffix}</span>
+                  <span className="font-mono text-[13px] text-muted-foreground">{suffix}</span>
                   <Button
                     variant="ghost"
                     size="xs"
@@ -160,17 +160,17 @@ export default function TemplateConfirmPage() {
                     別の名前にする
                   </Button>
                 </div>
-                {nameError && <p className="mt-1.5 text-[12px] text-danger">{nameError}</p>}
+                {nameError && <p className="mt-1.5 text-[13px] text-danger">{nameError}</p>}
               </section>
             )}
 
             <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <h2 className="mb-3 text-[13.5px] font-semibold tracking-tight">{detail.name} の質問</h2>
+              <h2 className="mb-3 text-[13.5px] font-semibold">{detail.name} の質問</h2>
               <div className="space-y-3.5">
                 {detail.variables.map((variable) => (
                   <Field key={variable.name} label={variable.label} htmlFor={`var-${variable.name}`} error={touched ? variableError(variable) : ''}>
                     {variable.type === 'boolean' ? (
-                      <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                      <label className="flex items-center gap-2 text-[13.5px] text-muted-foreground">
                         <Toggle
                           checked={valueOf(variable) === 'true'}
                           onChange={(checked) => setValues((prev) => ({ ...prev, [variable.name]: String(checked) }))}
@@ -201,7 +201,7 @@ export default function TemplateConfirmPage() {
                                 aria-pressed={Boolean(own[variable.name]) === mine}
                                 onClick={() => setOwn((prev) => ({ ...prev, [variable.name]: mine }))}
                                 className={cn(
-                                  'h-7 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors',
+                                  'h-7 rounded-lg border px-2.5 text-[13.5px] font-medium transition-colors',
                                   Boolean(own[variable.name]) === mine ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-muted-foreground',
                                 )}
                               >
@@ -211,7 +211,7 @@ export default function TemplateConfirmPage() {
                           </div>
                         )}
                         {generatedOf(variable) ? (
-                          <p className="text-[11.5px] text-muted-foreground">追加が終わった画面で、作ったパスワードを確かめられます。</p>
+                          <p className="text-[12.5px] text-muted-foreground">追加が終わった画面で、作ったパスワードを確かめられます。</p>
                         ) : (
                           <input
                             id={`var-${variable.name}`}
@@ -238,19 +238,19 @@ export default function TemplateConfirmPage() {
             </section>
 
             <details className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <summary className="cursor-pointer text-[13.5px] font-semibold tracking-tight">詳しい設定（大きさ・ボリューム）</summary>
+              <summary className="cursor-pointer text-[13.5px] font-semibold">詳しい設定（大きさ・ボリューム）</summary>
               <div className="mt-3 space-y-3">
                 {detail.workloads.map((workload) => {
                   const size = sizes[workload.name]
                   return (
                     <div key={workload.name} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-inset px-3 py-2">
                       <Mono className="font-medium">{workload.name}</Mono>
-                      <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                      <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                         {size && formatSize(size.cpu, size.memory_mb)}
                         <Select
                           aria-label={`${workload.name} の大きさ`}
                           value={`${size?.cpu}/${size?.memory_mb}`}
-                          className="w-[184px] [&_select]:h-7 [&_select]:text-[12px]"
+                          className="w-[184px] [&_select]:h-7 [&_select]:text-[13px]"
                           onChange={(event) => {
                             const [cpu, memory_mb] = event.target.value.split('/').map(Number)
                             setSizes((prev) => ({ ...prev, [workload.name]: { cpu, memory_mb } }))
@@ -260,8 +260,6 @@ export default function TemplateConfirmPage() {
                             [0.25, 256],
                             [0.5, 512],
                             [1, 1024],
-                            [1, 2048],
-                            [2, 4096],
                           ].map(([cpu, memory]) => (
                             <option key={`${cpu}/${memory}`} value={`${cpu}/${memory}`}>
                               {cpu} コア / {memory} MB
@@ -289,7 +287,7 @@ export default function TemplateConfirmPage() {
             </details>
 
             <section>
-              <h2 className="mb-2 text-[13.5px] font-semibold tracking-tight">作るもの</h2>
+              <h2 className="mb-2 text-[13.5px] font-semibold">作るもの</h2>
               <TableWrap>
                 <table>
                   <thead>
@@ -301,19 +299,19 @@ export default function TemplateConfirmPage() {
                   <tbody>
                     {detail.workloads.map((width) => (
                       <tr key={`wl-${width.name}`} className="border-t border-line">
-                        <Td className="text-[12.5px]">ワークロード</Td>
+                        <Td className="text-[13.5px]">ワークロード</Td>
                         <Td>
                           <Mono className="font-medium">{width.name}</Mono>
-                          {width.database && <span className="ml-2 rounded-md bg-subtle px-1.5 py-px text-[10.5px] text-muted-foreground">データベース</span>}
+                          {width.database && <span className="ml-2 rounded-md bg-subtle px-1.5 py-px text-[11.5px] text-muted-foreground">データベース</span>}
                         </Td>
                       </tr>
                     ))}
                     {detail.volumes.map((value) => (
                       <tr key={`vol-${value.name}`} className="border-t border-line">
-                        <Td className="text-[12.5px]">ボリューム</Td>
+                        <Td className="text-[13.5px]">ボリューム</Td>
                         <Td>
                           <Mono className="font-medium">{value.name}</Mono>
-                          <span className="ml-2 text-[11.5px] text-muted-foreground tnum">{volumeSizes[value.name] ?? value.size_mb} MB</span>
+                          <span className="ml-2 text-[12.5px] text-muted-foreground tnum">{volumeSizes[value.name] ?? value.size_mb} MB</span>
                         </Td>
                       </tr>
                     ))}
@@ -322,10 +320,10 @@ export default function TemplateConfirmPage() {
                       .slice(0, 1)
                       .map((width) => (
                         <tr key={`route-${width.name}`} className="border-t border-line">
-                          <Td className="text-[12.5px]">公開 URL</Td>
+                          <Td className="text-[13.5px]">公開 URL</Td>
                           <Td>
                             <Mono className="font-medium">{hostName + suffix}</Mono>
-                            <span className="ml-2 text-[11.5px] text-muted-foreground">→ {width.name}</span>
+                            <span className="ml-2 text-[12.5px] text-muted-foreground">→ {width.name}</span>
                           </Td>
                         </tr>
                       ))}
@@ -336,13 +334,13 @@ export default function TemplateConfirmPage() {
           </div>
 
           {failure && (
-            <p role="alert" className="mt-4 text-[12.5px] text-danger">
+            <p role="alert" className="mt-4 text-[13.5px] text-danger">
               {failure}
             </p>
           )}
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <Link href={`/projects/${projectId}/add`} className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground">
+            <Link href={`/projects/${projectId}/add`} className="text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
               戻る
             </Link>
             <Button variant="primary" size="lg" disabled={submitting} onClick={() => void submit()}>
@@ -399,8 +397,8 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
       <div className="rounded-card border border-line bg-surface p-5 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-[20px] font-semibold tracking-tight">{failed ? '途中で止まりました' : 'プロビジョニングしています'}</h1>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">
+            <h1 className="text-[20px] font-semibold">{failed ? '途中で止まりました' : 'プロビジョニングしています'}</h1>
+            <p className="mt-1 text-[13.5px] text-muted-foreground">
               {failed ? apply.error || '理由は分かりません。' : '受け付けられるようになるまで、少し時間がかかります。'}
             </p>
           </div>
@@ -414,7 +412,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
         </div>
         <ul className="mt-4 space-y-1">
           {steps.map((step) => (
-            <li key={step.kind + step.name} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-2.5 py-1.5 text-[12.5px]">
+            <li key={step.kind + step.name} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-2.5 py-1.5 text-[13.5px]">
               {step.status === 'done' ? (
                 <Check className="size-3.5 text-success" aria-hidden />
               ) : step.status === 'running' && !failed ? (
@@ -423,18 +421,18 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
                 <span className="size-3.5 rounded-full border border-line-strong" aria-hidden />
               )}
               <span className="flex-1">{STEP_TEXT[step.kind].text(step.name)}</span>
-              <span className="text-[11.5px] text-muted-foreground">
+              <span className="text-[12.5px] text-muted-foreground">
                 {step.status === 'done' ? '終わりました' : step.status === 'failed' ? '失敗しました' : step.status === 'running' && !failed ? '実行中' : '待っています'}
               </span>
             </li>
           ))}
         </ul>
         {failed ? (
-          <p className="mt-4 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-[13.5px] leading-relaxed text-muted-foreground">
             できたものは残っています。<Link href={base + '/workloads'} className="text-accent underline">ワークロードの一覧</Link>で確かめてください。
           </p>
         ) : (
-          <p className="mt-4 text-[11.5px] text-muted-foreground">この画面を閉じても、準備は続きます。うまく進まないときは、ワークロードのログを確かめてください。</p>
+          <p className="mt-4 text-[12.5px] text-muted-foreground">この画面を閉じても、準備は続きます。うまく進まないときは、ワークロードのログを確かめてください。</p>
         )}
       </div>
     )
@@ -447,19 +445,19 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
   return (
     <div className="space-y-4">
       <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
-        <h1 className="flex items-center gap-2 text-[20px] font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-[20px] font-semibold">
           <Check className="size-5 text-success" aria-hidden />
           追加が終わりました
         </h1>
-        <p className="mt-1 text-[12.5px] text-muted-foreground">{template.name} を用意しました。すぐに使い始められます。</p>
+        <p className="mt-1 text-[13.5px] text-muted-foreground">{template.name} を用意しました。すぐに使い始められます。</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         {url && (
           <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-            <p className="text-[11.5px] text-muted-foreground">公開 URL</p>
+            <p className="text-[12.5px] text-muted-foreground">公開 URL</p>
             <div className="mt-1.5 flex items-center gap-1.5">
-              <a href={url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-accent hover:underline">
+              <a href={url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-[13.5px] text-accent hover:underline">
                 {url}
               </a>
               <CopyButton value={url} />
@@ -468,7 +466,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
         )}
         {addresses.map((service) => (
           <div key={service.workload_id + service.name} className="rounded-card border border-line bg-surface p-4 shadow-card">
-            <p className="text-[11.5px] text-muted-foreground">内部の接続先({service.workload_name})</p>
+            <p className="text-[12.5px] text-muted-foreground">内部の接続先({service.workload_name})</p>
             <div className="mt-1.5 flex items-center gap-1.5">
               <Mono className="min-w-0 flex-1 truncate">{service.address}</Mono>
               <CopyButton value={service.address} />
@@ -480,7 +478,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
       {passwords.length > 0 && (
         <div className="rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] font-medium">パスワード</p>
+            <p className="text-[14px] font-medium">パスワード</p>
             <Button variant="ghost" size="xs" onClick={() => setShowPasswords((value) => !value)}>
               {showPasswords ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
               {showPasswords ? '隠す' : '見る'}
@@ -489,7 +487,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
           <ul className="mt-2 space-y-1.5">
             {passwords.map((variable) => (
               <li key={variable.name} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-2.5 py-1.5">
-                <span className="shrink-0 text-[12px] text-muted-foreground">{variable.label}</span>
+                <span className="shrink-0 text-[13px] text-muted-foreground">{variable.label}</span>
                 <Mono className="min-w-0 flex-1 truncate">{showPasswords ? applied?.values[variable.name] : '••••••••••••'}</Mono>
                 {showPasswords && <CopyButton value={applied?.values[variable.name] ?? ''} />}
               </li>
@@ -498,7 +496,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
         </div>
       )}
 
-      {applied?.notes && <p className="text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground">{applied.notes}</p>}
+      {applied?.notes && <p className="text-[13.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground">{applied.notes}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`${base}/workloads`} className={buttonClass('primary', 'md')}>

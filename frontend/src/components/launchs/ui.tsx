@@ -52,7 +52,7 @@ export function StatusMark({
     return (
       <span
         className={cn(
-          'inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap',
+          'inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[12.5px] leading-none font-medium whitespace-nowrap',
           meta.soft,
           meta.color,
           className,
@@ -64,7 +64,7 @@ export function StatusMark({
     )
   }
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-[12px] leading-none font-medium whitespace-nowrap', meta.color, className)}>
+    <span className={cn('inline-flex items-center gap-1.5 text-[13px] leading-none font-medium whitespace-nowrap', meta.color, className)}>
       <StatusGlyph status={status} />
       {text}
     </span>
@@ -93,7 +93,7 @@ export function Spinner({ className }: { className?: string }) {
 
 export function LoadingBlock({ label = '読み込んでいます...', className }: { label?: string; className?: string }) {
   return (
-    <div role="status" className={cn('flex items-center justify-center gap-2.5 rounded-card border border-dashed border-line bg-inset px-4 py-10 text-[13px] text-muted-foreground', className)}>
+    <div role="status" className={cn('flex items-center justify-center gap-2.5 rounded-card border border-dashed border-line bg-inset px-4 py-10 text-[14px] text-muted-foreground', className)}>
       <Spinner />
       {label}
     </div>
@@ -112,12 +112,12 @@ export function ErrorBlock({
   return (
     <div role="alert" className={cn('flex flex-col items-center gap-2 rounded-card border border-danger-border bg-danger-soft/60 px-4 py-8 text-center', className)}>
       <p className="text-[13.5px] font-semibold text-foreground">読み込めませんでした。</p>
-      <p className="max-w-sm text-[12.5px] leading-relaxed text-muted-foreground text-pretty">{reason}</p>
+      <p className="max-w-sm text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{reason}</p>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[12.5px] font-medium hover:bg-subtle"
+          className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13.5px] font-medium hover:bg-subtle"
         >
           <RotateCw className="size-3.5" aria-hidden />
           もう一度読む
@@ -132,7 +132,7 @@ export function ErrorBlock({
 export function FieldError({ children, className }: { children?: ReactNode; className?: string }) {
   if (!children) return null
   return (
-    <p role="alert" className={cn('mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-danger', className)}>
+    <p role="alert" className={cn('mt-1.5 flex items-start gap-1.5 text-[13px] leading-snug text-danger', className)}>
       <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
       <span>{children}</span>
     </p>
@@ -141,7 +141,7 @@ export function FieldError({ children, className }: { children?: ReactNode; clas
 
 export function FieldHint({ children, className }: { children?: ReactNode; className?: string }) {
   if (!children) return null
-  return <p className={cn('mt-1.5 text-[12px] leading-snug text-muted-foreground', className)}>{children}</p>
+  return <p className={cn('mt-1.5 text-[13px] leading-snug text-muted-foreground', className)}>{children}</p>
 }
 
 /* ----------------------------- 帯・箱 ----------------------------- */
@@ -180,7 +180,7 @@ export function Callout({
   }
   const Icon = iconMap[tone]
   return (
-    <div className={cn('flex gap-2.5 rounded-xl border px-3 py-2.5 text-[12.5px] leading-relaxed', map[tone], className)}>
+    <div className={cn('flex gap-2.5 rounded-xl border px-3 py-2.5 text-[13.5px] leading-relaxed', map[tone], className)}>
       <Icon className={cn('mt-0.5 size-4 shrink-0', iconColor[tone])} aria-hidden />
       <div className="min-w-0 flex-1">
         {title && <p className="font-semibold text-foreground">{title}</p>}
@@ -216,8 +216,8 @@ export function CardHeader({
       <div className="flex min-w-0 items-start gap-2.5">
         {icon && <span className="mt-0.5 text-muted-foreground">{icon}</span>}
         <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold tracking-tight">{title}</h2>
-          {description && <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
+          <h2 className="text-[14px] font-semibold">{title}</h2>
+          {description && <p className="mt-0.5 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
@@ -228,7 +228,7 @@ export function CardHeader({
 export function SectionTitle({ children, className, aside }: { children: ReactNode; className?: string; aside?: ReactNode }) {
   return (
     <div className={cn('flex items-center justify-between gap-3', className)}>
-      <h3 className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">{children}</h3>
+      <h3 className="text-[12.5px] font-semibold text-muted-foreground">{children}</h3>
       {aside}
     </div>
   )
@@ -250,8 +250,8 @@ export function EmptyState({
   return (
     <div className={cn('flex flex-col items-center gap-2 rounded-card border border-dashed border-line-strong/80 bg-inset px-6 py-10 text-center', className)}>
       {icon && <div className="mb-1 grid size-10 place-items-center rounded-xl border border-line bg-surface text-muted-foreground shadow-card">{icon}</div>}
-      <p className="text-[14px] font-semibold tracking-tight text-foreground text-balance">{title}</p>
-      {description && <p className="max-w-md text-[12.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
+      <p className="text-[14px] font-semibold text-foreground text-balance">{title}</p>
+      {description && <p className="max-w-md text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   )
@@ -277,7 +277,7 @@ export function PageHeader({
   return (
     <div className="mb-5">
       {back && (
-        <Link href={back.href} className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-muted-foreground hover:text-foreground">
+        <Link href={back.href} className="mb-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-3.5" aria-hidden />
           {back.label}
         </Link>
@@ -285,8 +285,8 @@ export function PageHeader({
       {eyebrow && <div className="mb-1.5">{eyebrow}</div>}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-balance">{title}</h1>
-          {description && <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
+          <h1 className="text-[22px] leading-tight font-semibold text-balance">{title}</h1>
+          {description && <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {terms}
@@ -311,7 +311,7 @@ export function Th({ children, className, ...props }: React.ThHTMLAttributes<HTM
   return (
     <th
       scope="col"
-      className={cn('px-3 py-2 text-left text-[11.5px] font-medium whitespace-nowrap text-muted-foreground', className)}
+      className={cn('px-3 py-2 text-left text-[12.5px] font-medium whitespace-nowrap text-muted-foreground', className)}
       {...props}
     >
       {children}
@@ -321,7 +321,7 @@ export function Th({ children, className, ...props }: React.ThHTMLAttributes<HTM
 
 export function Td({ children, className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={cn('px-3 py-2.5 align-middle text-[13px]', className)} {...props}>
+    <td className={cn('px-3 py-2.5 align-middle text-[14px]', className)} {...props}>
       {children}
     </td>
   )
@@ -330,7 +330,7 @@ export function Td({ children, className, ...props }: React.TdHTMLAttributes<HTM
 /* ----------------------------- 小さな部品 ----------------------------- */
 
 export function Mono({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('font-mono text-[12px] tracking-tight', className)}>{children}</span>
+  return <span className={cn('font-mono text-[13px]', className)}>{children}</span>
 }
 
 export function Dot({ className }: { className?: string }) {
@@ -339,7 +339,7 @@ export function Dot({ className }: { className?: string }) {
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-surface px-1 font-mono text-[10.5px] text-muted-foreground shadow-[0_1px_0_var(--border)]">
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-surface px-1 font-mono text-[11.5px] text-muted-foreground shadow-[0_1px_0_var(--border)]">
       {children}
     </kbd>
   )
@@ -353,7 +353,7 @@ export function CountBadge({ children, tone = 'neutral' }: { children: ReactNode
     danger: 'bg-danger-soft text-danger',
   }
   return (
-    <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-medium tnum', map[tone])}>
+    <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[12px] leading-none font-medium tnum', map[tone])}>
       {children}
     </span>
   )
@@ -361,10 +361,10 @@ export function CountBadge({ children, tone = 'neutral' }: { children: ReactNode
 
 /** ラベルの付いた入力欄の外枠。見た目と読み上げ名をそろえる。 */
 export const inputClass =
-  'h-[34px] w-full rounded-lg border border-line bg-surface px-2.5 text-[13px] text-foreground placeholder:text-faint shadow-[inset_0_1px_2px_rgba(28,29,36,0.04)] transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:bg-subtle disabled:text-muted-foreground'
+  'h-[34px] w-full rounded-lg border border-line bg-surface px-2.5 text-[14px] text-foreground placeholder:text-faint shadow-[inset_0_1px_2px_rgba(28,29,36,0.04)] transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:bg-subtle disabled:text-muted-foreground'
 
 export const textareaClass =
-  'w-full rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-relaxed text-foreground placeholder:text-faint shadow-[inset_0_1px_2px_rgba(28,29,36,0.04)] transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15'
+  'w-full rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[13px] leading-relaxed text-foreground placeholder:text-faint shadow-[inset_0_1px_2px_rgba(28,29,36,0.04)] transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15'
 
 export const selectClass =
-  'h-[34px] w-full appearance-none rounded-lg border border-line bg-surface pr-8 pl-2.5 text-[13px] text-foreground transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15'
+  'h-[34px] w-full appearance-none rounded-lg border border-line bg-surface pr-8 pl-2.5 text-[14px] text-foreground transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15'

@@ -65,7 +65,7 @@ export function AccessLogTable({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="パスで絞り込む"
             aria-label="パスで絞り込む"
-            className={cn(inputClass, 'h-7 pl-7 text-[12px]')}
+            className={cn(inputClass, 'h-7 pl-7 text-[13px]')}
           />
         </div>
         <Button
@@ -82,7 +82,7 @@ export function AccessLogTable({
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-8 text-center text-[12.5px] text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-8 text-center text-[13.5px] text-muted-foreground">
           条件に合うアクセスはありません。
         </p>
       ) : (
@@ -114,19 +114,19 @@ export function AccessLogTable({
                         open ? 'bg-accent-soft/40' : 'hover:bg-inset/70',
                       )}
                     >
-                      <Td className="text-[12px] text-muted-foreground tnum whitespace-nowrap">{entry.time}</Td>
-                      <Td className="font-mono text-[11.5px] font-medium">{entry.method}</Td>
+                      <Td className="text-[13px] text-muted-foreground tnum whitespace-nowrap">{entry.time}</Td>
+                      <Td className="font-mono text-[12.5px] font-medium">{entry.method}</Td>
                       <Td className="max-w-[240px]">
-                        <span className="block truncate font-mono text-[12px]" title={entry.path}>
+                        <span className="block truncate font-mono text-[13px]" title={entry.path}>
                           {entry.path}
                         </span>
                       </Td>
-                      <Td className={cn('text-right text-[12px] tnum', statusTone(entry.status))}>{entry.status}</Td>
-                      <Td className={cn('text-right text-[12px] tnum', entry.duration_ms > 1000 && 'text-warning')}>
+                      <Td className={cn('text-right text-[13px] tnum', statusTone(entry.status))}>{entry.status}</Td>
+                      <Td className={cn('text-right text-[13px] tnum', entry.duration_ms > 1000 && 'text-warning')}>
                         {entry.duration_ms.toLocaleString('ja-JP')} ms
                       </Td>
-                      {!compact && <Td className="text-right text-[12px] text-muted-foreground tnum">{formatBytes(entry.sent_bytes)}</Td>}
-                      <Td className="font-mono text-[11.5px] text-muted-foreground">
+                      {!compact && <Td className="text-right text-[13px] text-muted-foreground tnum">{formatBytes(entry.sent_bytes)}</Td>}
+                      <Td className="font-mono text-[12.5px] text-muted-foreground">
                         {entry.client_ip ? (showIp ? entry.client_ip : '•••.•••.•••.•••') : '隠しています'}
                       </Td>
                       <Td className="pr-2">
@@ -144,7 +144,7 @@ export function AccessLogTable({
                     {open && (
                       <tr className="border-t border-line bg-inset/70">
                         <td colSpan={compact ? 7 : 8} className="px-3 py-3">
-                          <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-[12px] sm:grid-cols-4">
+                          <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-[13px] sm:grid-cols-4">
                             <Detail label="時刻" value={entry.time} />
                             <Detail label="方法" value={entry.method} mono />
                             <Detail label="ホスト" value={entry.host} mono />
@@ -170,7 +170,7 @@ export function AccessLogTable({
         </TableWrap>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
         <span className="tnum">
           {visible.length.toLocaleString('ja-JP')} / {filtered.length.toLocaleString('ja-JP')} 件
           <Dot />
@@ -193,8 +193,8 @@ function RowGroup({ children }: { children: React.ReactNode }) {
 function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={cn('mt-0.5 truncate text-foreground', mono && 'font-mono text-[11.5px]')} title={value}>
+      <dt className="text-[12px] text-muted-foreground">{label}</dt>
+      <dd className={cn('mt-0.5 truncate text-foreground', mono && 'font-mono text-[12.5px]')} title={value}>
         {value}
       </dd>
     </div>

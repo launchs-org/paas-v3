@@ -65,7 +65,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <header className="flex h-12 items-center px-4 lg:px-6">
-        <Link href="/" className="inline-flex items-center gap-2 text-[14px] font-semibold tracking-tight">
+        <Link href="/" className="inline-flex items-center gap-2 text-[14px] font-semibold">
           <LaunchsMark />
           launchs
         </Link>
@@ -74,8 +74,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-12 sm:items-center sm:pt-0">
         <div className="w-full max-w-[380px]">
           <div className="mb-5 text-center">
-            <h1 className="text-[20px] font-semibold tracking-tight">{isSignup ? 'アカウントを登録する' : 'おかえりなさい'}</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
+            <h1 className="text-[20px] font-semibold">{isSignup ? 'アカウントを登録する' : 'おかえりなさい'}</h1>
+            <p className="mt-1 text-[14px] text-muted-foreground">
               {isSignup ? '招待コードをお持ちの方が登録できます。' : 'ユーザー名とパスワードでログインします。'}
             </p>
           </div>
@@ -129,7 +129,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
                     value={invite}
                     spellCheck={false}
                     onChange={(event) => setInvite(event.target.value)}
-                    className={cn(inputClass, 'font-mono text-[12.5px]', touched && inviteError && 'border-danger')}
+                    className={cn(inputClass, 'font-mono text-[13.5px]', touched && inviteError && 'border-danger')}
                   />
                 </Field>
               )}
@@ -147,7 +147,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
             </form>
           </div>
 
-          <p className="mt-4 text-center text-[12.5px] text-muted-foreground">
+          <p className="mt-4 text-center text-[13.5px] text-muted-foreground">
             {isSignup ? (
               <>
                 登録済みの方は{' '}

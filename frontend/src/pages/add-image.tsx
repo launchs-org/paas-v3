@@ -81,7 +81,7 @@ export default function AddImagePage() {
     <div className="mx-auto max-w-[760px] px-4 py-6 lg:px-6">
       <Link
         href={`/projects/${projectId}/add`}
-        className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+        className="mb-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         追加の最初に戻る
@@ -107,7 +107,7 @@ export default function AddImagePage() {
                 spellCheck={false}
                 placeholder="例: redis"
                 onChange={(event) => setName(event.target.value)}
-                className={cn(inputClass, 'font-mono text-[12.5px]')}
+                className={cn(inputClass, 'font-mono text-[13.5px]')}
               />
             </Field>
             <Field label="イメージの名前" htmlFor="img-image" error={touched ? imageError : ''} hint="Docker Hub などの名前をそのまま入れます。">
@@ -117,7 +117,7 @@ export default function AddImagePage() {
                 spellCheck={false}
                 placeholder="例: redis:7.4"
                 onChange={(event) => setImage(event.target.value)}
-                className={cn(inputClass, 'font-mono text-[12.5px]')}
+                className={cn(inputClass, 'font-mono text-[13.5px]')}
               />
             </Field>
           </div>
@@ -140,34 +140,34 @@ export default function AddImagePage() {
               />
             </Field>
             <div className="flex flex-col justify-center gap-2 rounded-xl border border-line bg-inset px-3 py-2.5">
-              <label className="flex items-center gap-2.5 text-[12.5px] font-medium">
+              <label className="flex items-center gap-2.5 text-[13.5px] font-medium">
                 <Toggle checked={publish} onChange={setPublish} label="外に公開する" />
                 外に公開する
               </label>
               {publishes && (
                 <div>
-                  <p className="mb-1.5 text-[11.5px] leading-relaxed text-muted-foreground">URL は自動で決まります。好きな名前の URL も足せます(任意)。</p>
+                  <p className="mb-1.5 text-[12.5px] leading-relaxed text-muted-foreground">URL は自動で決まります。好きな名前の URL も足せます(任意)。</p>
                   <div className="flex items-center gap-1.5">
-                    <span className="shrink-0 font-mono text-[11.5px] text-muted-foreground">{scheme}://</span>
+                    <span className="shrink-0 font-mono text-[12.5px] text-muted-foreground">{scheme}://</span>
                     <input
                       aria-label="好きな名前の URL"
                       value={hostName}
                       spellCheck={false}
                       placeholder="好きな名前"
                       onChange={(event) => setHostName(event.target.value.toLowerCase())}
-                      className={cn(inputClass, 'h-8 min-w-0 font-mono text-[12px]')}
+                      className={cn(inputClass, 'h-8 min-w-0 font-mono text-[13px]')}
                     />
                   </div>
-                  <p className="mt-1 truncate font-mono text-[11.5px] text-muted-foreground">{suffix}</p>
-                  {hostError && <p className="mt-1.5 text-[12px] text-danger">{hostError}</p>}
+                  <p className="mt-1 truncate font-mono text-[12.5px] text-muted-foreground">{suffix}</p>
+                  {hostError && <p className="mt-1.5 text-[13px] text-danger">{hostError}</p>}
                 </div>
               )}
-              {publish && !publishes && <p className="text-[11.5px] text-muted-foreground">公開するには、ポートを入れてください。</p>}
+              {publish && !publishes && <p className="text-[12.5px] text-muted-foreground">公開するには、ポートを入れてください。</p>}
             </div>
           </div>
 
           <div>
-            <p className="mb-2 text-[12.5px] font-medium">
+            <p className="mb-2 text-[13.5px] font-medium">
               <TermLink term="大きさ">大きさ</TermLink>
             </p>
             <SizePicker
@@ -180,7 +180,7 @@ export default function AddImagePage() {
           </div>
 
           <div>
-            <p className="mb-2 text-[12.5px] font-medium">
+            <p className="mb-2 text-[13.5px] font-medium">
               <TermLink term="環境変数">環境変数</TermLink>
             </p>
             <div className="space-y-1.5">
@@ -192,7 +192,7 @@ export default function AddImagePage() {
                     spellCheck={false}
                     placeholder="名前（例: REDIS_PASSWORD）"
                     onChange={(event) => setEnvs((prev) => prev.map((item, indexItem) => (indexItem === index ? { ...env, name: event.target.value } : item)))}
-                    className={cn(inputClass, 'font-mono text-[12px]', env.name !== '' && !ENV_NAME.test(env.name.trim()) && 'border-danger')}
+                    className={cn(inputClass, 'font-mono text-[13px]', env.name !== '' && !ENV_NAME.test(env.name.trim()) && 'border-danger')}
                   />
                   <input
                     aria-label={`環境変数の値 ${index + 1}`}
@@ -200,7 +200,7 @@ export default function AddImagePage() {
                     spellCheck={false}
                     placeholder="値"
                     onChange={(event) => setEnvs((prev) => prev.map((item, indexItem) => (indexItem === index ? { ...env, value: event.target.value } : item)))}
-                    className={cn(inputClass, 'font-mono text-[12px]')}
+                    className={cn(inputClass, 'font-mono text-[13px]')}
                   />
                   <button
                     type="button"
@@ -230,7 +230,7 @@ export default function AddImagePage() {
         </Card>
 
         {failure && (
-          <p role="alert" className="mt-3 text-[12.5px] text-danger">
+          <p role="alert" className="mt-3 text-[13.5px] text-danger">
             {created ? 'ワークロードは作れましたが、公開 URL を作れませんでした。' : ''}
             {failure}
           </p>
@@ -239,7 +239,7 @@ export default function AddImagePage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <Link
             href={`/projects/${projectId}/add`}
-            className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
+            className="text-[13.5px] font-medium text-muted-foreground hover:text-foreground"
           >
             戻る
           </Link>

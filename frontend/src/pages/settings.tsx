@@ -23,7 +23,7 @@ export default function ProjectSettingsPage() {
 
   if (!project) {
     return (
-      <p role="status" className="py-16 text-center text-[13px] text-muted-foreground">
+      <p role="status" className="py-16 text-center text-[14px] text-muted-foreground">
         {loadError ? errorText(loadError) : '読み込んでいます...'}
       </p>
     )
@@ -96,7 +96,7 @@ export default function ProjectSettingsPage() {
               </div>
             </Field>
             {saved && (
-              <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-success" role="status">
+              <p className="mt-2 flex items-center gap-1.5 text-[13.5px] text-success" role="status">
                 名前を変えました。（{savedName}）
               </p>
             )}
@@ -118,7 +118,7 @@ export default function ProjectSettingsPage() {
               {deleting ? '削除しています' : 'プロジェクトを削除する'}
             </Button>
             {deleting && (
-              <span className="text-[12.5px] text-muted-foreground">削除が終わると、プロジェクトの一覧へ戻ります。</span>
+              <span className="text-[13.5px] text-muted-foreground">削除が終わると、プロジェクトの一覧へ戻ります。</span>
             )}
           </div>
         </Card>

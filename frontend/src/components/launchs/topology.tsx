@@ -205,7 +205,7 @@ function RouteCard({
   onSelect: () => void
 }) {
   const { route, rect, status } = node
-  const label = status === 'running' ? '稼働中' : '準備中'
+  const label = status === 'running' ? '稼働中' : status === 'deleting' ? '削除中' : '準備中'
   const links = [
     { key: 'primary', url: route.url, host: route.host },
     ...(route.alias && route.alias_url ? [{ key: 'alias', url: route.alias_url, host: route.alias }] : []),
@@ -250,7 +250,7 @@ function RouteCard({
         ))}
       </span>
       <span className="pointer-events-none mt-auto flex items-center">
-        <GraphStatus status={status === 'running' ? 'running' : 'preparing'} label={label} />
+        <GraphStatus status={status} label={label} />
       </span>
     </div>
   )
@@ -318,7 +318,7 @@ function VolumeCard({
   onSelect: () => void
 }) {
   const { volume, rect, status } = node
-  const label = status === 'ready' ? '利用可能' : '準備中'
+  const label = status === 'ready' ? '利用可能' : status === 'deleting' ? '削除中' : '準備中'
   return (
     <button
       type="button"
@@ -343,7 +343,7 @@ function VolumeCard({
         </span>
       </span>
       <span className="mt-auto flex items-center">
-        <GraphStatus status={status === 'ready' ? 'running' : 'preparing'} label={label} />
+        <GraphStatus status={status === 'ready' ? 'running' : status} label={label} />
       </span>
     </button>
   )
@@ -572,9 +572,8 @@ export function Topology({
     const width = el.clientWidth
     const height = el.clientHeight
     if (!width || !height || layout.width === 0 || layout.height === 0) return
-    const wide = window.matchMedia('(min-width: 768px)').matches
     const leftInset = 28
-    const rightInset = panelOpen && wide ? panelW + 16 : 28
+    const rightInset = 28
     const topInset = 60
     const bottomInset = 52
     const availW = Math.max(140, width - leftInset - rightInset)
@@ -585,7 +584,7 @@ export function Topology({
       x: leftInset + Math.max(0, (availW - layout.width * key) / 2),
       y: topInset + Math.max(0, (availH - layout.height * key) / 2),
     })
-  }, [layout.width, layout.height, panelOpen, panelW])
+  }, [layout.width, layout.height])
 
   useEffect(() => {
     touchedRef.current = false
@@ -601,6 +600,18 @@ export function Topology({
     observer.observe(el)
     return () => observer.disconnect()
   }, [fit])
+
+  // パネルを開いても拡大率は変えない。選んだカードがパネルに隠れるときだけ、横にずらす。
+  useEffect(() => {
+    const el = frameRef.current
+    const rect = selectedKey ? layout.rects[selectedKey] : undefined
+    if (!el || !rect || !window.matchMedia('(min-width: 768px)').matches) return
+    const visibleRight = el.clientWidth - panelW - 16
+    setView((value) => {
+      const right = value.x + (rect.x + rect.w) * value.k
+      return right > visibleRight ? { ...value, x: value.x - (right - visibleRight) } : value
+    })
+  }, [selectedKey, panelW, layout.rects])
 
   const zoomAt = useCallback((clientX: number, clientY: number, factor: number) => {
     const el = frameRef.current
@@ -941,7 +952,7 @@ export function Topology({
   )
 
   return (
-    <div className="flex h-[calc(100dvh-88px)] min-h-[560px] flex-col gap-2 p-2 sm:p-3">
+    <div className="relative flex h-[calc(100dvh-88px)] min-h-[560px] flex-col gap-2 p-2 sm:p-3">
       {/* 題と追加 */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-1">
         <h1 className="text-[15px] font-semibold tracking-tight text-foreground">構成図</h1>
@@ -1137,7 +1148,7 @@ export function Topology({
                     {routes.map((route) => {
                       const node = layout.routes.find((item) => item.route.name === route.name)
                       if (!node) return null
-                      const label = node.status === 'running' ? '稼働中' : '準備中'
+                      const label = node.status === 'running' ? '稼働中' : node.status === 'deleting' ? '削除中' : '準備中'
                       return (
                         <li key={route.name} className="rounded-[14px] border border-line bg-surface shadow-card">
                           <button
@@ -1155,7 +1166,7 @@ export function Topology({
                               </span>
                               <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
                                 <span>パス {route.paths.length} 件</span>
-                                <GraphStatus status={node.status === 'running' ? 'running' : 'preparing'} label={label} />
+                                <GraphStatus status={node.status} label={label} />
                               </span>
                             </span>
                           </button>
@@ -1299,7 +1310,7 @@ export function Topology({
                     {volumes.map((volume) => {
                       const node = layout.volumes.find((item) => item.volume.id === volume.id)
                       if (!node) return null
-                      const label = node.status === 'ready' ? '利用可能' : '準備中'
+                      const label = node.status === 'ready' ? '利用可能' : node.status === 'deleting' ? '削除中' : '準備中'
                       return (
                         <li key={volume.id} className="rounded-[14px] border border-line bg-surface shadow-card">
                           <button
@@ -1317,7 +1328,7 @@ export function Topology({
                                 <span>
                                   {volume.size_mb.toLocaleString('ja-JP')} MB・{volume.shared ? '共有' : '専用'}
                                 </span>
-                                <GraphStatus status={node.status === 'ready' ? 'running' : 'preparing'} label={label} />
+                                <GraphStatus status={node.status === 'ready' ? 'running' : node.status} label={label} />
                               </span>
                             </span>
                           </button>
@@ -1368,13 +1379,15 @@ export function Topology({
             )}
           </div>
 
+        </div>
+
           {/* 右のパネル(広い画面では図に重ねる。狭い画面では全面) */}
           {panelOpen && (
             <aside
               data-panel
               aria-label={panelLabel}
               style={{ '--panel-w': `${panelW}px` } as React.CSSProperties}
-              className="ls-panel-in fixed inset-0 z-[70] flex flex-col overflow-hidden bg-surface md:absolute md:inset-0 md:z-30 md:left-auto md:w-[var(--panel-w)] md:rounded-[14px] md:border md:border-line md:shadow-float"
+              className="ls-panel-in fixed inset-0 z-[70] flex flex-col overflow-hidden bg-surface md:absolute md:inset-auto md:top-2 md:right-2 md:bottom-2 md:z-30 md:w-[var(--panel-w)] md:rounded-[14px] md:border md:border-line md:shadow-float"
             >
               <div
                 role="separator"
@@ -1428,7 +1441,6 @@ export function Topology({
               )}
             </aside>
           )}
-        </div>
 
       {/* 追加の窓 */}
       <NewVolumeDialog

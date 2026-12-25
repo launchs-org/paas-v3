@@ -31,7 +31,7 @@ const SCHEDULE_KINDS: { value: ScheduleKind; label: string }[] = [
 function RunStateMark({ state }: { state: RunState }) {
   if (state === 'succeeded') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-success">
+      <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-success">
         <Check className="size-3.5" aria-hidden />
         成功しました
       </span>
@@ -39,7 +39,7 @@ function RunStateMark({ state }: { state: RunState }) {
   }
   if (state === 'failed') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-danger">
+      <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-danger">
         <TriangleAlert className="size-3.5" aria-hidden />
         失敗しました
       </span>
@@ -47,14 +47,14 @@ function RunStateMark({ state }: { state: RunState }) {
   }
   if (state === 'running' || state === 'starting' || state === 'queued') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent">
+      <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-accent">
         {state === 'running' ? <LoaderCircle className="size-3.5 ls-spin" aria-hidden /> : <Square className="size-3 text-accent" aria-hidden />}
         {state === 'running' ? '実行中' : state === 'starting' ? '起動しています' : '待っています'}
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-muted-foreground">
       <Square className="size-2.5 fill-current" aria-hidden />
       {state === 'skipped' ? '飛ばしました' : '止めました'}
     </span>
@@ -76,7 +76,7 @@ function jobStateOf(job: JobDef, runs: JobRun[]): JobState {
 function JobStateMark({ state }: { state: JobState }) {
   if (state === 'running') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-accent">
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent">
         <LoaderCircle className="size-3.5 ls-spin" aria-hidden />
         実行中
       </span>
@@ -84,7 +84,7 @@ function JobStateMark({ state }: { state: JobState }) {
   }
   if (state === 'failed') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-danger">
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-danger">
         <TriangleAlert className="size-3.5" aria-hidden />
         失敗した
       </span>
@@ -92,14 +92,14 @@ function JobStateMark({ state }: { state: JobState }) {
   }
   if (state === 'blocked') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-warning">
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-warning">
         <TriangleAlert className="size-3.5" aria-hidden />
         動かせない
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-success">
+    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success">
       <span className="inline-block size-1.5 rounded-full bg-success" aria-hidden />
       実行可能
     </span>
@@ -144,10 +144,10 @@ function RunLogConsole({ run, projectId }: { run: JobRun; projectId: string }) {
           <span className="size-2.5 rounded-full bg-terminal-muted/40" />
           <span className="size-2.5 rounded-full bg-terminal-muted/40" />
         </span>
-        <span className="ml-1 truncate text-[11.5px] text-terminal-muted">
+        <span className="ml-1 truncate text-[12.5px] text-terminal-muted">
           {run.job_name} — {run.spec_name}
         </span>
-        <span className={cn('ml-auto inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium', tone)}>
+        <span className={cn('ml-auto inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium', tone)}>
           {live && <span className="inline-block size-1.5 animate-pulse rounded-full bg-current" aria-hidden />}
           {label}
         </span>
@@ -158,7 +158,7 @@ function RunLogConsole({ run, projectId }: { run: JobRun; projectId: string }) {
         role="log"
         tabIndex={0}
         aria-label={`${run.job_name} のログ`}
-        className="scroll-thin max-h-[58dvh] min-h-[300px] overflow-auto py-3 text-[12.5px] leading-[1.8] text-terminal-fg"
+        className="scroll-thin max-h-[58dvh] min-h-[300px] overflow-auto py-3 text-[13.5px] leading-[1.8] text-terminal-fg"
       >
         <div className="w-max min-w-full">
           {lines.map((line, index) => {
@@ -195,7 +195,7 @@ function RunLogConsole({ run, projectId }: { run: JobRun; projectId: string }) {
       </div>
 
       {/* 窓の下の帯 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[11px] text-terminal-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[12px] text-terminal-muted">
         <span>{dateTime(run.created_at)}</span>
         <span aria-hidden>・</span>
         <span>{run.trigger === 'manual' ? '手で動かした' : '予定どおり'}</span>
@@ -269,7 +269,7 @@ export default function JobsPage() {
       />
 
       {!jobList ? (
-        <p role="status" className="py-10 text-center text-[13px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : jobs.length === 0 ? (
         <EmptyState
           icon={<Timer className="size-5" aria-hidden />}
@@ -295,10 +295,10 @@ export default function JobsPage() {
               className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !jobsOpen && '-rotate-90')}
               aria-hidden
             />
-            <span className="text-[14px] font-semibold tracking-tight text-foreground">動かすジョブ</span>
-            <span className="text-[12px] text-muted-foreground tnum">{jobs.length} 件</span>
+            <span className="text-[14px] font-semibold text-foreground">動かすジョブ</span>
+            <span className="text-[13px] text-muted-foreground tnum">{jobs.length} 件</span>
             <span className="h-px flex-1 bg-line" aria-hidden />
-            <span className="text-[12px] text-muted-foreground">{jobsOpen ? 'たたむ' : '開く'}</span>
+            <span className="text-[13px] text-muted-foreground">{jobsOpen ? 'たたむ' : '開く'}</span>
           </button>
           {jobsOpen && (
             <div id="jobs-list">
@@ -315,13 +315,13 @@ export default function JobsPage() {
                 { value: 'blocked', label: <>動かせない <span className="tnum text-faint">{stateCounts.blocked}</span></> },
               ]}
             />
-            <span className="text-[12px] text-muted-foreground tnum">
+            <span className="text-[13px] text-muted-foreground tnum">
               {visibleJobs.length} / {jobs.length} 件
             </span>
           </div>
 
           {visibleJobs.length === 0 ? (
-            <p className="mb-6 rounded-card border border-dashed border-line bg-inset px-4 py-8 text-center text-[13px] text-muted-foreground">
+            <p className="mb-6 rounded-card border border-dashed border-line bg-inset px-4 py-8 text-center text-[14px] text-muted-foreground">
               当てはまるジョブはありません。
             </p>
           ) : (
@@ -346,12 +346,12 @@ export default function JobsPage() {
                           <JobStateMark state={state} />
                         </Td>
                         <Td>
-                          <span className="block font-mono text-[13px] font-semibold tracking-tight text-foreground">
+                          <span className="block font-mono text-[14px] font-semibold text-foreground">
                             {job.name}
                           </span>
                           <span
                             className={cn(
-                              'mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-medium',
+                              'mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-medium',
                               job.schedule.kind === 'manual'
                                 ? 'bg-subtle text-muted-foreground'
                                 : job.enabled
@@ -362,25 +362,25 @@ export default function JobsPage() {
                             {job.schedule.kind === 'manual' ? '手で動かす' : job.enabled ? '予定どおり動きます' : '休み中'}
                           </span>
                           {!job.spec_exists && (
-                            <p className="mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-snug text-danger">
+                            <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] leading-snug text-danger">
                               <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
                               spec「{job.spec_name}」が見つかりません。
                             </p>
                           )}
                         </Td>
-                        <Td className="text-[12.5px]">
+                        <Td className="text-[13.5px]">
                           <span className="block text-foreground">{job.schedule.text}</span>
-                          <span className="mt-0.5 block text-[11.5px] text-muted-foreground">
+                          <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
                             次: {job.next_run_at ? dateTime(job.next_run_at) : '予定はありません'}
                           </span>
                         </Td>
-                        <Td className="text-[12.5px]">
+                        <Td className="text-[13.5px]">
                           <Mono className="font-medium text-foreground">{job.spec_name}</Mono>
-                          <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">
+                          <span className="mt-0.5 block text-[12.5px] text-muted-foreground tnum">
                             {formatSize(job.cpu, job.memory_mb)}
                           </span>
                           <span
-                            className="mt-0.5 block max-w-[280px] truncate font-mono text-[11px] text-faint"
+                            className="mt-0.5 block max-w-[280px] truncate font-mono text-[12px] text-faint"
                             title={job.command}
                           >
                             {job.command}
@@ -390,13 +390,13 @@ export default function JobsPage() {
                           {last ? (
                             <>
                               <RunStateMark state={last.state} />
-                              <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">
+                              <span className="mt-0.5 block text-[12.5px] text-muted-foreground tnum">
                                 {dateTime(last.created_at)}
                                 {last.reason ? `・${last.reason}` : ''}
                               </span>
                             </>
                           ) : (
-                            <span className="text-[12px] text-muted-foreground">まだ動いていません</span>
+                            <span className="text-[13px] text-muted-foreground">まだ動いていません</span>
                           )}
                         </Td>
                         <Td>
@@ -445,9 +445,9 @@ export default function JobsPage() {
         </section>
       )}
 
-      <h2 className="mb-2 text-[14px] font-semibold tracking-tight">実行の記録</h2>
+      <h2 className="mb-2 text-[14px] font-semibold">実行の記録</h2>
       {sortedRuns.length === 0 ? (
-        <p className="rounded-card border border-dashed border-line bg-inset px-4 py-8 text-center text-[12.5px] text-muted-foreground">
+        <p className="rounded-card border border-dashed border-line bg-inset px-4 py-8 text-center text-[13.5px] text-muted-foreground">
           まだ実行の記録はありません。
         </p>
       ) : (
@@ -470,17 +470,17 @@ export default function JobsPage() {
                   const stoppable = run.state === 'queued' || run.state === 'starting' || run.state === 'running'
                   return (
                     <tr key={run.id} className="border-t border-line hover:bg-inset/70">
-                      <Td className="text-[12px] text-muted-foreground tnum">{dateTime(run.created_at)}</Td>
+                      <Td className="text-[13px] text-muted-foreground tnum">{dateTime(run.created_at)}</Td>
                       <Td>
-                        <span className="block font-mono text-[12px] font-medium">{run.job_name}</span>
-                        <span className="block font-mono text-[11px] text-muted-foreground">{run.spec_name}</span>
+                        <span className="block font-mono text-[13px] font-medium">{run.job_name}</span>
+                        <span className="block font-mono text-[12px] text-muted-foreground">{run.spec_name}</span>
                       </Td>
-                      <Td className="text-[12px] text-muted-foreground">{run.trigger === 'manual' ? '手で' : '予定'}</Td>
+                      <Td className="text-[13px] text-muted-foreground">{run.trigger === 'manual' ? '手で' : '予定'}</Td>
                       <Td>
                         <RunStateMark state={run.state} />
-                        {run.reason && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{run.reason}</p>}
+                        {run.reason && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{run.reason}</p>}
                         {typeof run.exit_code === 'number' && (
-                          <p className="mt-0.5 text-[11.5px] text-muted-foreground tnum">終了コード {run.exit_code}</p>
+                          <p className="mt-0.5 text-[12.5px] text-muted-foreground tnum">終了コード {run.exit_code}</p>
                         )}
                       </Td>
                       <Td>
@@ -490,7 +490,7 @@ export default function JobsPage() {
                           </Button>
                           {stoppable && (
                             <Button variant="ghost" size="xs" className="text-danger hover:bg-danger-soft" onClick={() => void send(() => jobsApi.cancel(projectId, run.job_id, run.id))}>
-                              止める
+                              停止
                             </Button>
                           )}
                         </div>
@@ -578,7 +578,7 @@ export default function JobsPage() {
         {logRun && (
           <div className="space-y-2">
             <RunLogConsole run={logRun} projectId={projectId} />
-            <p className="px-1 text-[11.5px] text-muted-foreground">
+            <p className="px-1 text-[12.5px] text-muted-foreground">
               長いときは、最後の部分だけを出しています。
               {logRun.reason && `（${logRun.reason}）`}
             </p>
@@ -680,7 +680,7 @@ function JobDialog({
               spellCheck={false}
               placeholder="例: daily-digest"
               onChange={(event) => setName(event.target.value)}
-              className={cn(inputClass, 'font-mono text-[12.5px]')}
+              className={cn(inputClass, 'font-mono text-[13.5px]')}
             />
           </Field>
           <Field label="動かす spec" htmlFor="job-spec">
@@ -695,7 +695,7 @@ function JobDialog({
         </div>
 
         <div>
-          <p className="mb-1.5 text-[12.5px] font-medium">大きさ</p>
+          <p className="mb-1.5 text-[13.5px] font-medium">大きさ</p>
           <SizePicker
             value={{ cpu, memory_mb: memoryMb }}
             onChange={(size) => {
@@ -712,12 +712,12 @@ function JobDialog({
             spellCheck={false}
             placeholder="例: python send_digest.py"
             onChange={(event) => setCommand(event.target.value)}
-            className={cn(inputClass, 'font-mono text-[12.5px]')}
+            className={cn(inputClass, 'font-mono text-[13.5px]')}
           />
         </Field>
 
         <div className="rounded-xl border border-line bg-inset p-3">
-          <p className="mb-2 text-[12.5px] font-medium">いつ動かすか</p>
+          <p className="mb-2 text-[13.5px] font-medium">いつ動かすか</p>
           <div className="flex flex-wrap gap-1.5">
             {SCHEDULE_KINDS.map((option) => (
               <button
@@ -726,7 +726,7 @@ function JobDialog({
                 aria-pressed={kind === option.value}
                 onClick={() => setKind(option.value)}
                 className={cn(
-                  'h-7 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors',
+                  'h-7 rounded-lg border px-2.5 text-[13.5px] font-medium transition-colors',
                   kind === option.value ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -756,7 +756,7 @@ function JobDialog({
               )}
             </div>
           )}
-          <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
             <Mono>{scheduleText()}</Mono>
             <TermLink term="スケジュール" />
           </p>

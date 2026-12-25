@@ -23,12 +23,12 @@ export function ServicePanel({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="truncate font-mono text-[14px] font-semibold tracking-tight">{service.name}</h2>
-            <span className="inline-flex h-5 items-center rounded-full bg-success-soft px-2 text-[11px] leading-none font-medium text-success">
+            <h2 className="truncate font-mono text-[14px] font-semibold">{service.name}</h2>
+            <span className="inline-flex h-5 items-center rounded-full bg-success-soft px-2 text-[12px] leading-none font-medium text-success">
               利用可能
             </span>
           </div>
-          <p className="mt-0.5 text-[11.5px] text-muted-foreground">同じプロジェクトの中だけの入り口</p>
+          <p className="mt-0.5 text-[12.5px] text-muted-foreground">同じプロジェクトの中だけの入り口</p>
         </div>
         <button
           type="button"
@@ -43,55 +43,42 @@ export function ServicePanel({
       <div className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
         <section className="rounded-card border border-line bg-surface">
           <div className="border-b border-line px-3.5 py-2">
-            <h3 className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">内部の接続先</h3>
+            <h3 className="text-[12.5px] font-semibold text-muted-foreground">内部の接続先</h3>
           </div>
           <div className="px-3.5 py-2.5">
             <div className="flex items-center gap-1.5">
-              <Mono className="min-w-0 flex-1 truncate text-[12.5px] text-accent">{service.address}</Mono>
+              <Mono className="min-w-0 flex-1 truncate text-[13.5px] text-accent">{service.address}</Mono>
               <CopyButton value={service.address} />
             </div>
-            <p className="mt-1.5 text-[11.5px] text-muted-foreground tnum">
+            <p className="mt-1.5 text-[12.5px] text-muted-foreground tnum">
               {service.protocol} ・ ポート {service.port}
             </p>
+            {service.ip && (
+              <div className="mt-2 flex items-center gap-1.5">
+                <span className="text-[13px] text-muted-foreground">IP</span>
+                <Mono className="min-w-0 flex-1 truncate">{service.ip}</Mono>
+                <CopyButton value={service.ip} />
+              </div>
+            )}
           </div>
         </section>
 
         <section className="rounded-card border border-line bg-surface">
           <div className="border-b border-line px-3.5 py-2">
-            <h3 className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">
+            <h3 className="text-[12.5px] font-semibold text-muted-foreground">
               届け先のワークロード
             </h3>
           </div>
           <div className="space-y-2 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-              <span className="rounded-md bg-ksvc-soft px-1.5 py-0.5 text-[10.5px] font-medium text-ksvc">入口</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+              <span className="rounded-md bg-ksvc-soft px-1.5 py-0.5 text-[11.5px] font-medium text-ksvc">入口</span>
               <Link
                 href={`/projects/${projectId}/workloads/${service.workload_id}`}
-                className="font-mono text-[12px] font-medium text-foreground underline-offset-4 hover:underline"
+                className="font-mono text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
               >
                 {service.workload_name}
               </Link>
             </div>
-          </div>
-        </section>
-
-        <section className="rounded-card border border-line bg-surface">
-          <div className="border-b border-line px-3.5 py-2">
-            <h3 className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">使っている公開 URL</h3>
-          </div>
-          <div className="px-3.5 py-2.5">
-            {service.used_by_routes.length === 0 ? (
-              <p className="text-[11.5px] text-muted-foreground">まだ公開 URL からは使われていません。</p>
-            ) : (
-              <ul className="space-y-1">
-                {service.used_by_routes.map((use) => (
-                  <li key={`${use.host}${use.path}`} className="flex items-center gap-1.5 text-[12px]">
-                    <Mono className="min-w-0 truncate">{use.host}</Mono>
-                    <Mono className="text-muted-foreground">{use.path}</Mono>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </section>
       </div>

@@ -59,7 +59,7 @@ function ListFooter({ list }: { list: { items: unknown[]; hasMore: boolean; load
   return (
     <>
       {list.items.length === 0 && (
-        <p className="mt-3 text-center text-[12.5px] text-muted-foreground">
+        <p className="mt-3 text-center text-[13.5px] text-muted-foreground">
           {list.error ? errorText(list.error) : list.loading ? '読み込んでいます...' : 'まだありません。'}
         </p>
       )}
@@ -125,7 +125,7 @@ export default function AdminPage() {
             onClick={() => setTab(item.key)}
             aria-current={tab === item.key ? 'page' : undefined}
             className={cn(
-              'relative h-9 shrink-0 px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors',
+              'relative h-9 shrink-0 px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors',
               tab === item.key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -177,7 +177,7 @@ export default function AdminPage() {
 
 function OverviewTab() {
   const { data: adminOverview, error } = useSWR(['admin', 'overview'], () => adminApi.overview())
-  if (!adminOverview) return <p className="text-center text-[12.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+  if (!adminOverview) return <p className="text-center text-[13.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
   const rows = [
     { label: 'ユーザー', value: `${adminOverview.users} 人`, note: `使える ${adminOverview.active_users} ・ BAN ${adminOverview.banned_users} ・ 管理者 ${adminOverview.admins}` },
     { label: 'プロジェクト', value: `${adminOverview.projects} 件`, note: '' },
@@ -200,8 +200,8 @@ function OverviewTab() {
           {rows.map((row) => (
             <tr key={row.label} className="border-t border-line">
               <Td>
-                <span className="text-[13px] font-medium">{row.label}</span>
-                {row.note && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{row.note}</span>}
+                <span className="text-[14px] font-medium">{row.label}</span>
+                {row.note && <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{row.note}</span>}
               </Td>
               <Td className="text-right text-[15px] font-semibold tnum">{row.value}</Td>
             </tr>
@@ -242,7 +242,7 @@ function UsersTab({
           aria-label="ユーザーを名前で探す"
           className={cn(inputClass, 'sm:max-w-xs')}
         />
-        <span className="text-[11.5px] text-muted-foreground tnum">{visible.length} 人を表示</span>
+        <span className="text-[12.5px] text-muted-foreground tnum">{visible.length} 人を表示</span>
       </div>
 
       {visible.length === 0 ? null : (
@@ -266,26 +266,26 @@ function UsersTab({
                   <tr key={user.id} className="border-t border-line hover:bg-inset/70">
                     <Td>
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <Mono className="text-[12.5px] font-semibold">{user.user_name}</Mono>
-                        <span className={cn('rounded-md px-1.5 py-px text-[10.5px] font-medium', user.role === 'admin' ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted-foreground')}>
+                        <Mono className="text-[13.5px] font-semibold">{user.user_name}</Mono>
+                        <span className={cn('rounded-md px-1.5 py-px text-[11.5px] font-medium', user.role === 'admin' ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted-foreground')}>
                           {user.role === 'admin' ? '管理者' : 'ふつう'}
                         </span>
-                        {isSelf && <span className="text-[11px] text-faint">あなた</span>}
+                        {isSelf && <span className="text-[12px] text-faint">あなた</span>}
                       </span>
                     </Td>
                     <Td>
                       <span className="flex flex-wrap gap-1.5">
-                        <span className={cn('rounded-md px-1.5 py-0.5 text-[11px] font-medium', user.status === 'banned' ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success')}>
+                        <span className={cn('rounded-md px-1.5 py-0.5 text-[12px] font-medium', user.status === 'banned' ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success')}>
                           {user.status === 'banned' ? 'BAN' : '使える'}
                         </span>
-                        {user.locked && <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">ロック中</span>}
-                        {user.must_change_password && <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">パスワードの変更待ち</span>}
+                        {user.locked && <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[12px] font-medium text-warning">ロック中</span>}
+                        {user.must_change_password && <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[12px] font-medium text-muted-foreground">パスワードの変更待ち</span>}
                       </span>
                     </Td>
-                    <Td className="text-right text-[12.5px] tnum">
+                    <Td className="text-right text-[13.5px] tnum">
                       {user.projects} / {user.workloads}
                     </Td>
-                    <Td className="text-[12px] text-muted-foreground tnum">{dateTime(user.created_at)}</Td>
+                    <Td className="text-[13px] text-muted-foreground tnum">{dateTime(user.created_at)}</Td>
                     <Td>
                       <Dropdown
                         align="end"
@@ -542,15 +542,15 @@ function InvitesTab({ run, onSecret, onConfirm }: { run: Run; onSecret: ShowSecr
           <tbody>
             {invites.map((invite) => (
               <tr key={invite.id} className="border-t border-line hover:bg-inset/70">
-                <Td className="text-[12.5px]">{invite.note || '(メモなし)'}</Td>
+                <Td className="text-[13.5px]">{invite.note || '(メモなし)'}</Td>
                 <Td>
-                  <span className={cn('rounded-md px-1.5 py-0.5 text-[11px] font-medium', statusLabel[invite.status].className)}>
+                  <span className={cn('rounded-md px-1.5 py-0.5 text-[12px] font-medium', statusLabel[invite.status].className)}>
                     {statusLabel[invite.status].label}
                   </span>
                 </Td>
-                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(invite.created_at)}</Td>
-                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(invite.expires_at)}</Td>
-                <Td className="font-mono text-[12px] text-muted-foreground">{invite.used_by ?? '—'}</Td>
+                <Td className="text-[13px] text-muted-foreground tnum">{dateTime(invite.created_at)}</Td>
+                <Td className="text-[13px] text-muted-foreground tnum">{dateTime(invite.expires_at)}</Td>
+                <Td className="font-mono text-[13px] text-muted-foreground">{invite.used_by ?? '—'}</Td>
                 <Td>
                   <div className="flex items-center justify-end gap-1">
                     {invite.status === 'active' && (
@@ -614,7 +614,7 @@ function LoginsTab() {
           <option value="success">成功</option>
           <option value="failure">失敗</option>
         </Select>
-        <span className="text-[11.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
+        <span className="text-[12.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
       </div>
       <TableWrap>
         <table>
@@ -630,25 +630,25 @@ function LoginsTab() {
           <tbody>
             {list.items.map((event) => (
               <tr key={event.id} className="border-t border-line hover:bg-inset/70">
-                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(event.occurred_at)}</Td>
+                <Td className="text-[13px] text-muted-foreground tnum">{dateTime(event.occurred_at)}</Td>
                 <Td>
-                  <Mono className="text-[12px] font-medium">{event.user_name}</Mono>
+                  <Mono className="text-[13px] font-medium">{event.user_name}</Mono>
                 </Td>
-                <Td className="text-[12.5px]">{event.kind === 'signup' ? '登録' : 'ログイン'}</Td>
+                <Td className="text-[13.5px]">{event.kind === 'signup' ? '登録' : 'ログイン'}</Td>
                 <Td>
                   {event.result === 'success' ? (
-                    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-success">
+                    <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-success">
                       <Check className="size-3.5" aria-hidden />
                       成功
                     </span>
                   ) : (
-                    <span className="text-[12.5px] font-medium text-danger">
+                    <span className="text-[13.5px] font-medium text-danger">
                       失敗
                       {event.reason && <span className="ml-1 font-normal text-muted-foreground">（{event.reason}）</span>}
                     </span>
                   )}
                 </Td>
-                <Td className="font-mono text-[11.5px] text-muted-foreground">{event.ip}</Td>
+                <Td className="font-mono text-[12.5px] text-muted-foreground">{event.ip}</Td>
               </tr>
             ))}
           </tbody>
@@ -676,7 +676,7 @@ function WorkloadsTab() {
           aria-label="ワークロードを名前で探す"
           className={cn(inputClass, 'sm:max-w-xs')}
         />
-        <span className="text-[11.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
+        <span className="text-[12.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
       </div>
       <TableWrap>
         <table>
@@ -694,17 +694,17 @@ function WorkloadsTab() {
             {list.items.map((workload) => (
               <tr key={workload.id} className="border-t border-line hover:bg-inset/70">
                 <Td>
-                  <Mono className="text-[12px]">{workload.user_name}</Mono>
+                  <Mono className="text-[13px]">{workload.user_name}</Mono>
                 </Td>
-                <Td className="text-[12.5px]">{workload.project_name}</Td>
+                <Td className="text-[13.5px]">{workload.project_name}</Td>
                 <Td>
-                  <Mono className="text-[12px] font-medium">{workload.name}</Mono>
+                  <Mono className="text-[13px] font-medium">{workload.name}</Mono>
                 </Td>
-                <Td className="text-[12px] text-muted-foreground tnum">
+                <Td className="text-[13px] text-muted-foreground tnum">
                   {formatCpu(workload.cpu)} コア / {workload.memory_mb} MB
                 </Td>
-                <Td className="text-right text-[12.5px] tnum">{workload.count}</Td>
-                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(workload.created_at)}</Td>
+                <Td className="text-right text-[13.5px] tnum">{workload.count}</Td>
+                <Td className="text-[13px] text-muted-foreground tnum">{dateTime(workload.created_at)}</Td>
               </tr>
             ))}
           </tbody>
@@ -813,7 +813,7 @@ function SecurityTab({ run }: { run: Run }) {
                 spellCheck={false}
                 placeholder="198.51.100.44"
                 onChange={(event) => setNetwork(event.target.value)}
-                className={cn(inputClass, 'font-mono text-[12.5px]')}
+                className={cn(inputClass, 'font-mono text-[13.5px]')}
               />
             </Field>
             <Field label="理由" htmlFor="blk-reason" error={touched ? reasonError : ''} className="min-w-[200px] flex-1">
@@ -832,9 +832,9 @@ function SecurityTab({ run }: { run: Run }) {
       </Card>
 
       <div>
-        <h2 className="mb-2 text-[14px] font-semibold tracking-tight">ブロック中</h2>
+        <h2 className="mb-2 text-[14px] font-semibold">ブロック中</h2>
         {blocks.length === 0 ? (
-          <p className="rounded-card border border-dashed border-line bg-inset px-4 py-6 text-center text-[12.5px] text-muted-foreground">まだありません。</p>
+          <p className="rounded-card border border-dashed border-line bg-inset px-4 py-6 text-center text-[13.5px] text-muted-foreground">まだありません。</p>
         ) : (
           <TableWrap>
             <table>
@@ -853,11 +853,11 @@ function SecurityTab({ run }: { run: Run }) {
                 {blocks.map((blockItem) => (
                   <tr key={blockItem.id} className="border-t border-line">
                     <Td>
-                      <Mono className="text-[12px] font-medium">{blockItem.network}</Mono>
+                      <Mono className="text-[13px] font-medium">{blockItem.network}</Mono>
                     </Td>
-                    <Td className="text-[12.5px]">{blockItem.reason}</Td>
-                    <Td className="text-[12px] text-muted-foreground tnum">{dateTime(blockItem.created_at)}</Td>
-                    <Td className="text-[12px] text-muted-foreground tnum">{blockItem.expires_at ? dateTime(blockItem.expires_at) : '期限なし'}</Td>
+                    <Td className="text-[13.5px]">{blockItem.reason}</Td>
+                    <Td className="text-[13px] text-muted-foreground tnum">{dateTime(blockItem.created_at)}</Td>
+                    <Td className="text-[13px] text-muted-foreground tnum">{blockItem.expires_at ? dateTime(blockItem.expires_at) : '期限なし'}</Td>
                     <Td>
                       <Button
                         variant="ghost"
@@ -876,7 +876,7 @@ function SecurityTab({ run }: { run: Run }) {
       </div>
 
       <div>
-        <h2 className="mb-2 text-[14px] font-semibold tracking-tight">怪しい IP</h2>
+        <h2 className="mb-2 text-[14px] font-semibold">怪しい IP</h2>
         <TableWrap>
           <table>
             <thead>
@@ -895,15 +895,15 @@ function SecurityTab({ run }: { run: Run }) {
               {suspicious.map((item) => (
                 <tr key={item.ip} className="border-t border-line">
                   <Td>
-                    <Mono className="text-[12px] font-medium">{item.ip}</Mono>
+                    <Mono className="text-[13px] font-medium">{item.ip}</Mono>
                   </Td>
-                  <Td className="text-right text-[12.5px] text-danger tnum">{item.failures}</Td>
-                  <Td className="text-right text-[12.5px] tnum">{item.successes}</Td>
-                  <Td className="text-right text-[12.5px] tnum">{item.user_names}</Td>
-                  <Td className="text-[12px] text-muted-foreground tnum">{dateTime(item.last_seen)}</Td>
+                  <Td className="text-right text-[13.5px] text-danger tnum">{item.failures}</Td>
+                  <Td className="text-right text-[13.5px] tnum">{item.successes}</Td>
+                  <Td className="text-right text-[13.5px] tnum">{item.user_names}</Td>
+                  <Td className="text-[13px] text-muted-foreground tnum">{dateTime(item.last_seen)}</Td>
                   <Td>
                     {item.blocked ? (
-                      <span className="text-[11.5px] text-muted-foreground">ブロック中</span>
+                      <span className="text-[12.5px] text-muted-foreground">ブロック中</span>
                     ) : (
                       <Button variant="outline" size="xs" onClick={() => void block(item.ip, '短い時間に何度もログインに失敗しました')}>
                         ブロックする
@@ -947,7 +947,7 @@ function AuditTab() {
             </option>
           ))}
         </Select>
-        <span className="text-[11.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
+        <span className="text-[12.5px] text-muted-foreground tnum">{list.items.length} 件を表示</span>
       </div>
       <TableWrap>
         <table>
@@ -963,18 +963,18 @@ function AuditTab() {
           <tbody>
             {list.items.map((log) => (
               <tr key={log.id} className="border-t border-line hover:bg-inset/70">
-                <Td className="text-[12px] text-muted-foreground tnum">{dateTime(log.time)}</Td>
+                <Td className="text-[13px] text-muted-foreground tnum">{dateTime(log.time)}</Td>
                 <Td>
-                  <Mono className="text-[12px]">{log.actor_name}</Mono>
+                  <Mono className="text-[13px]">{log.actor_name}</Mono>
                 </Td>
                 <Td>
-                  <span className="block text-[12.5px] font-medium">{log.action}</span>
-                  {log.detail && <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{log.detail}</span>}
+                  <span className="block text-[13.5px] font-medium">{log.action}</span>
+                  {log.detail && <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{log.detail}</span>}
                 </Td>
-                <Td className="text-[12.5px]">
+                <Td className="text-[13.5px]">
                   <Mono>{log.target}</Mono>
                 </Td>
-                <Td className="font-mono text-[11.5px] text-muted-foreground">{log.ip}</Td>
+                <Td className="font-mono text-[12.5px] text-muted-foreground">{log.ip}</Td>
               </tr>
             ))}
           </tbody>
