@@ -314,21 +314,17 @@ export function buildGraph(
     internet = { x: internetX, y: posYItem, w: SIZES.internet.w, h: SIZES.internet.h }
   }
 
-  /* 外へ出ていく通信の出口は、入口のインターネットと同じ列の下に置く。線は左辺から入る */
+  /*
+   * 外へ出ていく通信の出口は、入口のインターネットと同じ列に置く。線は右辺からまっすぐ入るので、
+   * 線が横切るルートとサービスの列より下にする(ワークロードとボリュームの高さは見ない)。
+   */
   let egress: Rect | null = null
   if (workloadNodes.length > 0) {
-    const mainBottom = Math.max(
-      ...routeNodes.map((node) => node.rect.y + node.rect.h),
-      ...serviceNodes.map((node) => node.rect.y + node.rect.h),
-      ...workloadNodes.map((node) => node.rect.y + node.rect.h),
-      ...volumeNodes.map((node) => node.rect.y + node.rect.h),
-    )
-    egress = {
-      x: internetX,
-      y: mainBottom + EGRESS_GAP,
-      w: SIZES.egress.w,
-      h: SIZES.egress.h,
-    }
+    const blockers = [...routeNodes.map((node) => node.rect), ...serviceNodes.map((node) => node.rect), ...(internet ? [internet] : [])]
+    const posYEgress = blockers.length
+      ? Math.max(...blockers.map((rect) => rect.y + rect.h)) + EGRESS_GAP
+      : workloadNodes[0].rect.y + (workloadNodes[0].rect.h - SIZES.egress.h) / 2
+    egress = { x: internetX, y: posYEgress, w: SIZES.egress.w, h: SIZES.egress.h }
   }
 
   const edges: GraphEdge[] = []
@@ -462,7 +458,7 @@ export function buildGraph(
       height: 0,
     }
   }
-  const minX = Math.min(...all.map((rect) => rect.x)) - (egress ? 40 : 0)
+  const minX = Math.min(...all.map((rect) => rect.x))
   const minY = Math.min(...all.map((rect) => rect.y))
   if (minX !== 0 || minY !== 0) {
     for (const rect of all) {
@@ -506,22 +502,21 @@ export function edgeGeometry(first: Rect, second: Rect) {
 }
 
 /**
- * ワークロードの左下から、出口のカードの左辺の真ん中へ。
- * サービスとの間の縦の束に集め、カードの下を左へ流れ、左へ回り込んでから左辺に入る。
- * 束ねた区間は重なるので 1 本に見える。ワークロードの右側はボリュームに空けておく。
+ * ワークロードの左下から、出口のカードの右辺の真ん中へ。
+ * サービスとの間の縦の束に集めてから左へ流す。束ねた区間は重なるので 1 本に見える。
+ * ワークロードの右側はボリュームに空けておく。
  */
 export function egressGeometry(first: Rect, second: Rect) {
   const x1 = first.x
   const y1 = first.y + first.h * 0.78
   const laneX = x1 - 16
-  const busY = second.y + second.h + 22
-  const hookX = second.x - 24
+  const x2 = second.x + second.w
   const y2 = second.y + second.h / 2
   return {
-    d: `M${x1},${y1} H${laneX} V${busY} H${hookX} V${y2} H${second.x}`,
-    lx: (laneX + hookX) / 2,
-    ly: busY,
-    len: x1 - laneX + (busY - y1) + (laneX - hookX) + (busY - y2) + (second.x - hookX),
-    end: { x: second.x, y: y2, angle: 0 },
+    d: `M${x1},${y1} H${laneX} V${y2} H${x2}`,
+    lx: (laneX + x2) / 2,
+    ly: y2,
+    len: x1 - laneX + Math.abs(y2 - y1) + (laneX - x2),
+    end: { x: x2, y: y2, angle: 180 },
   }
 }
