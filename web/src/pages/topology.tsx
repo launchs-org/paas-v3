@@ -1,26 +1,32 @@
 // プロジェクトを開いたときの画面(構成図)
 
+import { useApi } from '@/api/hooks'
+import type { JobDef } from '@/api/jobs'
+import type { Route, Service, Volume, Workload } from '@/api/types'
 import { Topology } from '@/components/launchs/topology'
-import { CURRENT_PROJECT_ID, jobs, projects, routes, services, volumes, workloads } from '@/lib/mock'
-import { useParams, useSearchParams } from '@/lib/router'
-import { NotFound } from './not-found'
+import { useParams } from '@/lib/router'
 
 export default function ProjectTopologyPage() {
-  const { id } = useParams<{ id: string }>()
-  const state = useSearchParams().get('state')
-  const project = projects.find((item) => item.id === id)
-  if (!project) return <NotFound />
-  const own = project.id === CURRENT_PROJECT_ID
+  const id = useParams<{ id: string }>().id as string
+  const base = `/projects/${id}`
+  const workloads = useApi<{ items: Workload[] }>(base + '/workloads')
+  const routes = useApi<{ items: Route[] }>(base + '/routes')
+  const volumes = useApi<{ items: Volume[] }>(base + '/volumes')
+  const services = useApi<{ items: Service[] }>(base + '/services')
+  const jobs = useApi<{ items: JobDef[] }>(base + '/jobs')
+  const all = [workloads, routes, volumes, services, jobs]
+  const phase = all.every((item) => item.data) ? 'ready' : all.some((item) => item.error) ? 'error' : 'loading'
   return (
     <Topology
-      key={project.id}
-      projectId={project.id}
-      workloads={own ? workloads : []}
-      routes={own ? routes : []}
-      volumes={own ? volumes : []}
-      services={own ? services : []}
-      jobs={own ? jobs : []}
-      initialPhase={state === 'loading' ? 'loading' : state === 'error' ? 'error' : 'ready'}
+      key={id}
+      projectId={id}
+      workloads={workloads.data?.items ?? []}
+      routes={routes.data?.items ?? []}
+      volumes={volumes.data?.items ?? []}
+      services={services.data?.items ?? []}
+      jobs={jobs.data?.items ?? []}
+      phase={phase}
+      onRetry={() => all.forEach((item) => void item.mutate())}
     />
   )
 }

@@ -15,6 +15,12 @@ import {
   Timer,
   TriangleAlert,
 } from 'lucide-react'
+import { errorText } from '@/api/client'
+import { useRefresh } from '@/api/hooks'
+import { routeApi, type NewRoute } from '@/api/routes'
+import { volumeApi } from '@/api/volumes'
+import { useWorkloadDetail } from '@/api/workload'
+import { NoticeDialog } from '@/components/launchs/dialog'
 import { Link } from '@/lib/router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '@/components/launchs/menu'
@@ -39,7 +45,8 @@ import {
   type VolumeNode,
   type WorkloadNode,
 } from '@/lib/graph-layout'
-import type { JobDef, Route, Service, Volume, WorkloadDetail, WorkloadStatus } from '@/lib/types'
+import type { JobDef } from '@/api/jobs'
+import type { Route, Service, Volume, Workload, WorkloadStatus } from '@/api/types'
 import { cn, formatCpu } from '@/lib/utils'
 
 /* ----------------------------- 定数 ----------------------------- */
@@ -132,7 +139,7 @@ function GraphStatus({ status, label }: { status: WorkloadStatus; label?: string
 
 /* ----------------------------- カード ----------------------------- */
 
-function WorkloadIcon({ workload }: { workload: WorkloadDetail }) {
+function WorkloadIcon({ workload }: { workload: Workload }) {
   const Icon = workload.database ? Database : workload.ports.length === 0 ? Timer : workload.name.includes('api') ? Server : Boxes
   return <Icon className="size-3.5" aria-hidden />
 }
@@ -213,7 +220,7 @@ function RouteCard({
         data-graph-node
         onClick={onSelect}
         aria-pressed={selected}
-        aria-label={`${route.alias ?? route.host}（公開 URL・${label}）`}
+        aria-label={`${route.alias || route.host}（公開 URL・${label}）`}
         className="absolute inset-0 rounded-[14px]"
       />
       <span className="pointer-events-none flex items-start gap-2">
@@ -292,7 +299,7 @@ function ServiceCard({
           :{service.port}
         </span>
         <span className="truncate text-[10px] text-muted-foreground tnum">
-          {service.used_by_workloads.length > 0 ? `呼び出し ${service.used_by_workloads.length} 件` : '呼び出しなし'}
+          {service.workload_name}
         </span>
       </span>
     </button>
@@ -494,24 +501,24 @@ type Phase = 'loading' | 'error' | 'ready'
 export function Topology({
   projectId,
   workloads,
-  routes: initialRoutes,
-  volumes: initialVolumes,
-  services: initialServices = [],
-  jobs = [],
-  initialPhase = 'ready',
+  routes,
+  volumes,
+  services,
+  jobs,
+  phase,
+  onRetry,
 }: {
   projectId: string
-  workloads: WorkloadDetail[]
+  workloads: Workload[]
   routes: Route[]
   volumes: Volume[]
-  services?: Service[]
-  jobs?: JobDef[]
-  initialPhase?: Phase
+  services: Service[]
+  jobs: JobDef[]
+  phase: Phase
+  onRetry: () => void
 }) {
-  const [phase, setPhase] = useState<Phase>(initialPhase)
-  const [routes, setRoutes] = useState<Route[]>(initialRoutes)
-  const [volumes, setVolumes] = useState<Volume[]>(initialVolumes)
-  const [services] = useState<Service[]>(initialServices)
+  const refresh = useRefresh(projectId)
+  const [failure, setFailure] = useState('')
   const [selected, setSelected] = useState<Selection>(null)
   const [panelW, setPanelW] = useState(PANEL_DEFAULT)
   const [view, setView] = useState({ x: 0, y: 0, k: 0.85 })
@@ -528,12 +535,6 @@ export function Topology({
   useEffect(() => {
     setPanelW(readPanelWidth())
   }, [])
-
-  useEffect(() => {
-    if (phase !== 'loading') return
-    const timer = window.setTimeout(() => setPhase('ready'), 1100)
-    return () => window.clearTimeout(timer)
-  }, [phase])
 
   const layout = useMemo(
     () => buildGraph(workloads, routes, volumes, services, jobs),
@@ -735,37 +736,23 @@ export function Topology({
 
   /* -------------------------- 追加・更新・削除 -------------------------- */
 
-  function createVolume(input: { name: string; size_mb: number; shared: boolean }) {
-    const id = `vol-${Date.now()}`
-    const volume: Volume = {
-      id,
-      name: input.name,
-      size_mb: input.size_mb,
-      shared: input.shared,
-      status: 'creating',
-      reason: '',
-      mounted_by: [],
-      created_at: 'たった今',
+  async function run(action: () => Promise<unknown>) {
+    try {
+      await action()
+    } catch (caught) {
+      setFailure(errorText(caught))
     }
-    setVolumes((list) => [...list, volume])
-    setVolumeOpen(false)
-    window.setTimeout(() => {
-      setVolumes((list) => list.map((item) => (item.id === id ? { ...item, status: 'ready' } : item)))
-    }, 1400)
+    await refresh()
   }
 
-  function createRoute(route: Route) {
-    setRoutes((list) => [...list, route])
+  function createVolume(input: { name: string; size_mb: number; shared: boolean }) {
+    setVolumeOpen(false)
+    void run(() => volumeApi(projectId).create(input))
+  }
+
+  function createRoute(route: NewRoute) {
     setRouteOpen(false)
-    window.setTimeout(() => {
-      setRoutes((list) =>
-        list.map((item) =>
-          item.name === route.name
-            ? { ...item, paths: item.paths.map((path) => (path.status === 'creating' ? { ...path, status: 'ready' as const } : path)) }
-            : item,
-        ),
-      )
-    }, 1500)
+    void run(() => routeApi(projectId).create(route))
   }
 
   const selectedWorkload = selected?.kind === 'workload' ? workloads.find((w) => w.id === selected.id) : undefined
@@ -776,7 +763,7 @@ export function Topology({
   const panelLabel = selectedWorkload
     ? `${selectedWorkload.name} の中身`
     : selectedRoute
-      ? `${selectedRoute.alias ?? selectedRoute.host} のルールとアクセスログ`
+      ? `${selectedRoute.alias || selectedRoute.host} のルールとアクセスログ`
       : selectedVolume
         ? `${selectedVolume.name} の容量とマウント先`
         : selectedService
@@ -1052,7 +1039,7 @@ export function Topology({
                 <ErrorBlock
                   className="w-[360px]"
                   reason="サーバーから返事がありませんでした。時間をおいて、もう一度お試しください。"
-                  onRetry={() => setPhase('loading')}
+                  onRetry={onRetry}
                 />
               </div>
             )}
@@ -1124,7 +1111,7 @@ export function Topology({
             {phase === 'error' && (
               <ErrorBlock
                 reason="サーバーから返事がありませんでした。時間をおいて、もう一度お試しください。"
-                onRetry={() => setPhase('loading')}
+                onRetry={onRetry}
               />
             )}
             {phase === 'ready' && empty && (
@@ -1155,7 +1142,7 @@ export function Topology({
                         <li key={route.name} className="rounded-[14px] border border-line bg-surface shadow-card">
                           <button
                             type="button"
-                            aria-label={`${route.alias ?? route.host}（公開 URL・${label}）`}
+                            aria-label={`${route.alias || route.host}（公開 URL・${label}）`}
                             onClick={() => setSelected({ kind: 'route', name: route.name })}
                             className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left"
                           >
@@ -1230,7 +1217,7 @@ export function Topology({
                               {service.address}
                             </span>
                             <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">
-                              {service.protocol} :{service.port}・呼び出し {service.used_by_workloads.length} 件
+                              {service.protocol} :{service.port}
                             </span>
                           </span>
                         </button>
@@ -1240,13 +1227,6 @@ export function Topology({
                             <span aria-hidden>→</span>
                             <span className="text-kwork">{service.workload_name}</span>
                           </li>
-                          {service.used_by_workloads.map((use) => (
-                            <li key={use.workload_id} className="flex items-center gap-1.5 font-mono text-muted-foreground">
-                              <span className="text-ksvc">{service.name}</span>
-                              <span aria-hidden>→</span>
-                              <span className="text-kwork">{use.workload_name}</span>
-                            </li>
-                          ))}
                         </ul>
                       </li>
                     ))}
@@ -1427,42 +1407,15 @@ export function Topology({
               </div>
 
               {selectedWorkload && (
-                <WorkloadPanel
-                  key={selectedWorkload.id}
-                  workload={selectedWorkload}
-                  projectId={projectId}
-                  variant="sheet"
-                  onClose={() => setSelected(null)}
-                />
+                <WorkloadSheet key={selectedWorkload.id} projectId={projectId} workloadId={selectedWorkload.id} onClose={() => setSelected(null)} />
               )}
 
               {selectedRoute && (
-                <RoutePanel
-                  key={selectedRoute.name}
-                  route={selectedRoute}
-                  workloads={workloads}
-                  onClose={() => setSelected(null)}
-                  onDelete={() => {
-                    setRoutes((list) => list.filter((item) => item.name !== selectedRoute.name))
-                    setSelected(null)
-                  }}
-                  onUpdate={(next) => setRoutes((list) => list.map((item) => (item.name === next.name ? next : item)))}
-                />
+                <RoutePanel key={selectedRoute.name} projectId={projectId} route={selectedRoute} workloads={workloads} onClose={() => setSelected(null)} />
               )}
 
               {selectedVolume && (
-                <VolumePanel
-                  key={selectedVolume.id}
-                  volume={selectedVolume}
-                  projectId={projectId}
-                  workloads={workloads}
-                  onClose={() => setSelected(null)}
-                  onDelete={() => {
-                    setVolumes((list) => list.filter((item) => item.id !== selectedVolume.id))
-                    setSelected(null)
-                  }}
-                  onUpdate={(next) => setVolumes((list) => list.map((item) => (item.id === next.id ? next : item)))}
-                />
+                <VolumePanel key={selectedVolume.id} volume={selectedVolume} projectId={projectId} workloads={workloads} onClose={() => setSelected(null)} />
               )}
 
               {selectedService && (
@@ -1487,12 +1440,27 @@ export function Topology({
       <NewRouteDialog
         open={routeOpen}
         onOpenChange={setRouteOpen}
-        existingHosts={routes.flatMap((route) => [route.host, ...(route.alias ? [route.alias] : [])])}
         workloads={workloads}
         onCreate={createRoute}
       />
+      <NoticeDialog open={failure !== ''} onOpenChange={(open) => !open && setFailure('')} title="うまくいきませんでした">
+        {failure}
+      </NoticeDialog>
     </div>
   )
+}
+
+/** 図から開いたワークロードの詳細。値が読めてから出す */
+function WorkloadSheet({ projectId, workloadId, onClose }: { projectId: string; workloadId: string; onClose: () => void }) {
+  const { detail, error } = useWorkloadDetail(projectId, workloadId)
+  if (!detail) {
+    return (
+      <p role="status" className="grid flex-1 place-items-center px-4 text-center text-[13px] text-muted-foreground">
+        {error ? errorText(error) : '読み込んでいます...'}
+      </p>
+    )
+  }
+  return <WorkloadPanel workload={detail} projectId={projectId} variant="sheet" onClose={onClose} />
 }
 
 /* ----------------------------- 狭い画面のまとまり ----------------------------- */

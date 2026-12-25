@@ -5,8 +5,11 @@ import { Field, Select } from '@/components/launchs/controls'
 import { ConfirmDialog } from '@/components/launchs/dialog'
 import { FieldError, FieldHint, Mono, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { myLimits } from '@/lib/mock'
-import type { Volume, WorkloadDetail } from '@/lib/types'
+import { errorText } from '@/api/client'
+import { useRefresh } from '@/api/hooks'
+import { useQuota } from '@/api/session'
+import type { Volume, Workload } from '@/api/types'
+import { volumeApi } from '@/api/volumes'
 import { cn } from '@/lib/utils'
 
 const STEP_MB = 1024
@@ -35,16 +38,31 @@ export function VolumePanel({
   projectId,
   workloads,
   onClose,
-  onDelete,
-  onUpdate,
 }: {
   volume: Volume
   projectId: string
-  workloads: WorkloadDetail[]
+  workloads: Workload[]
   onClose: () => void
-  onDelete: () => void
-  onUpdate: (volume: Volume) => void
 }) {
+  const refresh = useRefresh(projectId)
+  const actions = volumeApi(projectId)
+  const { data: quota } = useQuota()
+  const [failure, setFailure] = useState('')
+  const maxMb = volume.size_mb + Math.max(0, (quota?.limits.volume_total_mb ?? 0) - (quota?.usage.volume_total_mb ?? 0))
+
+  /** 操作を送る。うまくいかなければ理由を出す */
+  async function run(action: () => Promise<unknown>) {
+    setFailure('')
+    try {
+      await action()
+      await refresh()
+      return true
+    } catch (caught) {
+      await refresh()
+      setFailure(errorText(caught))
+      return false
+    }
+  }
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [detachTarget, setDetachTarget] = useState<{ workload_id: string; workload_name: string; path: string } | null>(null)
 
@@ -59,17 +77,14 @@ export function VolumePanel({
         ? '1024 の倍数で入れてください。'
         : sizeNum <= volume.size_mb
           ? 'いまの容量より大きくしてください。容量は小さくできません。'
-          : sizeNum > myLimits.volume_mb
-            ? `1 つのボリュームは ${myLimits.volume_mb.toLocaleString('ja-JP')} MB までです。`
+          : sizeNum > maxMb
+            ? `合計の上限を超えます。このボリュームは ${maxMb.toLocaleString('ja-JP')} MB まで増やせます。`
             : ''
 
   function expand() {
     setSizeTouched(true)
     if (sizeError) return
-    onUpdate({ ...volume, status: 'resizing' })
-    window.setTimeout(() => {
-      onUpdate({ ...volume, size_mb: sizeNum, status: 'ready' })
-    }, 1100)
+    void run(() => actions.grow(volume.id, sizeNum))
   }
 
   /* -------------------------- つなぐ / 外す -------------------------- */
@@ -98,13 +113,7 @@ export function VolumePanel({
     if (connectError) return
     const workload = workloads.find((item) => item.id === selectedWorkload)
     if (!workload) return
-    onUpdate({
-      ...volume,
-      mounted_by: [
-        ...volume.mounted_by,
-        { workload_id: workload.id, workload_name: workload.name, path: mountPath, read_only: false },
-      ],
-    })
+    void run(() => actions.attach(workload.id, volume.name, mountPath))
     setConnectWorkload('')
     setConnectPath('')
     setConnectTouched(false)
@@ -182,7 +191,7 @@ export function VolumePanel({
                       inputMode="numeric"
                       step={1024}
                       min={volume.size_mb + 1024}
-                      max={myLimits.volume_mb}
+                      max={maxMb}
                       value={sizeText}
                       disabled={busy}
                       onChange={(event) => setSizeText(event.target.value)}
@@ -205,7 +214,7 @@ export function VolumePanel({
               {sizeTouched && sizeError ? (
                 <FieldError>{sizeError}</FieldError>
               ) : (
-                <FieldHint>容量は増やせますが、小さくすることはできません。1024 MB きざみで、最大 {myLimits.volume_mb.toLocaleString('ja-JP')} MB です。</FieldHint>
+                <FieldHint>容量は増やせますが、小さくすることはできません。1024 MB きざみで、最大 {maxMb.toLocaleString('ja-JP')} MB です。</FieldHint>
               )}
             </div>
           </div>
@@ -353,12 +362,18 @@ export function VolumePanel({
         </section>
       </div>
 
+      {failure && (
+        <p role="alert" className="border-t border-line px-4 py-2 text-[12px] text-danger">
+          {failure}
+        </p>
+      )}
+
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="ボリュームを削除しますか?"
         confirmLabel="削除する"
-        onConfirm={onDelete}
+        onConfirm={() => void run(() => actions.remove(volume.id)).then((ok) => ok && onClose())}
       >
         <p>
           <Mono>{volume.name}</Mono> と、中に入っているデータが消えます。この操作は元に戻せません。
@@ -372,13 +387,7 @@ export function VolumePanel({
         confirmLabel="外す"
         onConfirm={() => {
           if (!detachTarget) return
-          onUpdate({
-            ...volume,
-            mounted_by: volume.mounted_by.filter(
-              (mount) => !(mount.workload_id === detachTarget.workload_id && mount.path === detachTarget.path),
-            ),
-          })
-          setDetachTarget(null)
+          void run(() => actions.detach(detachTarget.workload_id, volume.name))
         }}
       >
         {detachTarget && (

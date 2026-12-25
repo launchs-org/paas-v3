@@ -3,7 +3,7 @@ import { Link } from '@/lib/router'
 import { CopyButton } from '@/components/launchs/controls'
 import { Mono } from '@/components/launchs/ui'
 import { buttonClass } from '@/components/ui/button'
-import type { Service } from '@/lib/types'
+import type { Service } from '@/api/types'
 import { cn } from '@/lib/utils'
 
 export function ServicePanel({
@@ -59,7 +59,7 @@ export function ServicePanel({
         <section className="rounded-card border border-line bg-surface">
           <div className="border-b border-line px-3.5 py-2">
             <h3 className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">
-              つながっているワークロード
+              届け先のワークロード
             </h3>
           </div>
           <div className="space-y-2 px-3.5 py-2.5">
@@ -72,28 +72,6 @@ export function ServicePanel({
                 {service.workload_name}
               </Link>
             </div>
-            {service.used_by_workloads.length === 0 ? (
-              <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-                まだ他のワークロードからは呼ばれていません。
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {service.used_by_workloads.map((use) => (
-                  <li key={use.workload_id} className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                    <Link
-                      href={`/projects/${projectId}/workloads/${use.workload_id}`}
-                      className="font-mono text-[12px] font-medium text-foreground underline-offset-4 hover:underline"
-                    >
-                      {use.workload_name}
-                    </Link>
-                    <span className="text-faint" aria-hidden>
-                      →
-                    </span>
-                    <Mono className="text-muted-foreground">{service.name}</Mono>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </section>
 

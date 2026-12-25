@@ -1,4 +1,5 @@
-import type { JobDef, Route, Service, Volume, WorkloadDetail } from '@/lib/types'
+import type { JobDef } from '@/api/jobs'
+import type { Route, Service, Volume, Workload } from '@/api/types'
 
 /**
  * 構成図の並べ方。
@@ -33,7 +34,7 @@ export interface RouteNode {
 }
 
 export interface WorkloadNode {
-  workload: WorkloadDetail
+  workload: Workload
   rect: Rect
 }
 
@@ -128,7 +129,7 @@ function stack<T>(items: T[], height: number, gap: number) {
 }
 
 export function buildGraph(
-  workloads: WorkloadDetail[],
+  workloads: Workload[],
   routes: Route[],
   volumes: Volume[],
   services: Service[] = [],
@@ -147,7 +148,7 @@ export function buildGraph(
   const serviceForPath = (route: Route, path: Route['paths'][number]): Service | undefined => {
     const routed = ownedServices.find((service) =>
       service.used_by_routes.some(
-        (use) => (use.host === route.host || (route.alias !== null && use.host === route.alias)) && use.path === path.path,
+        (use) => (use.host === route.host || (route.alias !== '' && use.host === route.alias)) && use.path === path.path,
       ),
     )
     if (routed) return routed
@@ -195,11 +196,7 @@ export function buildGraph(
     const nextServiceIndex = new Map(serviceOrder.map((service, i) => [service.name, i]))
     workloadOrder = sortByBarycenter(workloadOrder, (workload) => {
       const indexes = serviceOrder
-        .filter(
-          (service) =>
-            service.workload_id === workload.id ||
-            service.used_by_workloads.some((use) => use.workload_id === workload.id),
-        )
+        .filter((service) => service.workload_id === workload.id)
         .map((service) => nextServiceIndex.get(service.name)!)
       return indexes.length ? average(indexes) : Number.POSITIVE_INFINITY
     })
@@ -374,19 +371,6 @@ export function buildGraph(
       kind: 'service',
       label: `:${service.port}`,
       flow: owner.status === 'running',
-    })
-    service.used_by_workloads.forEach((use) => {
-      if (use.workload_id === owner.id) return
-      const consumer = workloadById.get(use.workload_id)
-      if (!consumer) return
-      edges.push({
-        id: `service-${service.name}-${consumer.id}`,
-        from: nodeKey.service(service.name),
-        to: nodeKey.workload(consumer.id),
-        kind: 'service',
-        label: '',
-        flow: consumer.status === 'running' && owner.status === 'running',
-      })
     })
   })
 

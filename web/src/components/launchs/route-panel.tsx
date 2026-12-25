@@ -1,11 +1,15 @@
 import { ArrowRight, Globe, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { errorText } from '@/api/client'
+import { useApi, useRefresh } from '@/api/hooks'
+import { ALIAS_PATTERN, routeApi } from '@/api/routes'
+import { useHostSuffix } from '@/api/session'
+import type { AccessLogs, Route, RoutePath, Workload } from '@/api/types'
 import { CopyButton, DiffBar, Segmented, Select, Toggle, type DiffRow } from '@/components/launchs/controls'
 import { ConfirmDialog } from '@/components/launchs/dialog'
 import { Mono, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { accessLogsFor } from '@/lib/mock'
-import type { AccessLogEntry, Route, RoutePath, WorkloadDetail } from '@/lib/types'
+import { clock } from '@/lib/format'
 import { cn, formatBytes } from '@/lib/utils'
 
 /* ----------------------------- 状態の小さな印 ----------------------------- */
@@ -64,11 +68,6 @@ function statusWord(status: number) {
   return { label: '成功', className: 'text-success', dot: 'bg-success' }
 }
 
-function timeToMinutes(time: string) {
-  const [h, m, s] = time.split(':').map(Number)
-  return (h || 0) * 60 + (m || 0) + (s || 0) / 60
-}
-
 /* ----------------------------- ルールの型 ----------------------------- */
 
 interface RuleRow {
@@ -81,7 +80,7 @@ function ruleFromPath(path: RoutePath): RuleRow {
   return { id: path.id, path: path.path, target: `${path.workload_id}|${path.port}` }
 }
 
-function targetLabel(workloads: WorkloadDetail[], target: string) {
+function targetLabel(workloads: Workload[], target: string) {
   const [workloadId] = target.split('|')
   return workloads.find((w) => w.id === workloadId)?.name ?? '見つかりません'
 }
@@ -89,20 +88,24 @@ function targetLabel(workloads: WorkloadDetail[], target: string) {
 /* ----------------------------- 本体 ----------------------------- */
 
 export function RoutePanel({
+  projectId,
   route,
   workloads,
   onClose,
-  onDelete,
-  onUpdate,
 }: {
+  projectId: string
   route: Route
-  workloads: WorkloadDetail[]
+  workloads: Workload[]
   onClose: () => void
-  onDelete: () => void
-  onUpdate: (route: Route) => void
 }) {
-  const initialRules = useMemo(() => route.paths.map(ruleFromPath), [route])
-  const [rules, setRules] = useState<RuleRow[]>(initialRules)
+  const refresh = useRefresh(projectId)
+  const actions = routeApi(projectId)
+  const [failure, setFailure] = useState('')
+  const initialRules = route.paths.map(ruleFromPath)
+  // 直していない間は、サーバーの今の値を出す。
+  const [edited, setEdited] = useState<RuleRow[] | null>(null)
+  const rules = edited ?? initialRules
+  const setRules = (change: RuleRow[] | ((current: RuleRow[]) => RuleRow[])) => setEdited((current) => (typeof change === 'function' ? change(current ?? initialRules) : change))
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [rulesTouched, setRulesTouched] = useState(false)
   const nextId = useRef(0)
@@ -112,7 +115,7 @@ export function RoutePanel({
       workloads.flatMap((workload) =>
         workload.ports
           .filter((port) => port.protocol === 'http')
-          .map((port) => ({ value: `${workload.id}|${port.name}(${port.port})`, label: `${workload.name}(${port.port})` })),
+          .map((port) => ({ value: `${workload.id}|${port.name}`, label: `${workload.name}(${port.port})` })),
       ),
     [workloads],
   )
@@ -145,63 +148,60 @@ export function RoutePanel({
     })
   }
 
-  function applyRules() {
+  /** 操作を送る。うまくいかなければ理由を出す */
+  async function run(action: () => Promise<unknown>) {
+    setFailure('')
+    try {
+      await action()
+      await refresh()
+      return true
+    } catch (caught) {
+      await refresh()
+      setFailure(errorText(caught))
+      return false
+    }
+  }
+
+  /** ルールの差を、パスの削除、届け先の変更、追加の順に送る */
+  async function applyRules() {
     setRulesTouched(true)
     if (hasRuleError) return
-    const nextPaths: RoutePath[] = rules.map((rule) => {
-      const existing = route.paths.find((path) => path.id === rule.id)
-      const [workloadId] = rule.target.split('|')
-      const workload = workloads.find((w) => w.id === workloadId)
-      const portName = rule.target.split('|')[1] ?? ''
-      return {
-        id: rule.id,
-        path: rule.path.trim(),
-        workload_id: workloadId,
-        workload_name: workload?.name ?? existing?.workload_name ?? '',
-        port: portName,
-        status: existing?.status ?? 'creating',
-        reason: '',
+    const targetOf = (rule: RuleRow) => ({ workload_id: rule.target.split('|')[0], port: rule.target.split('|')[1] ?? '' })
+    const ok = await run(async () => {
+      for (const before of initialRules) {
+        const after = rules.find((rule) => rule.id === before.id)
+        if (!after || after.path.trim() !== before.path) await actions.removePath(route.name, before.id)
+        else if (after.target !== before.target) await actions.retarget(route.name, before.id, targetOf(after))
+      }
+      for (const rule of rules) {
+        const before = initialRules.find((item) => item.id === rule.id)
+        if (!before || before.path !== rule.path.trim()) await actions.addPath(route.name, { path: rule.path.trim(), ...targetOf(rule) })
       }
     })
-    onUpdate({ ...route, paths: nextPaths })
-    setRulesTouched(false)
+    if (ok) {
+      setEdited(null)
+      setRulesTouched(false)
+    }
   }
 
   /* -------------------------- アクセスログ -------------------------- */
 
-  const entries = useMemo(() => accessLogsFor(route.host), [route.host])
   const [period, setPeriod] = useState<Period>('24h')
   const [result, setResult] = useState<Result>('all')
   const [pathPrefix, setPathPrefix] = useState('')
   const [filterOpen, setFilterOpen] = useState(true)
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [limit, setLimit] = useState(100)
-  const [refreshing, setRefreshing] = useState(false)
-
-  const latestMinutes = useMemo(() => (entries.length ? Math.max(...entries.map((e) => timeToMinutes(e.time))) : 0), [entries])
-  const periodMinutes = PERIODS.find((p) => p.value === period)?.minutes ?? 1440
-
-  const periodEntries = useMemo(
-    () => entries.filter((entry) => latestMinutes - timeToMinutes(entry.time) <= periodMinutes),
-    [entries, latestMinutes, periodMinutes],
-  )
-
-  const filtered = useMemo(() => {
-    const prefix = pathPrefix.trim()
-    return periodEntries.filter((entry) => {
-      if (result !== 'all' && resultOf(entry.status) !== result) return false
-      if (prefix && !entry.path.startsWith(prefix)) return false
-      return true
-    })
-  }, [periodEntries, result, pathPrefix])
-
-  const visible = filtered.slice(0, limit)
-  const workloadName = (id: string) => workloads.find((w) => w.id === id)?.name ?? id
-
-  function refresh() {
-    setRefreshing(true)
-    window.setTimeout(() => setRefreshing(false), 550)
-  }
+  const query = new URLSearchParams({ range: period, limit: String(limit) })
+  if (result !== 'all') query.set('status', result)
+  if (pathPrefix.trim().startsWith('/')) query.set('path', pathPrefix.trim())
+  const logs = useApi<AccessLogs>(`/projects/${projectId}/routes/${encodeURIComponent(route.name)}/access-logs?${query}`, {
+    refreshInterval: autoRefresh ? 5000 : 0,
+    keepPreviousData: true,
+  })
+  const visible = logs.data?.items ?? []
+  const refreshing = logs.isValidating
+  const workloadName = (id: string) => workloads.find((w) => w.id === id)?.name ?? '今は無いワークロード'
 
   const routeStatus: 'running' | 'preparing' = route.paths.some((path) => path.status === 'creating')
     ? 'preparing'
@@ -215,7 +215,7 @@ export function RoutePanel({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="truncate font-mono text-[14px] font-semibold tracking-tight">{route.alias ?? route.host}</h2>
+            <h2 className="truncate font-mono text-[14px] font-semibold tracking-tight">{route.alias || route.host}</h2>
             <RouteStatus status={routeStatus} />
           </div>
         </div>
@@ -278,8 +278,19 @@ export function RoutePanel({
                   </span>
                   <CopyButton value={route.alias_url} />
                 </div>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">追加で設定した URL です。</p>
+                <div className="mt-0.5 flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-muted-foreground">追加で設定した URL です。</p>
+                  <Button variant="ghost" size="xs" className="text-muted-foreground hover:text-danger" onClick={() => void run(() => actions.removeAlias(route.name))}>
+                    外す
+                  </Button>
+                </div>
               </div>
+            )}
+            {!route.alias && <AliasForm onSet={(alias) => void run(() => actions.setAlias(route.name, alias))} />}
+            {failure && (
+              <p role="alert" className="text-[11.5px] text-danger">
+                {failure}
+              </p>
             )}
           </div>
         </section>
@@ -301,7 +312,7 @@ export function RoutePanel({
                 <Toggle checked={autoRefresh} onChange={setAutoRefresh} label="5 秒ごとに自動で更新する" />
                 自動更新 5 秒
               </label>
-              <Button variant="ghost" size="xs" onClick={refresh}>
+              <Button variant="ghost" size="xs" onClick={() => void logs.mutate()}>
                 <RefreshCw className={cn('size-3.5', refreshing && 'ls-spin')} aria-hidden />
                 更新
               </Button>
@@ -351,9 +362,13 @@ export function RoutePanel({
 
           {visible.length === 0 ? (
             <p className="px-3.5 py-8 text-center text-[12.5px] leading-relaxed text-muted-foreground text-pretty">
-              {periodEntries.length === 0
-                ? 'この期間に届いた呼びかけはありません。URL を開くと、数秒でここに出ます。'
-                : '当てはまる呼びかけはありません。'}
+              {logs.error
+                ? errorText(logs.error)
+                : !logs.data
+                  ? '読み込んでいます...'
+                  : result === 'all' && !pathPrefix
+                    ? 'この期間に届いた呼びかけはありません。URL を開くと、少したってここに出ます。'
+                    : '当てはまる呼びかけはありません。'}
             </p>
           ) : (
             <div className="relative scroll-thin overflow-x-auto">
@@ -385,7 +400,7 @@ export function RoutePanel({
                     const word = statusWord(entry.status)
                     return (
                       <tr key={`${entry.time}-${entry.path}-${index}`} className="text-[11px]">
-                        <td className="truncate px-1.5 py-1.5 font-mono whitespace-nowrap text-muted-foreground tnum">{entry.time}</td>
+                        <td className="truncate px-1.5 py-1.5 font-mono whitespace-nowrap text-muted-foreground tnum">{clock(entry.time)}</td>
                         <td className="px-1.5 py-1.5">
                           <span className="inline-block rounded border border-line bg-subtle px-1 py-px font-mono text-[10px] font-medium text-foreground">
                             {entry.method}
@@ -420,8 +435,8 @@ export function RoutePanel({
           )}
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line px-3.5 py-2 text-[11.5px] text-muted-foreground">
-            <span className="tnum">{filtered.length} 件</span>
-            {filtered.length > limit && limit < 1000 && (
+            <span className="tnum">{visible.length} 件</span>
+            {logs.data?.has_more && limit < 1000 && (
               <Button variant="outline" size="xs" onClick={() => setLimit((value) => Math.min(1000, value + 100))}>
                 もっと見る
               </Button>
@@ -543,10 +558,10 @@ export function RoutePanel({
         onOpenChange={setDeleteOpen}
         title="ルートを削除しますか?"
         confirmLabel="削除する"
-        onConfirm={onDelete}
+        onConfirm={() => void run(() => actions.remove(route.name)).then((ok) => ok && onClose())}
       >
         <p>
-            <Mono>{route.alias ?? route.host}</Mono> を外します。{route.alias && (
+            <Mono>{route.alias || route.host}</Mono> を外します。{route.alias && (
               <>
                 <Mono>{route.host}</Mono> も同じです。
               </>
@@ -555,5 +570,34 @@ export function RoutePanel({
         </p>
       </ConfirmDialog>
     </>
+  )
+}
+
+/** 好きな名前の URL を足す欄 */
+function AliasForm({ onSet }: { onSet: (alias: string) => void }) {
+  const suffix = useHostSuffix()
+  const [alias, setAlias] = useState('')
+  const value = alias.trim().toLowerCase()
+  return (
+    <form
+      className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (ALIAS_PATTERN.test(value)) onSet(value)
+      }}
+    >
+      <input
+        value={alias}
+        onChange={(event) => setAlias(event.target.value)}
+        aria-label="足す URL の名前"
+        placeholder="好きな名前"
+        spellCheck={false}
+        className={cn(inputClass, 'h-8 w-[140px] font-mono text-[12px]')}
+      />
+      <span className="min-w-0 truncate font-mono text-[11.5px] text-muted-foreground">{suffix}</span>
+      <Button type="submit" variant="outline" size="xs" disabled={!ALIAS_PATTERN.test(value)}>
+        URL を足す
+      </Button>
+    </form>
   )
 }
