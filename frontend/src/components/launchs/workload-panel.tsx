@@ -34,6 +34,7 @@ import {
   type DiffRow,
 } from '@/components/launchs/controls'
 import { ConfirmDialog, NoticeDialog } from '@/components/launchs/dialog'
+import { LabelEditor } from '@/components/launchs/labels'
 import { LogViewer } from '@/components/launchs/log-viewer'
 import { MetricsPanel } from '@/components/launchs/metrics'
 import { GithubCard } from '@/components/launchs/github-card'
@@ -446,6 +447,10 @@ export function WorkloadPanel({
             />
           </Section>
         )}
+
+        <Section title="ラベル">
+          <LabelEditor labels={workload.labels} onChange={(names) => void run(() => actions.setLabels(names))} />
+        </Section>
 
         <Section title="詳しいこと">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">

@@ -25,6 +25,7 @@ type WorkloadUseCase interface {
 	Start(ctx context.Context, userID string, projectID string, workloadID string, count int) (service.View, error)
 	Restart(ctx context.Context, userID string, projectID string, workloadID string) (service.View, error)
 	Delete(ctx context.Context, userID string, projectID string, workloadID string) error
+	SetLabels(ctx context.Context, userID string, projectID string, workloadID string, names []string) (service.View, error)
 	Versions(ctx context.Context, userID string, projectID string, workloadID string) ([]service.Version, error)
 	Rollback(ctx context.Context, userID string, projectID string, workloadID string, version int) (service.View, error)
 	Instances(ctx context.Context, userID string, projectID string, workloadID string) ([]runtime.Instance, error)
@@ -55,6 +56,7 @@ func (ctrl *WorkloadController) Register(mux *http.ServeMux, requireUser func(ht
 	route("PATCH "+base+"/{workload_id}", ctrl.update)
 	route("DELETE "+base+"/{workload_id}", ctrl.remove)
 	route("GET "+base+"/{workload_id}/values", ctrl.values)
+	route("PUT "+base+"/{workload_id}/labels", ctrl.labels)
 	route("PUT "+base+"/{workload_id}/count", ctrl.scale)
 	route("POST "+base+"/{workload_id}/stop", ctrl.stop)
 	route("POST "+base+"/{workload_id}/start", ctrl.start)
@@ -239,6 +241,25 @@ func (ctrl *WorkloadController) scale(writer http.ResponseWriter, request *http.
 		return scaleError
 	}
 	return httpx.WriteJSON(writer, http.StatusAccepted, view)
+}
+
+// labels は、利用者のラベルを置き換える。
+func (ctrl *WorkloadController) labels(writer http.ResponseWriter, request *http.Request) error {
+	var body struct {
+		Labels []string `json:"labels"`
+	}
+	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
+		return decodeError
+	}
+	current, scopeError := scopeOf(request)
+	if scopeError != nil {
+		return scopeError
+	}
+	view, labelError := ctrl.useCase.SetLabels(request.Context(), current.userID, current.projectID, current.workloadID, body.Labels)
+	if labelError != nil {
+		return labelError
+	}
+	return httpx.WriteJSON(writer, http.StatusOK, view)
 }
 
 // stop は、止める。

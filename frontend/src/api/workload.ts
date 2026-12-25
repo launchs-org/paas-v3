@@ -114,6 +114,7 @@ export function workloadApi(projectId: string, workloadId: string) {
     start: () => api.post(one + '/start'),
     restart: () => api.post(one + '/restart'),
     remove: () => api.del(one),
+    setLabels: (labels: string[]) => api.put(one + '/labels', { labels }),
     rollback: (version: number) => api.post(one + '/rollback', { version }),
     update: (change: WorkloadChange) => api.patch(one, change),
     mount: (volume: string, path: string) => api.put(`${one}/mounts/${encodeURIComponent(volume)}`, { path }),

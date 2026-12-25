@@ -84,7 +84,14 @@ export interface Problem {
 export type WorkloadStatus = "preparing" | "running" | "problem" | "stopped" | "deleting"
 
 /** ワークロード */
+/** ワークロードのラベル。system はシステムが付けたもの(外せない) */
+export interface Label {
+  name: string
+  system: boolean
+}
+
 export interface Workload {
+  labels: Label[]
   id: string
   name: string
   image: string

@@ -18,6 +18,7 @@ import {
   inputClass,
 } from '@/components/launchs/ui'
 import { buttonClass } from '@/components/ui/button'
+import { LabelList } from '@/components/launchs/labels'
 import { cn } from '@/lib/utils'
 
 type Filter = 'all' | WorkloadStatus
@@ -33,7 +34,7 @@ export default function WorkloadsPage() {
   const [filter, setFilter] = useState<Filter>('all')
 
   const keyword = query.trim().toLowerCase()
-  const rows = own.filter((workload) => (filter === 'all' || workload.status === filter) && (!keyword || `${workload.name} ${workload.image}`.toLowerCase().includes(keyword)))
+  const rows = own.filter((workload) => (filter === 'all' || workload.status === filter) && (!keyword || `${workload.name} ${workload.image} ${workload.labels.map((label) => label.name).join(' ')}`.toLowerCase().includes(keyword)))
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
@@ -82,7 +83,7 @@ export default function WorkloadsPage() {
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="名前やイメージで探す"
+                placeholder="名前・イメージ・ラベルで探す"
                 aria-label="ワークロードを探す"
                 className={cn(inputClass, 'pl-8')}
               />
@@ -138,6 +139,9 @@ export default function WorkloadsPage() {
                             {workload.name}
                           </Link>
                           <p className="mt-0.5 text-[12.5px] text-muted-foreground">{workload.image}</p>
+                          <div className="mt-1.5">
+                            <LabelList labels={workload.labels} />
+                          </div>
                         </Td>
                         <Td>
                           <StatusMark status={workload.status} />

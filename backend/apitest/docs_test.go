@@ -3,7 +3,9 @@
 package apitest
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -15,6 +17,13 @@ func TestDocs_文書のとおりに応える(test *testing.T) {
 	base := "/api/v1/projects/" + projectID
 	workload := user.must(http.StatusAccepted, "POST", base+"/workloads", workloadBody("web"))
 	workloadPath := base + "/workloads/" + text(workload, "id")
+	labelled := user.must(http.StatusOK, "PUT", workloadPath+"/labels", map[string]any{"labels": []string{"本番"}})
+	if !strings.Contains(fmt.Sprint(labelled["labels"]), "本番") || !strings.Contains(fmt.Sprint(labelled["labels"]), "イメージ") {
+		test.Fatalf("利用者のラベルと、システムのラベルが付くはずです: %v", labelled["labels"])
+	}
+	if status, payload := user.call("PUT", workloadPath+"/labels", map[string]any{"labels": []string{"GitHub"}}); status != http.StatusBadRequest {
+		test.Fatalf("システムの名前は断るはずです: %d %s", status, payload)
+	}
 	user.must(http.StatusAccepted, "POST", base+"/volumes", map[string]any{"name": "data", "size_mb": 1024})
 	user.must(http.StatusAccepted, "POST", base+"/routes", map[string]any{"name": "site", "path": "/", "workload_id": text(workload, "id"), "port": "http"})
 	user.must(http.StatusAccepted, "PUT", workloadPath+"/count", map[string]any{"count": 2})

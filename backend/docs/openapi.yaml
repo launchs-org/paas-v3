@@ -775,6 +775,73 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/labels":
+    put:
+      summary: "利用者のラベルを置き換える(コンテナは入れ替わらない)"
+      parameters:
+        - name: "project_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "workload_id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/LabelsRequest"
+      responses:
+        "200":
+          description: "変えた後のワークロード"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Workload"
+        "400":
+          description: "入力が正しくない。details に項目ごとの理由が入ることがある"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る(Cookie が無い、期限切れ、停止された)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が PUBLIC_ORIGIN と違う(CSRF)、またはパスワードの変更が先に要る(password_change_required)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "プロジェクトか対象が無い。他の利用者のものも、有無によらず 404"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "名前の重なり(name_taken)、上限の超過(quota_exceeded)、今の状態と合わない、など。code で区別する"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "アプリを動かす基盤(runtime)につながらない(runtime_unavailable)。しばらくしてからやり直す"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+        - cookieAuth: []
   "/api/v1/projects/{project_id}/workloads/{workload_id}/count":
     put:
       summary: "台数を変える"
@@ -6289,6 +6356,10 @@ components:
           format: "date-time"
         origin:
           "$ref": "#/components/schemas/WorkloadOrigin"
+        labels:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Label"
         database:
           type: "boolean"
           description: "テンプレートの定義でデータベースとされたワークロードか(イメージの名前からは推測しない)"
@@ -6323,7 +6394,30 @@ components:
         - "created_at"
         - "origin"
         - "database"
+        - "labels"
         - "last_reflected_at"
+      additionalProperties: false
+    Label:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+        system:
+          type: "boolean"
+          description: "システムが付けたもの(外せない)"
+      required:
+        - "name"
+        - "system"
+      additionalProperties: false
+    LabelsRequest:
+      type: "object"
+      properties:
+        labels:
+          type: "array"
+          items:
+            type: "string"
+      required:
+        - "labels"
       additionalProperties: false
     WorkloadValues:
       type: "object"

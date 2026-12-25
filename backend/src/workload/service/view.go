@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	"github.com/launchs-org/paas-v3/src/workload/model"
 )
@@ -55,6 +56,8 @@ type View struct {
 	Origin model.Origin `json:"origin"`
 	// Database は、テンプレートの定義でデータベースとされたワークロードか。
 	Database bool `json:"database"`
+	// Labels は、システムのラベルと、利用者のラベル。
+	Labels []model.Label `json:"labels"`
 	// LastReflectedAt は、最後に反映が済んだ版を作った時刻(runtime が反映の時刻を持たないので、その版を送った時刻)。まだ反映が済んでいなければ null。
 	LastReflectedAt *time.Time `json:"last_reflected_at"`
 }
@@ -175,6 +178,11 @@ func (svc *WorkloadService) viewWith(ctx context.Context, workload runtime.Workl
 		view.Origin, view.Database = info.origin, info.database
 	}
 	view.LastReflectedAt = svc.reflectedAt(ctx, workload, spec)
+	labels, labelError := svc.store.Labels(ctx, workload.ID)
+	if labelError != nil {
+		return View{}, apperror.Internal(labelError)
+	}
+	view.Labels = model.LabelsFor(view.Origin, view.Database, len(view.URLs) > 0, labels)
 	return view, nil
 }
 

@@ -20,6 +20,8 @@ type WorkloadStore interface {
 	SaveSpec(ctx context.Context, workloadID string, version int, ciphertext []byte) error
 	LoadSpec(ctx context.Context, workloadID string, version int) ([]byte, error)
 	OriginsOf(ctx context.Context, projectID string) (map[string]repository.OriginRecord, error)
+	Labels(ctx context.Context, workloadID string) ([]string, error)
+	SetLabels(ctx context.Context, workloadID string, labels []string) error
 }
 
 // TemplateInfo は、テンプレートの定義から、ワークロードの元の情報を引く(テンプレートの registry が満たす)。
