@@ -258,7 +258,7 @@ export default function JobsPage() {
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
       <PageHeader
         title="ジョブ"
-        description="一度だけ、または決まった時刻に動かす仕事です。サイトの裏で行う集計やバックアップに向いています。"
+        description="一度だけ、または決まった時刻に動かす仕事です。サイトの裏で行う集計やバックアップに向いています。1 回の実行は 1 時間で打ち切ります。"
         terms={<TermLink term="ジョブ" />}
         actions={
           <Button variant="primary" size="md" onClick={() => setDialog({ mode: 'create' })}>
@@ -657,7 +657,7 @@ function JobDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={job ? 'ジョブを変える' : '新しいジョブ'}
-      description="決まった時刻に、決まったコマンドを動かします。"
+      description="決まった時刻に、決まったコマンドを動かします。1 回の実行は 1 時間(既定)で打ち切り、失敗してもやり直しません。"
       width="lg"
       footer={
         <>

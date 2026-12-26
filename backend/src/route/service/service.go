@@ -32,7 +32,7 @@ type RouteAPI interface {
 	GetRoute(ctx context.Context, routeID string) (runtime.Route, error)
 	UpdateRoute(ctx context.Context, routeID string, request runtime.UpdateRouteRequest) (runtime.Route, error)
 	DeleteRoute(ctx context.Context, routeID string) error
-	RouteAccessLogs(ctx context.Context, routeID string, query runtime.AccessLogQuery) ([]runtime.AccessLogEntry, bool, error)
+	RouteAccessLogs(ctx context.Context, routeID string, query runtime.AccessLogQuery) ([]runtime.AccessLogEntry, string, error)
 }
 
 // WorkloadStore は、ワークロードの台帳の読み出し(repository が満たす)。

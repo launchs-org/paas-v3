@@ -296,7 +296,11 @@ export function buildGraph(
   const volumeNodes: VolumeNode[] = []
   let volumeBottom = Number.NEGATIVE_INFINITY
   volumeTargets.forEach(({ volume, center }) => {
-    const centered = Number.isFinite(center) ? center - SIZES.volume.h / 2 : volumeBottom + ROW_GAP_VOLUME
+    // どこにもつながっていないボリュームは、前のボリュームの下に置く(最初の 1 つは、ワークロードの下)。
+    const loose = Number.isFinite(volumeBottom)
+      ? volumeBottom + ROW_GAP_VOLUME
+      : Math.max(0, ...workloadNodes.map((node) => node.rect.y + node.rect.h + ROW_GAP_VOLUME))
+    const centered = Number.isFinite(center) ? center - SIZES.volume.h / 2 : loose
     const posY = volumeNodes.length > 0 ? Math.max(centered, volumeBottom + ROW_GAP_VOLUME) : centered
     volumeBottom = posY + SIZES.volume.h
     volumeNodes.push({

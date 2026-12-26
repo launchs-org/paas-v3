@@ -177,9 +177,9 @@ func (ctrl *RouteController) remove(writer http.ResponseWriter, request *http.Re
 	return nil
 }
 
-// maxAccessLogs は、アクセスログを 1 回に返す数の上限(runtime の上限と同じ)。defaultAccessLogs は、省いたときの数。
+// maxAccessLogs は、アクセスログを 1 回に返す数の上限(書き出しで使う)。defaultAccessLogs は、省いたときの数。
 const (
-	maxAccessLogs     = 1000
+	maxAccessLogs     = 10000
 	defaultAccessLogs = 100
 )
 
@@ -194,7 +194,7 @@ func accessQueryOf(request *http.Request) (service.AccessQuery, error) {
 	if limit := values.Get("limit"); limit != "" {
 		number, parseError := strconv.Atoi(limit)
 		if parseError != nil || number < 1 || number > maxAccessLogs {
-			return service.AccessQuery{}, apperror.InvalidRequest("limit は 1 〜 1000 の数字にしてください")
+			return service.AccessQuery{}, apperror.InvalidRequest("limit は 1 〜 10000 の数字にしてください")
 		}
 		query.Limit = number
 	}

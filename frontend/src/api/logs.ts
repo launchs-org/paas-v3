@@ -27,3 +27,19 @@ export function useRecentLogs(path: string | null, live: boolean) {
     shouldRetryOnError: false,
   })
 }
+
+/** 保存されている直近 7 日のログを、古い順に読む(10 万行まで) */
+export async function fetchAll(path: string): Promise<LogEntry[]> {
+  const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()
+  let cursor: string | null = null
+  let all: LogEntry[] = []
+  for (let page = 0; page < 10; page++) {
+    const query = new URLSearchParams({ limit: '10000', since })
+    if (cursor) query.set('cursor', cursor)
+    const result: LogPage = await api.get<LogPage>(path + (path.includes('?') ? '&' : '?') + query.toString())
+    all = all.concat(result.items)
+    cursor = result.next_cursor
+    if (!cursor) break
+  }
+  return all
+}

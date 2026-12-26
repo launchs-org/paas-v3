@@ -34,14 +34,14 @@ func (svc *RouteService) AccessLogs(ctx context.Context, userID string, projectI
 	if getError != nil {
 		return AccessLogs{}, getError
 	}
-	condition := runtime.AccessLogQuery{Since: svc.clock().Add(-query.Length), Status: query.Status, Path: query.Path, Limit: query.Limit}
+	condition := runtime.AccessLogQuery{Since: svc.clock().Add(-query.Length), Status: query.Status, Path: query.Path}
 	logs := AccessLogs{Items: []runtime.AccessLogEntry{}}
 	routeIDs, idsError := svc.logRouteIDs(ctx, userID, projectID, view)
 	if idsError != nil {
 		return AccessLogs{}, idsError
 	}
 	for _, routeID := range routeIDs {
-		entries, more, logsError := svc.runtime.RouteAccessLogs(ctx, routeID, condition)
+		entries, more, logsError := svc.readRoute(ctx, routeID, condition, query.Limit)
 		if runtime.IsStatus(logsError, 404) {
 			continue // 一覧を読んだ後に、path が消された
 		}
@@ -56,6 +56,26 @@ func (svc *RouteService) AccessLogs(ctx context.Context, userID string, projectI
 		logs.Items, logs.HasMore = logs.Items[:query.Limit], true
 	}
 	return logs, nil
+}
+
+// runtimePageSize は、runtime が 1 回に返す数の上限。
+const runtimePageSize = 1000
+
+// readRoute は、Route 1 つのアクセスログを、limit まで、ページをたどって読む。まだ古いものがあるかも返す。
+func (svc *RouteService) readRoute(ctx context.Context, routeID string, condition runtime.AccessLogQuery, limit int) ([]runtime.AccessLogEntry, bool, error) {
+	entries := []runtime.AccessLogEntry{}
+	for {
+		condition.Limit = min(limit-len(entries), runtimePageSize)
+		page, next, readError := svc.runtime.RouteAccessLogs(ctx, routeID, condition)
+		if readError != nil {
+			return nil, false, readError
+		}
+		entries = append(entries, page...)
+		if next == "" || len(entries) >= limit || len(page) == 0 {
+			return entries, next != "", nil
+		}
+		condition.Cursor = next
+	}
 }
 
 // logRouteIDs は、公開 URL のログを読む Route(追加の URL の側も含む)の ID を返す。

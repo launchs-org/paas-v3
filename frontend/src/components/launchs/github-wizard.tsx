@@ -1271,7 +1271,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                 checked={draft.runMode === 'job'}
                 onSelect={() => update({ runMode: 'job' })}
                 title="ジョブにする"
-                description="押したときに 1 回動かします。予定は、ジョブの画面で決められます。"
+                description="押したときに 1 回動かします(1 時間で打ち切り)。予定は、ジョブの画面で決められます。"
               />
               <RadioCard
                 checked={draft.runMode === 'spec'}

@@ -43,7 +43,7 @@ func TestObserve_条件の間違いは400(test *testing.T) {
 	base := "/api/v1/projects/" + user.newProject("p")
 	workloadID := text(user.must(http.StatusAccepted, "POST", base+"/workloads", workloadBody("web")), "id")
 	user.must(http.StatusAccepted, "POST", base+"/routes", map[string]any{"name": "site", "path": "/", "workload_id": workloadID, "port": "http"})
-	for _, path := range []string{"/workloads/" + workloadID + "/usage?range=2h", "/routes/site/access-logs?range=x", "/routes/site/access-logs?limit=0", "/routes/site/access-logs?limit=1001"} {
+	for _, path := range []string{"/workloads/" + workloadID + "/usage?range=2h", "/routes/site/access-logs?range=x", "/routes/site/access-logs?limit=0", "/routes/site/access-logs?limit=10001"} {
 		user.must(http.StatusBadRequest, "GET", base+path, nil)
 	}
 }

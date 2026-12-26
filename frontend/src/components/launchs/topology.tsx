@@ -783,7 +783,7 @@ export function Topology({
 
   /* -------------------------- 表示 -------------------------- */
 
-  const empty = workloads.length === 0
+  const empty = workloads.length === 0 && volumes.length === 0 && routes.length === 0
   const showGraph = phase === 'ready' && !empty
   const reduceMotion = usePrefersReducedMotion()
 

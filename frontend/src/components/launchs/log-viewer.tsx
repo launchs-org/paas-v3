@@ -1,7 +1,8 @@
-import { ArrowDownToLine, Eraser, Maximize2, Minimize2, Radio, Search, WrapText } from 'lucide-react'
+import { ArrowDownToLine, Download, Eraser, Maximize2, Minimize2, Radio, Search, WrapText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { errorText } from '@/api/client'
-import { useRecentLogs } from '@/api/logs'
+import { fetchAll, useRecentLogs } from '@/api/logs'
+import { downloadText } from '@/lib/download'
 import { Button } from '@/components/ui/button'
 import { Select, Toggle } from '@/components/launchs/controls'
 import { Dot, inputClass } from '@/components/launchs/ui'
@@ -40,6 +41,25 @@ export function LogViewer({
   const [expanded, setExpanded] = useState(false)
   const [atBottom, setAtBottom] = useState(true)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportFailure, setExportFailure] = useState('')
+
+  /** 保存されている直近 7 日のログを、テキストで保存する(選んでいるワークロードと Pod だけ) */
+  async function exportLogs() {
+    setExporting(true)
+    setExportFailure('')
+    try {
+      const all = await fetchAll(path)
+      const lines = all
+        .filter((entry) => (source === 'all' || entry.workload_id === source) && (instance === 'all' || entry.instance === instance))
+        .map((entry) => `${entry.time} ${entry.instance} ${entry.stream} ${entry.message}`)
+      downloadText('logs.txt', lines.join('\n') + '\n', 'text/plain;charset=utf-8')
+    } catch (caught) {
+      setExportFailure(errorText(caught))
+    } finally {
+      setExporting(false)
+    }
+  }
   const { data, error } = useRecentLogs(path, live)
   const entries = data ?? []
   const cleared = clearedAt !== ''
@@ -128,6 +148,16 @@ export function LogViewer({
             <Eraser className="size-3.5" aria-hidden />
             消す
           </Button>
+
+          <Button variant="ghost" size="xs" disabled={exporting} onClick={() => void exportLogs()} title="直近 7 日のログを、テキストで保存する">
+            <Download className="size-3.5" aria-hidden />
+            {exporting ? '書き出し中...' : '書き出す'}
+          </Button>
+          {exportFailure && (
+            <span role="alert" className="text-[12.5px] text-danger">
+              {exportFailure}
+            </span>
+          )}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {instances.length > 1 && (

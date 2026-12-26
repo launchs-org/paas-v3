@@ -50,8 +50,9 @@ type AccessLogQuery struct {
 	// Status は、404 のような番号か、4xx のような種類。Path は、パスの前方一致。
 	Status string
 	Path   string
-	// Limit は、返す数の上限。
-	Limit int
+	// Limit は、返す数の上限。Cursor は、前のページの続き。
+	Limit  int
+	Cursor string
 }
 
 // AccessLogEntry は、アクセスログ 1 件。
@@ -79,8 +80,8 @@ func (client *Client) WorkloadUsage(ctx context.Context, workloadID string, sinc
 	return usage, err
 }
 
-// RouteAccessLogs は、Route のアクセスログを、新しい順に 1 ページ返す。まだ続きがあるかも返す。
-func (client *Client) RouteAccessLogs(ctx context.Context, routeID string, query AccessLogQuery) ([]AccessLogEntry, bool, error) {
+// RouteAccessLogs は、Route のアクセスログを、新しい順に 1 ページ返す。続きがあれば、次の Cursor も返す。
+func (client *Client) RouteAccessLogs(ctx context.Context, routeID string, query AccessLogQuery) ([]AccessLogEntry, string, error) {
 	var response struct {
 		Items      []AccessLogEntry `json:"items"`
 		NextCursor *string          `json:"next_cursor"`
@@ -92,6 +93,13 @@ func (client *Client) RouteAccessLogs(ctx context.Context, routeID string, query
 	if query.Path != "" {
 		params.Set("path", query.Path)
 	}
+	if query.Cursor != "" {
+		params.Set("cursor", query.Cursor)
+	}
 	err := client.do(ctx, http.MethodGet, withQuery("/api/v1/routes/"+routeID+"/access-logs", params), nil, &response)
-	return response.Items, response.NextCursor != nil, err
+	next := ""
+	if response.NextCursor != nil {
+		next = *response.NextCursor
+	}
+	return response.Items, next, err
 }

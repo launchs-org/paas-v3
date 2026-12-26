@@ -1,6 +1,6 @@
-import { ArrowRight, Globe, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { ArrowRight, Download, Globe, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { errorText } from '@/api/client'
+import { api, errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
 import { ALIAS_PATTERN, routeApi } from '@/api/routes'
 import { useHostSuffix } from '@/api/session'
@@ -10,7 +10,8 @@ import { ConfirmDialog } from '@/components/launchs/dialog'
 import { PanelTabs, Section } from '@/components/launchs/panel-parts'
 import { Mono, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { clock } from '@/lib/format'
+import { downloadText, toCsv } from '@/lib/download'
+import { dateTime, duration } from '@/lib/format'
 import { cn, formatBytes } from '@/lib/utils'
 
 /* ----------------------------- 状態の小さな印 ----------------------------- */
@@ -194,6 +195,31 @@ export function RoutePanel({
     keepPreviousData: true,
   })
   const visible = logs.data?.items ?? []
+  const [exporting, setExporting] = useState(false)
+
+  /** 今の条件のアクセスログを、CSV で保存する(新しい方から 1 万件まで) */
+  async function exportLogs() {
+    setExporting(true)
+    setFailure('')
+    try {
+      const all = new URLSearchParams(query)
+      all.set('limit', '10000')
+      const result = await api.get<AccessLogs>(`/projects/${projectId}/routes/${encodeURIComponent(route.name)}/access-logs?${all}`)
+      const rows = result.items.map((entry) => [
+        entry.time, entry.method, entry.host, entry.path, entry.status, entry.duration_ms,
+        workloads.find((workload) => workload.id === entry.workload_id)?.name ?? '', entry.client_ip ?? '', entry.sent_bytes,
+      ])
+      downloadText(
+        `access-logs-${route.name}-${period}.csv`,
+        toCsv([['日時', 'メソッド', 'ホスト', 'パス', 'ステータス', 'かかった時間(ms)', '届け先', '相手の IP', 'サイズ(バイト)'], ...rows]),
+        'text/csv;charset=utf-8',
+      )
+    } catch (caught) {
+      setFailure(errorText(caught))
+    } finally {
+      setExporting(false)
+    }
+  }
   const refreshing = logs.isValidating
   const workloadName = (id: string) => workloads.find((workload) => workload.id === id)?.name ?? '今は無いワークロード'
 
@@ -320,6 +346,10 @@ export function RoutePanel({
                 <RefreshCw className={cn('size-3.5', refreshing && 'ls-spin')} aria-hidden />
                 更新
               </Button>
+              <Button variant="outline" size="xs" disabled={exporting} onClick={() => void exportLogs()}>
+                <Download className="size-3.5" aria-hidden />
+                {exporting ? '書き出し中...' : 'CSV で書き出す'}
+              </Button>
             </div>
           </div>
 
@@ -364,6 +394,12 @@ export function RoutePanel({
             </div>
           )}
 
+          {failure && (
+            <p role="alert" className="pb-2 text-[12.5px] text-danger">
+              {failure}
+            </p>
+          )}
+
           {visible.length === 0 ? (
             <p className="px-3.5 py-8 text-center text-[13.5px] leading-relaxed text-muted-foreground text-pretty">
               {logs.error
@@ -375,67 +411,45 @@ export function RoutePanel({
                     : '当てはまる呼びかけはありません。'}
             </p>
           ) : (
-            <div className="relative scroll-thin overflow-x-auto">
-              <table className="w-full min-w-[690px] table-fixed text-left">
-                <colgroup>
-                  <col className="w-[70px]" />
-                  <col className="w-[56px]" />
-                  <col />
-                  <col className="w-[138px]" />
-                  <col className="w-[58px]" />
-                  <col className="w-[92px]" />
-                  <col className="w-[94px]" />
-                  <col className="w-[64px]" />
-                </colgroup>
-                <thead>
-                  <tr className="text-[12px] text-muted-foreground">
-                    <th scope="col" className="px-1.5 py-1.5 font-medium">日時</th>
-                    <th scope="col" className="px-1.5 py-1.5 font-medium">メソッド</th>
-                    <th scope="col" className="px-1.5 py-1.5 font-medium">パス</th>
-                    <th scope="col" className="px-1.5 py-1.5 font-medium">ステータス</th>
-                    <th scope="col" className="px-1.5 py-1.5 text-right font-medium">かかった時間</th>
-                    <th scope="col" className="px-1.5 py-1.5 font-medium">届け先</th>
-                    <th scope="col" className="px-1.5 py-1.5 font-medium">相手の IP</th>
-                    <th scope="col" className="px-1.5 py-1.5 text-right font-medium">サイズ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {visible.map((entry, index) => {
-                    const word = statusWord(entry.status)
-                    return (
-                      <tr key={`${entry.time}-${entry.path}-${index}`} className="text-[12px]">
-                        <td className="truncate px-1.5 py-1.5 font-mono whitespace-nowrap text-muted-foreground tnum">{clock(entry.time)}</td>
-                        <td className="px-1.5 py-1.5">
-                          <span className="inline-block rounded border border-line bg-subtle px-1 py-px font-mono text-[11px] font-medium text-foreground">
-                            {entry.method}
-                          </span>
-                        </td>
-                        <td className="truncate px-1.5 py-1.5 font-mono text-foreground" title={entry.path}>
-                          {entry.path}
-                        </td>
-                        <td className="px-1.5 py-1.5 whitespace-nowrap">
-                          <span className={cn('inline-flex items-center gap-1 font-medium', word.className)}>
-                            <span className={cn('inline-block size-1.5 shrink-0 rounded-full', word.dot)} aria-hidden />
-                            {word.label}
-                          </span>
-                          <span className="ml-1 font-mono text-[11px] text-faint tnum">{entry.status}</span>
-                        </td>
-                        <td className="px-1.5 py-1.5 text-right font-mono whitespace-nowrap text-muted-foreground tnum">{entry.duration_ms} ms</td>
-                        <td className="truncate px-1.5 py-1.5 font-mono text-muted-foreground" title={workloadName(entry.workload_id)}>
-                          {workloadName(entry.workload_id)}
-                        </td>
-                        <td className="truncate px-1.5 py-1.5 font-mono text-muted-foreground" title={entry.client_ip ?? undefined}>
-                          {entry.client_ip ?? '—'}
-                        </td>
-                        <td className="truncate px-1.5 py-1.5 text-right font-mono text-muted-foreground tnum">
-                          {formatBytes(entry.sent_bytes)}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+            // 横に並べきれないので、1 件を 2 段にして、どの幅でも全部の項目が見えるようにする
+            <ul className="divide-y divide-line">
+              {visible.map((entry, index) => {
+                const word = statusWord(entry.status)
+                return (
+                  <li key={`${entry.time}-${entry.path}-${index}`} className="px-1.5 py-2 text-[12.5px]">
+                    <div className="flex items-start gap-2">
+                      <span className="mt-px inline-block w-[56px] shrink-0 rounded border border-line bg-subtle py-px text-center font-mono text-[11px] font-medium text-foreground">
+                        {entry.method}
+                      </span>
+                      <span className="min-w-0 flex-1 font-mono break-all text-foreground">{entry.path}</span>
+                      <span className="shrink-0 whitespace-nowrap">
+                        <span className={cn('inline-flex items-center gap-1 font-medium', word.className)}>
+                          <span className={cn('inline-block size-1.5 shrink-0 rounded-full', word.dot)} aria-hidden />
+                          {word.label}
+                        </span>
+                        <span className="ml-1 font-mono text-[11px] text-faint tnum">{entry.status}</span>
+                      </span>
+                    </div>
+                    <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 pl-[64px] text-[12px] text-muted-foreground">
+                      {(
+                        [
+                          ['日時', dateTime(entry.time)],
+                          ['時間', duration(entry.duration_ms)],
+                          ['届け先', workloadName(entry.workload_id)],
+                          ['相手の IP', entry.client_ip ?? '—'],
+                          ['サイズ', formatBytes(entry.sent_bytes)],
+                        ] as const
+                      ).map(([term, value]) => (
+                        <div key={term} className="flex gap-1 whitespace-nowrap">
+                          <dt className="text-faint">{term}</dt>
+                          <dd className="font-mono tnum">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </li>
+                )
+              })}
+            </ul>
           )}
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line px-3.5 py-2 text-[12.5px] text-muted-foreground">
@@ -445,7 +459,7 @@ export function RoutePanel({
                 もっと見る
               </Button>
             )}
-            <span className="text-pretty">新しい方から 1000 件までです。期間や条件を狭めると、古いものも見られます。</span>
+            <span className="text-pretty">画面に出すのは新しい方から 1000 件まで、CSV は 1 万件まで書き出せます。ログは 7 日間残ります。</span>
             <span className="basis-full">URL の ? から後ろは、秘密の値が入ることがあるので、残していません。</span>
           </div>
         </section>

@@ -44,3 +44,10 @@ export function envToText(env: { name: string; value: string }[]): string {
 export function workloadNameOk(value: string): boolean {
   return /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(value)
 }
+
+/** かかった時間(ミリ秒)を、読みやすい長さにする */
+export function duration(milliseconds: number): string {
+  if (milliseconds >= 1000) return `${(milliseconds / 1000).toFixed(2)} 秒`
+  if (milliseconds >= 10) return `${Math.round(milliseconds)} ms`
+  return `${milliseconds.toFixed(1)} ms`
+}
