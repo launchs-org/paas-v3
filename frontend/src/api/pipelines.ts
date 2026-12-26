@@ -58,6 +58,8 @@ export interface PipelineRun {
 export interface Pipeline {
   id: string
   name: string
+  /** 組み込み(リポジトリからのビルド)。変更できない */
+  builtin: boolean
   timeout_seconds: number
   workspace: Workspace | null
   steps: PipelineStep[]
@@ -101,6 +103,8 @@ export function pipelineErrorText(error: unknown): string {
         return error.message + " 使っていないものを減らしてから、もう一度試してください。"
       case "run_finished":
         return "この実行は、すでに完了しています。画面を読み込み直して、結果を確かめてください。"
+      case "build_unavailable":
+        return "この PaaS では、リポジトリからのビルドを使えません。管理者に確認してください。"
       case "not_found":
         return "使っている spec が見つかりません。画面を読み込み直してから、試してください。"
       default:

@@ -1,10 +1,12 @@
-import { ChevronRight, Play, Plus, Workflow } from 'lucide-react'
+import { ChevronRight, GitBranch, Play, Plus, Workflow } from 'lucide-react'
 import { useState } from 'react'
+import { buildsApi, type BuildList } from '@/api/builds'
 import { errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
 import { pipelineActive, pipelineErrorText, pipelinesApi, type Pipeline } from '@/api/pipelines'
 import type { SpecTemplate } from '@/api/specs'
 import type { Volume } from '@/api/types'
+import { BuildDialog } from '@/components/launchs/build-dialog'
 import { ConfirmDialog, NoticeDialog } from '@/components/launchs/dialog'
 import { PipelineDialog } from '@/components/launchs/pipeline-dialog'
 import { PipelineStateMark } from '@/components/launchs/pipeline-state'
@@ -20,7 +22,10 @@ export default function PipelinesPage() {
   const { data, error } = useApi<{ items: Pipeline[] }>(`/projects/${projectId}/pipelines`)
   const { data: specList } = useApi<{ items: SpecTemplate[] }>(`/projects/${projectId}/specs`)
   const { data: volumeList } = useApi<{ items: Volume[] }>(`/projects/${projectId}/volumes`)
+  const { data: buildList } = useApi<BuildList>(`/projects/${projectId}/builds`)
   const pipelines = data?.items ?? []
+  const buildOf = (id: string) => buildList?.items.find((build) => build.id === id)
+  const [building, setBuilding] = useState(false)
   const [dialog, setDialog] = useState<{ pipeline: Pipeline | null } | null>(null)
   const [runTarget, setRunTarget] = useState<Pipeline | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Pipeline | null>(null)
@@ -39,10 +44,18 @@ export default function PipelinesPage() {
   }
 
   const createButton = (
-    <Button variant="primary" size="md" onClick={() => setDialog({ pipeline: null })}>
-      <Plus className="size-4" aria-hidden />
-      パイプラインを作る
-    </Button>
+    <div className="flex flex-wrap justify-center gap-2">
+      {buildList?.available && (
+        <Button variant="outline" size="md" onClick={() => setBuilding(true)}>
+          <GitBranch className="size-4" aria-hidden />
+          リポジトリからビルド
+        </Button>
+      )}
+      <Button variant="primary" size="md" onClick={() => setDialog({ pipeline: null })}>
+        <Plus className="size-4" aria-hidden />
+        パイプラインを作る
+      </Button>
+    </div>
   )
 
   return (
@@ -73,9 +86,18 @@ export default function PipelinesPage() {
                       <Link href={`${base}/${pipeline.id}`} className="font-mono text-[14px] font-semibold text-foreground hover:text-accent">
                         {pipeline.name}
                       </Link>
+                      {pipeline.builtin && (
+                        <>
+                          <span className="ml-2 rounded-md bg-accent-soft px-1.5 py-0.5 text-[11.5px] font-medium text-accent">組み込み</span>
+                          <span className="mt-0.5 block font-mono text-[12px] text-muted-foreground">
+                            {buildOf(pipeline.id)?.repository}@{buildOf(pipeline.id)?.branch}
+                          </span>
+                        </>
+                      )}
                     </Td>
                     <Td className="text-[13px]">
-                      <span className="block text-muted-foreground tnum">{pipeline.steps.length} 個</span>
+                      {pipeline.builtin && <span className="text-muted-foreground">取得 → ビルド → 保存</span>}
+                      <span className={pipeline.builtin ? 'hidden' : 'block text-muted-foreground tnum'}>{pipeline.steps.length} 個</span>
                       <span className="mt-0.5 flex max-w-[460px] flex-wrap items-center gap-1 font-mono text-[12.5px] text-foreground">
                         {pipeline.steps.map((step, index) => (
                           <span key={step.name} className="inline-flex items-center gap-1">
@@ -106,11 +128,13 @@ export default function PipelinesPage() {
                         <Button variant="ghost" size="xs" onClick={() => router.push(`${base}/${pipeline.id}`)}>
                           実行の記録
                         </Button>
-                        <Button variant="ghost" size="xs" onClick={() => setDialog({ pipeline })}>
-                          変える
-                        </Button>
+                        {!pipeline.builtin && (
+                          <Button variant="ghost" size="xs" onClick={() => setDialog({ pipeline })}>
+                            変える
+                          </Button>
+                        )}
                         <Button variant="ghost" size="xs" className="text-muted-foreground hover:text-danger" onClick={() => setDeleteTarget(pipeline)}>
-                          削除
+                          {pipeline.builtin ? '登録を解除' : '削除'}
                         </Button>
                       </div>
                     </Td>
@@ -120,6 +144,20 @@ export default function PipelinesPage() {
             </tbody>
           </table>
         </TableWrap>
+      )}
+
+      {building && (
+        <BuildDialog
+          onClose={() => setBuilding(false)}
+          onSave={(input) =>
+            void send(async () => {
+              const created = await buildsApi.create(projectId, input)
+              setBuilding(false)
+              await refresh()
+              router.push(`${base}/${created.build.id}/runs/${created.run.id}`)
+            })
+          }
+        />
       )}
 
       {dialog && (
@@ -160,13 +198,15 @@ export default function PipelinesPage() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title={deleteTarget ? `${deleteTarget.name} を削除しますか？` : ''}
-        confirmLabel="削除する"
+        title={deleteTarget ? `${deleteTarget.name} を${deleteTarget.builtin ? '登録から解除' : '削除'}しますか？` : ''}
+        confirmLabel={deleteTarget?.builtin ? '解除する' : '削除する'}
         onConfirm={() => {
-          if (deleteTarget) void send(() => pipelinesApi.remove(projectId, deleteTarget.id))
+          if (!deleteTarget) return
+          const target = deleteTarget
+          void send(() => (target.builtin ? buildsApi.remove(projectId, target.id) : pipelinesApi.remove(projectId, target.id)))
         }}
       >
-        定義と、これまでの実行の記録がなくなります。
+        {deleteTarget?.builtin ? 'ビルドの登録と実行の記録がなくなります。作った spec と、動いているものは残ります。' : '定義と、これまでの実行の記録がなくなります。'}
       </ConfirmDialog>
 
       <NoticeDialog open={Boolean(notice)} onOpenChange={(open) => !open && setNotice(null)} title={notice?.title ?? ''}>

@@ -1,5 +1,6 @@
 import { Play, Square } from 'lucide-react'
 import { useState } from 'react'
+import type { BuildList } from '@/api/builds'
 import { errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
 import { pipelineActive, pipelineErrorText, pipelinesApi, type Pipeline, type PipelineRun, type PipelineRunStep, type PipelineStepLogs } from '@/api/pipelines'
@@ -54,6 +55,8 @@ export default function PipelineRunPage() {
   const { data: pipeline, error: pipelineError } = useApi<Pipeline>(`${base}/${pipelineId}`)
   const { data: runList } = useApi<{ items: PipelineRun[] }>(`${base}/${pipelineId}/runs`)
   const runs = runList?.items ?? []
+  const { data: buildList } = useApi<BuildList>(`/projects/${projectId}/builds`)
+  const build = buildList?.items.find((item) => item.id === pipelineId)
   // URL に回の指定が無ければ、いちばん新しい回を出す。
   const run = params.rid ? runs.find((item) => item.id === params.rid) : runs[0]
   const [opened, setOpened] = useState<{ run: string; index: number } | null>(null)
@@ -107,6 +110,26 @@ export default function PipelineRunPage() {
           </>
         }
       />
+
+      {build && (
+        <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 text-[13.5px] shadow-card">
+          <p className="font-mono text-[13px]">
+            github.com/{build.repository}({build.branch})・{build.dockerfile}
+          </p>
+          {build.spec_id ? (
+            <p className="mt-1">
+              ビルドできた spec:{' '}
+              <Link href={`/projects/${projectId}/specs`} className="font-semibold text-accent hover:underline">
+                {build.name}
+              </Link>
+              (spec の画面から起動できます)
+            </p>
+          ) : (
+            <p className="mt-1 text-muted-foreground">ビルドが成功すると、spec「{build.name}」ができます。</p>
+          )}
+          {build.publish_error && <p className="mt-1 text-danger">{build.publish_error}</p>}
+        </div>
+      )}
 
       {pipelineError ? (
         <ErrorBlock reason={errorText(pipelineError)} />
