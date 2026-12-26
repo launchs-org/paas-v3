@@ -46,7 +46,7 @@ spec:
     matchLabels: {app: registry}
   template:
     metadata:
-      labels: {app: registry}
+      labels: {app: registry, admission.datadoghq.com/enabled: "false"}
     spec:
       automountServiceAccountToken: false
       securityContext:
