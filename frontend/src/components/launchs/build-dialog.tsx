@@ -39,7 +39,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
   const nameError = NAME_PATTERN.test(name) ? '' : '英小文字で始め、英小文字・数字・ハイフンの 40 文字以内にしてください。'
   const serviceError = portsError(ports)
   const web = ports.some((item) => item.protocol === 'http')
-  const aliasError = !publish || !web || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字と数字、ハイフンで 40 文字までにしてください。'
+  const aliasError = !publish || !web || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字で始め、英小文字・数字・ハイフンで 40 文字までにしてください。'
 
   const field = (id: string, value: string, change: (value: string) => void, placeholder: string) => (
     <input id={id} value={value} spellCheck={false} placeholder={placeholder} onChange={(event) => change(event.target.value)} className={cn(inputClass, 'font-mono text-[13.5px]')} />
