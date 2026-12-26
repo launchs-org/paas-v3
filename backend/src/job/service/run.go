@@ -227,7 +227,7 @@ func (svc *JobService) Cancel(ctx context.Context, userID string, projectID stri
 		return RunView{}, findError
 	}
 	if run.Finished() {
-		return RunView{}, apperror.Conflict("run_finished", "この実行はもう終わっています")
+		return RunView{}, apperror.Conflict("run_finished", "この実行はすでに完了しています")
 	}
 	if run.RuntimeWorkloadID != "" {
 		if deleteError := svc.runtime.DeleteWorkload(ctx, run.RuntimeWorkloadID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {

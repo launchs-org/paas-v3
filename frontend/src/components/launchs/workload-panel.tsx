@@ -164,7 +164,7 @@ export function WorkloadPanel({
       return true
     } catch (caught) {
       await refresh()
-      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+      setNotice({ title: '失敗しました', body: errorText(caught) })
       return false
     }
   }
@@ -278,7 +278,7 @@ export function WorkloadPanel({
         if (!base.mounts.some((before) => before.volume === mount.volume && before.path === mount.path)) await actions.mount(mount.volume, mount.path)
       }
       if (draft.count !== base.count) await actions.scale(draft.count)
-    }, { title: '反映しました', body: 'コンテナの入れ替えが終わると、状態の表示が切り替わります。前の版には、更新履歴のタブから戻せます。' })
+    }, { title: '反映しています', body: 'コンテナを入れ替えています。この操作には時間がかかります。前の版には、更新履歴のタブから戻せます。' })
     if (ok) {
       setEdited(null)
       setPicked(null)
@@ -938,7 +938,7 @@ export function WorkloadPanel({
               disabled={scalingCount === base.count}
               onClick={() => {
                 const next = scalingCount
-                void run(() => actions.scale(next), { title: '台数を変えました', body: `台数を ${next} 台に変更しました。` }).then(() => setPicked(null))
+                void run(() => actions.scale(next), { title: '台数を変更しました', body: `台数を ${next} 台に変更しました。` }).then(() => setPicked(null))
               }}
             >
               台数を変える
@@ -1025,7 +1025,7 @@ export function WorkloadPanel({
           )}
         </Section>
 
-        <Section title="終わったコンテナ">
+        <Section title="終了したコンテナ">
           {workload.terminated.length === 0 ? (
             <p className="text-[13.5px] text-muted-foreground">まだありません。</p>
           ) : (
@@ -1146,7 +1146,7 @@ export function WorkloadPanel({
         title="起動し直しますか?"
         confirmLabel="再起動"
         tone="primary"
-        onConfirm={() => void run(actions.restart, { title: '起動し直しを始めました', body: '同じ設定のまま、コンテナを入れ替えます。' })}
+        onConfirm={() => void run(actions.restart, { title: '再起動しています', body: 'この操作には時間がかかります。' })}
       >
         同じ設定のまま、コンテナを新しいものに入れ替えます。少しの間、応答が遅くなることがあります。
       </ConfirmDialog>
@@ -1245,7 +1245,7 @@ export function WorkloadPanel({
   const tabsRow = (className?: string) => <PanelTabs tabs={TABS} value={tab} onChange={setTab} className={className} />
 
   const headerActions = status === 'deleting' ? (
-    <p role="status" className="text-[13px] text-muted-foreground">削除しています。コンテナが止まり終わると、一覧から消えます。</p>
+    <p role="status" className="text-[13px] text-muted-foreground">削除しています。この操作には時間がかかります。</p>
   ) : (
     <>
       {status === 'stopped' ? (
@@ -1253,7 +1253,7 @@ export function WorkloadPanel({
           variant="outline"
           size="sm"
           className="border-success bg-success text-white hover:border-success hover:bg-success/90"
-          onClick={() => void run(actions.start, { title: '起動しました', body: 'コンテナを起動しています。' })}
+          onClick={() => void run(actions.start, { title: '起動しています', body: 'この操作には時間がかかります。' })}
         >
           <Play className="size-3" aria-hidden />
           起動
@@ -1418,7 +1418,7 @@ function EnvRowEditor({
                     setValue(env.value)
                   }}
                 >
-                  やめる
+                  キャンセル
                 </Button>
                 {value.trim() === '' && <span className="text-[12.5px] text-danger">値は空にできません</span>}
               </div>
@@ -1533,7 +1533,7 @@ function AddEnv({ existingNames, onAdd }: { existingNames: string[]; onAdd: (env
             setValue('')
           }}
         >
-          やめる
+          キャンセル
         </Button>
       </div>
     </form>
@@ -1616,7 +1616,7 @@ function AddMount({
           追加する
         </Button>
         <Button variant="ghost" size="xs" onClick={() => setOpen(false)}>
-          やめる
+          キャンセル
         </Button>
       </div>
     </form>
@@ -1694,7 +1694,7 @@ function AddFile({ existing, onAdd }: { existing: string[]; onAdd: (file: FileRo
           追加する
         </Button>
         <Button variant="ghost" size="xs" onClick={() => setOpen(false)}>
-          やめる
+          キャンセル
         </Button>
       </div>
     </form>

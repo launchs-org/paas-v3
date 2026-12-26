@@ -105,9 +105,9 @@ export function jobErrorText(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.code) {
       case "job_running":
-        return "前の回がまだ動いています。終わるのを待つか、下の「実行の記録」で止めてから、もう一度試してください。"
+        return "前の回がまだ動いています。完了を待つか、下の「実行の記録」で止めてから、もう一度試してください。"
       case "job_busy":
-        return "前の回の後片付けがまだ終わっていません。少し待ってから、もう一度試してください。"
+        return "前の回の後片付けがまだ完了していません。少し待ってから、もう一度試してください。"
       case "job_limit":
         return "ジョブは 1 つのプロジェクトに 50 個までです。使わないジョブを削除してから、作ってください。"
       case "name_taken":
@@ -119,7 +119,7 @@ export function jobErrorText(error: unknown): string {
       case "secret_unavailable":
         return "環境変数や設定ファイルの値を読めませんでした。spec の画面で入れ直してから試してください。"
       case "run_finished":
-        return "この実行は、もう終わっています。「実行の記録」を読み込み直して、結果を確かめてください。"
+        return "この実行は、すでに完了しています。「実行の記録」を読み込み直して、結果を確かめてください。"
       default:
         return errorText(error)
     }

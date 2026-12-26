@@ -211,7 +211,7 @@ export default function TemplateConfirmPage() {
                           </div>
                         )}
                         {generatedOf(variable) ? (
-                          <p className="text-[12.5px] text-muted-foreground">追加が終わった画面で、作ったパスワードを確かめられます。</p>
+                          <p className="text-[12.5px] text-muted-foreground">追加の完了画面で、作ったパスワードを確かめられます。</p>
                         ) : (
                           <input
                             id={`var-${variable.name}`}
@@ -399,7 +399,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
           <div>
             <h1 className="text-[20px] font-semibold">{failed ? '途中で止まりました' : 'プロビジョニングしています'}</h1>
             <p className="mt-1 text-[13.5px] text-muted-foreground">
-              {failed ? apply.error || '理由は分かりません。' : '受け付けられるようになるまで、少し時間がかかります。'}
+              {failed ? apply.error || '理由は分かりません。' : 'この操作には時間がかかります。'}
             </p>
           </div>
           <p className="text-[26px] leading-none font-semibold tnum">
@@ -422,7 +422,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
               )}
               <span className="flex-1">{STEP_TEXT[step.kind].text(step.name)}</span>
               <span className="text-[12.5px] text-muted-foreground">
-                {step.status === 'done' ? '終わりました' : step.status === 'failed' ? '失敗しました' : step.status === 'running' && !failed ? '実行中' : '待っています'}
+                {step.status === 'done' ? '完了' : step.status === 'failed' ? '失敗' : step.status === 'running' && !failed ? '実行中' : '待機中'}
               </span>
             </li>
           ))}
@@ -447,7 +447,7 @@ function TemplateProgress({ projectId, template, applyId }: { projectId: string;
       <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
         <h1 className="flex items-center gap-2 text-[20px] font-semibold">
           <Check className="size-5 text-success" aria-hidden />
-          追加が終わりました
+          追加が完了しました
         </h1>
         <p className="mt-1 text-[13.5px] text-muted-foreground">{template.name} を用意しました。すぐに使い始められます。</p>
       </div>

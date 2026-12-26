@@ -40,7 +40,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   }
   if (!response.ok) {
     const error = (payload as { error?: { code?: string; message?: string; details?: { field: string; message: string }[] } } | null)?.error
-    throw new ApiError(response.status, error?.code ?? "unknown", error?.message ?? "うまくいきませんでした。しばらくしてから、もう一度試してください。", error?.details ?? [])
+    throw new ApiError(response.status, error?.code ?? "unknown", error?.message ?? "処理に失敗しました。しばらくしてから、もう一度試してください。", error?.details ?? [])
   }
   return payload as T
 }
@@ -60,5 +60,5 @@ export function errorText(error: unknown): string {
     const detail = error.details.length ? "(" + error.details.map((item) => item.message).join("、") + ")" : ""
     return error.message + detail
   }
-  return "うまくいきませんでした。しばらくしてから、もう一度試してください。"
+  return "処理に失敗しました。しばらくしてから、もう一度試してください。"
 }

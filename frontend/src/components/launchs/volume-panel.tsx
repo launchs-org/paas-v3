@@ -332,7 +332,7 @@ export function VolumePanel({
                       setConnectTouched(false)
                     }}
                   >
-                    やめる
+                    キャンセル
                   </Button>
                 </div>
               </form>

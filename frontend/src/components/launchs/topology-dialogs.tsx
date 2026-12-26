@@ -113,7 +113,7 @@ export function NewVolumeDialog({
       footer={
         <>
           <Button variant="outline" size="md" onClick={() => onOpenChange(false)}>
-            やめる
+            キャンセル
           </Button>
           <Button variant="primary" size="md" onClick={submit}>
             作る
@@ -256,7 +256,7 @@ export function NewRouteDialog({
       footer={
         <>
           <Button variant="outline" size="md" onClick={() => onOpenChange(false)}>
-            やめる
+            キャンセル
           </Button>
           <Button variant="primary" size="md" onClick={submit} disabled={targets.length === 0}>
             作る

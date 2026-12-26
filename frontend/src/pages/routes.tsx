@@ -79,7 +79,7 @@ export default function RoutesPage() {
       setNotice(done)
     } catch (caught) {
       await refresh()
-      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+      setNotice({ title: '失敗しました', body: errorText(caught) })
     }
   }
 
@@ -348,7 +348,7 @@ export default function RoutesPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         workloads={workloads}
-        onCreate={(body) => void run(() => actions.create(body), { title: 'ルートを作りました', body: '準備ができると、URL が開けるようになります。' })}
+        onCreate={(body) => void run(() => actions.create(body), { title: 'ルートを作成しています', body: 'この操作には時間がかかります。' })}
       />
 
       {/* パスを追加 */}
@@ -373,7 +373,7 @@ export default function RoutesPage() {
           onSet={(alias) => {
             const name = aliasFor.name
             setAliasFor(null)
-            void run(() => actions.setAlias(name, alias), { title: 'URL を足しました', body: '準備ができると、新しい URL でも開けるようになります。' })
+            void run(() => actions.setAlias(name, alias), { title: 'URL を追加しています', body: 'この操作には時間がかかります。' })
           }}
         />
       )}
@@ -385,7 +385,7 @@ export default function RoutesPage() {
         confirmLabel="外す"
         onConfirm={() => {
           if (!removeAlias) return
-          void run(() => actions.removeAlias(removeAlias.name), { title: 'URL を外しました', body: '自動の URL は、そのまま使えます。' })
+          void run(() => actions.removeAlias(removeAlias.name), { title: 'URL を解除しました', body: '自動の URL は、そのまま使えます。' })
         }}
       >
         {removeAlias && (
@@ -447,7 +447,7 @@ export default function RoutesPage() {
           if (!pendingDest) return
           const change = pendingDest
           setPendingDest(null)
-          void run(() => actions.retarget(change.routeName, change.pathId, targetOf(change.workloadId)), { title: '届け先を変えました', body: '次のアクセスから、新しい届け先に届きます。' })
+          void run(() => actions.retarget(change.routeName, change.pathId, targetOf(change.workloadId)), { title: '届け先を変更しました', body: '次のアクセスから、新しい届け先に届きます。' })
         }}
       >
         これまでの届け先には、もう届かなくなります。変わった瞬間から、新しい届け先に届くようになります。
@@ -500,7 +500,7 @@ function AddPathDialog({
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button
             variant="primary"
@@ -567,7 +567,7 @@ function AliasDialog({ route, onClose, onSet }: { route: Route; onClose: () => v
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button
             variant="primary"

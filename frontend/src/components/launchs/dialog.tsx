@@ -129,7 +129,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
-  cancelLabel = 'やめる',
+  cancelLabel = 'キャンセル',
   tone = 'danger',
   onConfirm,
 }: {

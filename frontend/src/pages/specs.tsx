@@ -70,7 +70,7 @@ export default function SpecsPage() {
       if (done) setNotice(done)
     } catch (caught) {
       await refresh()
-      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+      setNotice({ title: '失敗しました', body: errorText(caught) })
     }
   }
 
@@ -119,7 +119,7 @@ export default function SpecsPage() {
                     variant="ghost"
                     size="xs"
                     className="text-muted-foreground hover:text-danger"
-                    onClick={() => void run(() => api.del(`${base}/drafts/${draft.id}`), { title: '下書きを消しました', body: '入力の途中だった内容がなくなりました。' })}
+                    onClick={() => void run(() => api.del(`${base}/drafts/${draft.id}`), { title: '下書きを削除しました', body: '入力の途中だった内容がなくなりました。' })}
                   >
                     消す
                   </Button>
@@ -482,7 +482,7 @@ function LaunchDialog({
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button
             variant="primary"
@@ -662,7 +662,7 @@ function ApplyDialog({ spec, onClose, onApply }: { spec: SpecTemplate; onClose: 
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button variant="primary" size="md" disabled={!workloadId} onClick={() => onApply(workloadId)}>
             適用する

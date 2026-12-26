@@ -1455,7 +1455,7 @@ export function Topology({
         workloads={workloads}
         onCreate={createRoute}
       />
-      <NoticeDialog open={failure !== ''} onOpenChange={(open) => !open && setFailure('')} title="うまくいきませんでした">
+      <NoticeDialog open={failure !== ''} onOpenChange={(open) => !open && setFailure('')} title="失敗しました">
         {failure}
       </NoticeDialog>
     </div>

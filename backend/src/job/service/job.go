@@ -62,7 +62,7 @@ func convert(err error) error {
 	case errors.Is(err, repository.ErrTooMany):
 		return apperror.Conflict("job_limit", "ジョブの数が上限(50)に達しています")
 	case errors.Is(err, repository.ErrRunInFlight):
-		return apperror.Conflict("job_running", "前の回がまだ動いています。終わってからやり直してください")
+		return apperror.Conflict("job_running", "前の回がまだ動いています。完了してからやり直してください")
 	default:
 		if _, ok := apperror.As(err); ok {
 			return err
@@ -208,7 +208,7 @@ func (svc *JobService) Delete(ctx context.Context, userID string, projectID stri
 			return removeError
 		}
 	}
-	return apperror.Conflict("job_busy", "実行の後片付けが終わっていません。しばらくしてからやり直してください")
+	return apperror.Conflict("job_busy", "実行の後片付けが完了していません。しばらくしてからやり直してください")
 }
 
 // removeLeftovers は、ジョブの、runtime に残っている job を消して、片付け済みにする(ログは写さない。ジョブごと消えるため)。

@@ -25,10 +25,10 @@ const BUILD_STEPS = [
   { name: 'login', label: 'イメージの置き場所にログインする' },
   { name: 'build', label: 'イメージを組み立てる' },
   { name: 'push', label: 'イメージを置く' },
-  { name: 'notify', label: '終わったことを知らせる' },
+  { name: 'notify', label: '完了の通知' },
 ]
 
-const STATUS_TEXT: Record<StepStatus, string> = { done: '終わりました', running: '実行中', pending: '待っています', failed: '失敗しました' }
+const STATUS_TEXT: Record<StepStatus, string> = { done: '完了', running: '実行中', pending: '待機中', failed: '失敗' }
 
 /** 手順の名前を、画面の文にする(知らない名前は、そのまま出す) */
 function stepLabel(name: string): string {
@@ -152,14 +152,14 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
       <div className="space-y-4">
         <div className="rounded-card border border-danger-border bg-danger-soft/50 p-5">
           <h2 className="text-[19px] leading-snug font-semibold text-balance">
-            {deploy ? 'ビルドは終わりましたが、起動の準備で止まりました。' : 'ビルドに失敗しました。'}
+            {deploy ? 'ビルドは完了しましたが、起動の準備で止まりました。' : 'ビルドに失敗しました。'}
           </h2>
           {subtitle}
           <div className="mt-3 space-y-1.5 text-[13.5px] leading-relaxed">
             {link.failed_step && <p>失敗した手順: {stepLabel(link.failed_step)}</p>}
             <p className="break-words">{link.message || '理由は分かりません。'}</p>
             <p className="text-muted-foreground">
-              {deploy ? '内容を確かめて、「もう一度やる」を押してください。' : 'GitHub のビルドの記録で理由を見て、コードを直して push するか、「もう一度やる」を押してください。'}
+              {deploy ? '内容を確かめて、「再実行」を押してください。' : 'GitHub のビルドの記録で理由を見て、コードを直して push するか、「再実行」を押してください。'}
             </p>
           </div>
         </div>
@@ -174,7 +174,7 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" size="md" disabled={busy} onClick={() => void act(() => githubApi.retry(projectId, link.id))}>
             <RotateCw className="size-3.5" aria-hidden />
-            もう一度やる
+            再実行
           </Button>
           <BuildRecordLink url={link.build_url} />
           <Link href={base + '/add'} className={buttonClass('ghost', 'md')}>
@@ -251,7 +251,7 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
         <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
           <h2 className="flex items-center gap-2 text-[20px] leading-tight font-semibold">
             <Check className="size-5 shrink-0 text-success" aria-hidden />
-            spec ができました
+            spec を作成しました
           </h2>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
             push するたびに、spec が新しい版になります。起動は spec の画面から、ジョブはジョブの画面から行います。
@@ -276,7 +276,7 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
       <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
         <h2 className="flex items-center gap-2 text-[20px] leading-tight font-semibold">
           <Check className="size-5 shrink-0 text-success" aria-hidden />
-          追加が終わりました
+          追加が完了しました
         </h2>
         {subtitle}
       </div>

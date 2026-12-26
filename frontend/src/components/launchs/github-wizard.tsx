@@ -548,7 +548,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
             void repoList.mutate()
           }}>
             <RotateCw className="size-3.5" aria-hidden />
-            もう一度読む
+            再読み込み
           </Button>
         </div>
       )

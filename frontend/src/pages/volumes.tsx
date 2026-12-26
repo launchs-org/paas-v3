@@ -54,7 +54,7 @@ export default function VolumesPage() {
       await refresh()
       setNotice(done)
     } catch (caught) {
-      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+      setNotice({ title: '失敗しました', body: errorText(caught) })
     }
   }
 
@@ -231,7 +231,7 @@ export default function VolumesPage() {
           onAttach={(workloadId, path) => {
             const name = items.find((volume) => volume.id === attachId)!.name
             setAttachId(null)
-            void run(() => actions.attach(workloadId, name, path), { title: 'つなぎました', body: 'ワークロードが起動し直して、使えるようになります。' })
+            void run(() => actions.attach(workloadId, name, path), { title: '接続しています', body: 'ワークロードを再起動しています。この操作には時間がかかります。' })
           }}
         />
       )}
@@ -244,8 +244,8 @@ export default function VolumesPage() {
         onConfirm={() => {
           if (!detachTarget) return
           void run(() => actions.detach(detachTarget.mount.workload_id, detachTarget.volume.name), {
-            title: '外しました',
-            body: 'ボリュームの中身は残っています。ワークロードが起動し直します。',
+            title: '解除しました',
+            body: 'ボリュームの中身は残っています。ワークロードを再起動しています。この操作には時間がかかります。',
           })
         }}
       >
@@ -263,7 +263,7 @@ export default function VolumesPage() {
         confirmLabel="削除する"
         onConfirm={() => {
           if (!deleteTarget) return
-          void run(() => actions.remove(deleteTarget.id), { title: '削除しています', body: 'ボリュームと、入っていたデータがなくなります。元には戻せません。' })
+          void run(() => actions.remove(deleteTarget.id), { title: '削除しています', body: 'この操作には時間がかかります。' })
         }}
       >
         保存していたデータがぜんぶなくなります。この操作は元に戻せません。
@@ -329,7 +329,7 @@ function CreateVolumeDialog({
       footer={
         <>
           <Button variant="ghost" size="md" onClick={() => onOpenChange(false)}>
-            やめる
+            キャンセル
           </Button>
           <Button variant="primary" size="md" onClick={submit}>
             作る
@@ -423,7 +423,7 @@ function GrowDialog({
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button
             variant="primary"
@@ -511,7 +511,7 @@ function AttachDialog({
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button
             variant="primary"

@@ -195,7 +195,7 @@ func failureReason(workload runtime.Workload) string {
 	case len(messages) > 0:
 		return strings.Join(messages, " / ")
 	case workload.ExitCode != nil:
-		return fmt.Sprintf("終了コード %d で終わりました", *workload.ExitCode)
+		return fmt.Sprintf("終了コード %d で終了しました", *workload.ExitCode)
 	default:
 		return "失敗しました"
 	}

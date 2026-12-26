@@ -30,7 +30,7 @@ export default function ServicesPage() {
     try {
       await api.post(base + '/services', body)
       await refresh()
-      setNotice({ title: 'サービスを作りました', body: '同じプロジェクトの中から届くようになります。反映のために、ワークロードが起動し直します。' })
+      setNotice({ title: 'サービスを作成しています', body: 'ワークロードを再起動しています。この操作には時間がかかります。' })
     } catch (caught) {
       setNotice({ title: '作れませんでした', body: errorText(caught) })
     }
@@ -242,7 +242,7 @@ function CreateServiceDialog({
       footer={
         <>
           <Button variant="ghost" size="md" onClick={() => onOpenChange(false)}>
-            やめる
+            キャンセル
           </Button>
           <Button
             variant="primary"

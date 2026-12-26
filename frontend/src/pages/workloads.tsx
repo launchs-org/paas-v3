@@ -57,7 +57,7 @@ export default function WorkloadsPage() {
 
       {project?.status === 'creating' && (
         <Callout tone="info" className="mb-4">
-          このプロジェクトは準備中です。準備が終わると、ワークロードを追加できるようになります。
+          プロジェクトを準備しています。この操作には時間がかかります。
         </Callout>
       )}
 

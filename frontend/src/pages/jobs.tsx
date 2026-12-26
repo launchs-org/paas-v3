@@ -49,14 +49,14 @@ function RunStateMark({ state }: { state: RunState }) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-accent">
         {state === 'running' ? <LoaderCircle className="size-3.5 ls-spin" aria-hidden /> : <Square className="size-3 text-accent" aria-hidden />}
-        {state === 'running' ? '実行中' : state === 'starting' ? '起動しています' : '待っています'}
+        {state === 'running' ? '実行中' : state === 'starting' ? '起動しています' : '待機中'}
       </span>
     )
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-muted-foreground">
       <Square className="size-2.5 fill-current" aria-hidden />
-      {state === 'skipped' ? '飛ばしました' : '止めました'}
+      {state === 'skipped' ? 'スキップ' : '停止'}
     </span>
   )
 }
@@ -250,7 +250,7 @@ export default function JobsPage() {
       if (done) setNotice(done)
     } catch (caught) {
       await refresh()
-      setNotice({ title: 'うまくいきませんでした', body: jobErrorText(caught) })
+      setNotice({ title: '失敗しました', body: jobErrorText(caught) })
     }
   }
 
@@ -521,7 +521,7 @@ export default function JobsPage() {
             const editing = dialog.mode === 'edit' ? dialog.job : null
             setDialog(null)
             void send(() => (editing ? jobsApi.replace(projectId, editing.id, input) : jobsApi.create(projectId, input)), {
-              title: editing ? 'ジョブを変えました' : 'ジョブを作りました',
+              title: editing ? 'ジョブを変更しました' : 'ジョブを作成しました',
               body: input.schedule.kind === 'manual' ? '「今すぐ動かす」から実行できます。' : '予定どおりに動きます。',
             })
           }}
@@ -656,13 +656,13 @@ function JobDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={job ? 'ジョブを変える' : '新しいジョブ'}
+      title={job ? 'ジョブを変更' : '新しいジョブ'}
       description="決まった時刻に、決まったコマンドを動かします。1 回の実行は 1 時間(既定)で打ち切り、失敗してもやり直しません。"
       width="lg"
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button variant="primary" size="md" onClick={submit}>
             {job ? '保存する' : '作る'}

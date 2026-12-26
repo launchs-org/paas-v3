@@ -102,7 +102,7 @@ export default function AdminPage() {
       await action()
       return true
     } catch (caught) {
-      setNotice({ title: 'うまくいきませんでした', body: errorText(caught) })
+      setNotice({ title: '失敗しました', body: errorText(caught) })
       return false
     } finally {
       await mutate(() => true)
@@ -424,7 +424,7 @@ function QuotaDialog({ user, run, onClose }: { user: AdminUser; run: Run; onClos
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button variant="primary" size="md" disabled={!data} onClick={() => void save()}>
             保存する
@@ -470,7 +470,7 @@ function InvitesTab({ run, onSecret, onConfirm }: { run: Run; onSecret: ShowSecr
     active: { label: '使えます', className: 'bg-success-soft text-success' },
     used: { label: '使われました', className: 'bg-subtle text-muted-foreground' },
     expired: { label: '期限切れ', className: 'bg-warning-soft text-warning' },
-    revoked: { label: '取り消しました', className: 'bg-subtle text-muted-foreground' },
+    revoked: { label: '取り消し済み', className: 'bg-subtle text-muted-foreground' },
   }
 
   function issue(memo: string) {

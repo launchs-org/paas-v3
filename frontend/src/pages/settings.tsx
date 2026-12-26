@@ -97,7 +97,7 @@ export default function ProjectSettingsPage() {
             </Field>
             {saved && (
               <p className="mt-2 flex items-center gap-1.5 text-[13.5px] text-success" role="status">
-                名前を変えました。（{savedName}）
+                名前を変更しました。（{savedName}）
               </p>
             )}
           </form>
@@ -118,7 +118,7 @@ export default function ProjectSettingsPage() {
               {deleting ? '削除しています' : 'プロジェクトを削除する'}
             </Button>
             {deleting && (
-              <span className="text-[13.5px] text-muted-foreground">削除が終わると、プロジェクトの一覧へ戻ります。</span>
+              <span className="text-[13.5px] text-muted-foreground">削除が完了すると、プロジェクトの一覧へ戻ります。</span>
             )}
           </div>
         </Card>

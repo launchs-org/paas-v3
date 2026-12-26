@@ -120,7 +120,7 @@ export function ErrorBlock({
           className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13.5px] font-medium hover:bg-subtle"
         >
           <RotateCw className="size-3.5" aria-hidden />
-          もう一度読む
+          再読み込み
         </button>
       )}
     </div>

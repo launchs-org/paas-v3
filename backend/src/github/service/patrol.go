@@ -256,7 +256,7 @@ func (patrol *Patrol) afterRun(ctx context.Context, link *model.Link, projectID 
 	switch link.BuildStatus {
 	case model.BuildRunning:
 		if now.Sub(link.BuildRequestedAt) > buildFinishLimit && link.Status == model.StatusBuilding {
-			link.Fail(model.StageBuild, "ビルドが 1 時間たっても終わりません。GitHub のログを確かめてください。")
+			link.Fail(model.StageBuild, "ビルドが 1 時間たっても完了しません。GitHub のログを確かめてください。")
 			return nil
 		}
 		// 失敗のあとの新しい実行は、待つ状態に戻す。

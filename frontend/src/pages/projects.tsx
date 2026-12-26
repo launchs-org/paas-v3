@@ -148,7 +148,7 @@ export default function ProjectsPage() {
                     setName('')
                   }}
                 >
-                  やめる
+                  キャンセル
                 </Button>
                 <Button type="submit" variant="primary" size="md">
                   作る

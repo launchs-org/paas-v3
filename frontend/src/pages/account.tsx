@@ -143,7 +143,7 @@ export default function AccountPage() {
               {changed && (
                 <span className="inline-flex items-center gap-1.5 text-[13.5px] text-success" role="status">
                   <Check className="size-3.5" aria-hidden />
-                  パスワードを変えました。
+                  パスワードを変更しました。
                 </span>
               )}
             </div>

@@ -180,11 +180,11 @@ func (svc *WorkloadService) Instances(ctx context.Context, userID string, projec
 	return instances, nil
 }
 
-// History は、状態の履歴と、終わったコンテナの履歴。
+// History は、状態の履歴と、終了したコンテナの履歴。
 type History struct {
 	// Events は、状態の変わり目(新しい順)。
 	Events []runtime.WorkloadEvent `json:"events"`
-	// Exits は、終わったコンテナ(なぜ、いつ終わったか)。
+	// Exits は、終了したコンテナ(なぜ、いつ終わったか)。
 	Exits []runtime.InstanceExit `json:"exits"`
 }
 
