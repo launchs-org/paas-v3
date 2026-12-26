@@ -296,3 +296,19 @@ spec:
               app.kubernetes.io/name: backend
       ports:
         - port: 8080
+---
+# レジストリの認証先を、ノードから届くようにする(公開の URL は、手前の Cloudflare Access がログインを求めるので使えない)。
+# ノードは Traefik の NodePort を localhost で呼ぶ。通すのは token のパスだけ(パスワードが要る)。
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: paas-registry-token
+  namespace: launchs-paas
+spec:
+  entryPoints: ["web"]
+  routes:
+    - kind: Rule
+      match: Host(`localhost`) && Path(`/api/v1/registry/token`)
+      services:
+        - name: backend
+          port: 8080
