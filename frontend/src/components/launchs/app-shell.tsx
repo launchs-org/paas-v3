@@ -16,6 +16,7 @@ import {
   Sun,
   Timer,
   Waypoints,
+  Workflow,
 } from 'lucide-react'
 import { useEffect } from 'react'
 import { useSWRConfig } from 'swr'
@@ -104,6 +105,13 @@ function projectTabs(projectId: string): TabDef[] {
     icon: Timer,
     href: `/projects/${projectId}/jobs`,
     match: (item) => item.startsWith(`/projects/${projectId}/jobs`),
+  },
+  {
+    key: 'pipelines',
+    label: 'パイプライン',
+    icon: Workflow,
+    href: `/projects/${projectId}/pipelines`,
+    match: (item) => item.startsWith(`/projects/${projectId}/pipelines`),
   },
   {
     key: 'logs',

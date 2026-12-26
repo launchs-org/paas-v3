@@ -22,6 +22,8 @@ import GithubWizard from '@/pages/github-wizard'
 import Jobs from '@/pages/jobs'
 import Logs from '@/pages/logs'
 import { NotFound } from '@/pages/not-found'
+import PipelineRun from '@/pages/pipeline-run'
+import Pipelines from '@/pages/pipelines'
 import Projects from '@/pages/projects'
 import RoutesPage from '@/pages/routes'
 import Services from '@/pages/services'
@@ -61,6 +63,9 @@ const router = createBrowserRouter([
           { path: '/projects/:id/services', element: <Services /> },
           { path: '/projects/:id/routes', element: <RoutesPage /> },
           { path: '/projects/:id/jobs', element: <Jobs /> },
+          { path: '/projects/:id/pipelines', element: <Pipelines /> },
+          { path: '/projects/:id/pipelines/:pid', element: <PipelineRun /> },
+          { path: '/projects/:id/pipelines/:pid/runs/:rid', element: <PipelineRun /> },
           { path: '/projects/:id/logs', element: <Logs /> },
           { path: '/projects/:id/settings', element: <Settings /> },
           { path: '/projects/:id/add', element: <Add /> },
