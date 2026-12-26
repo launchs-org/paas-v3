@@ -10,7 +10,8 @@
 ## 作る順番(2026-12-27、利用者の要望)
 
 1. **到達点 1(実装済み)**: 画面で公開の GitHub のリポジトリの URL、ブランチ、Dockerfile の場所を入れる → fetch、build、push → digest から spec ができる → 起動できる。レジストリ(zot)の配置。
-2. 後で: GitHub App の Webhook、古いイメージの掃除、タグ、段階 3 の結び付けからの移し方(下の該当の節は、まだ実装していない)。
+2. 古いイメージの掃除(実装済み。下の「掃除」)。
+3. 後で: GitHub App の Webhook、タグ、段階 3 の結び付けからの移し方(下の該当の節は、まだ実装していない)。
 
 到達点 1 では、ビルドは段階 3 の結び付け(GitHub の接続)を使わず、URL だけの「ビルドの登録」にする。GitHub Actions の結び付けには手を付けないので、今までのものは変わらない。Dockerfile の無いリポジトリの自動判定はしない。
 
@@ -92,7 +93,8 @@
 |---|---|
 | `REGISTRY_PUSH_HOST` | build の job から見た zot の名前(例: `paas-registry.paas.svc:5000`) |
 | `REGISTRY_PULL_HOST` | ノードから見た zot の名前(例: `localhost:30501`) |
-| `REGISTRY_API_URL` | backend から zot を呼ぶ URL(掃除に使う) |
+| `REGISTRY_API_URL` | backend から zot を呼ぶ URL(掃除に使う。無ければ、掃除だけが止まる) |
+| `REGISTRY_KEEP`、`REGISTRY_CLEANUP_GRACE_SECONDS`、`REGISTRY_CLEANUP_INTERVAL_SECONDS` | 掃除の設定(下の「掃除」) |
 | `REGISTRY_INSECURE` | push を HTTP で行うなら `true` |
 | `REGISTRY_TOKEN_KEY` | 署名の鍵(EC P-256 の PEM を base64 にしたもの。秘密) |
 | `GITHUB_APP_SLUG`、`GITHUB_APP_WEBHOOK_SECRET` | 上の App |
@@ -108,12 +110,41 @@
 
 ## 掃除
 
-- PaaS が push したイメージを記録する。1 時間ごとに、次のどれにも当たらないものを zot から消す(manifest を digest で削除し、中身は zot の GC が消す)。
-  - 各ワークロードの、今の版と、新しい方から `REGISTRY_KEEP`(既定 5)版が指す
-  - 各 spec の今の版が指す
-  - その結び付けの、新しい方から `REGISTRY_KEEP` 個
-- ビルドが実行中の結び付けは、その回は掃除しない。
-- 消したイメージを指す古い版に「戻す」のは 409(理由を出す)。
+利用者と決めたこと(2026-12-27): 掃除は PaaS 側で行う。zot の「新しい N 個を残す」には任せず、PaaS が使っていないものを選んで消す。分からないときは消さない。
+
+### 消してよいもの
+
+PaaS が記録したイメージ(`registry_images`。成功したビルドの push の step の output から。リポジトリと digest)のうち、次の**どれにも当たらない**ものだけを、zot の manifest の削除(digest 指定)で消す。記録の無いもの(記録の前に消えた実行など)は、残り続ける(消さない側に倒す)。
+
+| 残すもの | 調べる所 |
+|---|---|
+| 動いているワークロード、job、パイプラインの step が指す | runtime の、すべての Tenant の、すべての Workload の、残っているすべての版の `image` と `image_digest` |
+| runtime の巻き戻し先の版が指す | 同上(runtime は今の版と新しい 10 版を残し、残っていない版には戻せない) |
+| spec の、今の版と残っているすべての版が指す | `spec_versions.image` |
+| 始まる前の実行(queued、starting)が指す | `pipeline_runs.request`(暗号化を解いて読む) |
+| 登録の新しい方から `REGISTRY_KEEP`(既定 5、1 以上)個 | 登録が残っているリポジトリの記録(まだ spec にできていない結果も、ここで残る) |
+| push から `REGISTRY_CLEANUP_GRACE_SECONDS`(既定 86400)が経っていない | 記録の時刻(実行の終わった時刻) |
+| ビルドが実行中(queued、starting、running)の登録のもの | `pipeline_runs.state` |
+
+- digest が同じなら、リポジトリや書き方が違っても残す。このレジストリのリポジトリを、digest なし(tag)で指すものがあれば、そのリポジトリは丸ごと残す(利用者は、tag でも spec を作れるため)。
+- 「直近のジョブとパイプラインが指すもの」は、定義が指す spec(定義がある間は spec を消せない)、runtime に残っている job と step、上の「新しい方から」と猶予で残る。実行の記録そのものは、イメージを持たないので、数えない。
+- 残っている版が指すイメージは消さないので、「戻す」を断る仕組みは要らない。
+
+### 何も消さない場合
+
+次のどれかが起きた回は、1 つも消さない。次の回にやり直す。
+
+- DB が読めない。始まる前の実行の内容が開けない。
+- runtime の Tenant、Workload、版の一覧が読めない(途中で消えた Workload の 404 は、そのまま進める)。
+- 使っている最中のプロジェクト(`active` で Tenant あり)の Tenant が、runtime の一覧に無い(接続先の取り違えを疑う)。
+
+### 動き
+
+- 記録は 1 分ごと(と、登録の解除の直前)。掃除は `REGISTRY_CLEANUP_INTERVAL_SECONDS`(既定 3600)ごと。`REGISTRY_API_URL` が無ければ、掃除しない(記録はする)。
+- 削除の token は、対象の 1 リポジトリの `pull,delete` だけの短命のものを、PaaS の中で作って使う。token の口は `pull` しか返さない。
+- 1 個の削除に失敗しても、残りは続ける。失敗したものは、次の回にやり直す。同じ manifest に tag が 2 つ以上あれば、digest 指定の削除で、tag もまとめて消える。
+- 消した後も、記録は消さずに `deleted_at` を入れる。同じ digest が後で push されたら、記録を戻す。
+- 中身(blob)は zot の GC が消す(`gcDelay` 2 時間、`gcInterval` 1 時間)。zot には、tag の無い manifest を勝手に消させない(`deleteUntagged: false`)。同じ commit をもう一度ビルドすると tag が新しい方へ移り、古い digest は tag が無くなるが、spec や runtime の版が指していることがあるため。
 
 ## タグ
 
@@ -143,4 +174,7 @@
 - ビルドの step のイメージは、確かめた版の digest に固定した。
 - 成功したビルドを spec やワークロードに反映できないときは、理由を登録の `publish_error` に出し、30 秒から倍々に間隔を空けて、5 回まで試す。反映済みのワークロードには重ねて送らない。
 - 確かめたこと(2026-12-27、手元の k3s。runtime は origin/main): 本物の zot(v2.1.24)、BuildKit(v0.35.2)、crane で、公開のリポジトリのビルド → push → spec → 起動まで。zot は匿名の要求と、他のリポジトリへの push、期限切れの token を断る。BuildKit は `registrytoken` をそのまま送る。
+- 掃除は、実物の zot(配備と同じイメージと設定。GC の間隔だけ短くする)で確かめる(`task test:zot`)。pull と push の token では削除できないこと、消した manifest の層が GC されること、使っている tag なしの manifest が残ることを確かめた。`deleteUntagged: false` が無い設定では、使っている tag なしの manifest が GC に消されることも確かめた。
+- 掃除を本物の runtime とつないだ確認は、していない(偽の runtime のテストだけ)。
+- すでに zot を入れている所は、`deploy/registry/apply.sh` をもう一度流す(zot の設定と、`REGISTRY_API_URL` が足される)。
 - 確かめていないこと: Talos(AppArmor、Longhorn、複数ノード)、大きいイメージ(build の job のディスクと、workspace の 2 GiB)、https の realm。

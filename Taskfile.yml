@@ -62,14 +62,14 @@ tasks:
     desc: go vet
     dir: backend
     cmds:
-      - go vet -tags e2e,apitest ./...
+      - go vet -tags e2e,apitest,zot ./...
 
   lint:
     desc: golangci-lint(.golangci.yml)
     deps: [tools]
     dir: backend
     cmds:
-      - "{{.TOOLS_BIN}}/golangci-lint run --config ../.golangci.yml --build-tags e2e,apitest ./..."
+      - "{{.TOOLS_BIN}}/golangci-lint run --config ../.golangci.yml --build-tags e2e,apitest,zot ./..."
 
   test:
     desc: "単体テスト(DB を使うテストを含む。paas-db が要るので起動する)"
@@ -97,6 +97,11 @@ tasks:
       - task: lint
       - task: test
       - task: test:api
+
+  test:zot:
+    desc: 古いイメージの掃除を、実物の zot(127.0.0.1 に一時的に起動して、終わったら消す)で確かめる
+    cmds:
+      - sh deploy/registry/verify.sh
 
   e2e:
     desc: 本物の runtime(検証用の k3s の中)に対する E2E。backend を起動してから動かす

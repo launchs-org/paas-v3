@@ -300,6 +300,15 @@ func (fake *fakeRuntime) createWorkload(writer http.ResponseWriter, request *htt
 	reply(writer, http.StatusAccepted, workload)
 }
 
+// addWorkload は、版の並び(古い順)を持つ Workload を、API を通さずに足す。今の版は最後。
+func (fake *fakeRuntime) addWorkload(tenantID string, specs []runtime.SpecInput) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	workload := &runtime.Workload{ID: fake.nextID(), TenantID: tenantID, Name: "extra", Type: "long_running", SpecVersion: len(specs), Status: "running", CreatedAt: time.Now()}
+	fake.workloads[workload.ID] = workload
+	fake.specs[workload.ID] = specs
+}
+
 // workload は、/api/v1/workloads 以下を処理する。
 func (fake *fakeRuntime) workload(writer http.ResponseWriter, request *http.Request, parts []string) {
 	workload := fake.workloads[parts[0]]

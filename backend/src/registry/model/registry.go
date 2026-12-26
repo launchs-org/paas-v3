@@ -25,6 +25,8 @@ const userPrefix = "p-"
 const (
 	ActionPull = "pull"
 	ActionPush = "push"
+	// ActionDelete は、掃除だけが使う。利用者とビルドの job に渡る token には、決して入れない。
+	ActionDelete = "delete"
 )
 
 // Access は、token が許すリポジトリと操作。

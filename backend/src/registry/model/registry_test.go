@@ -54,3 +54,16 @@ func TestAttachAndAccess(test *testing.T) {
 		test.Fatal("署名を確かめられません")
 	}
 }
+
+// TestPullAccess_削除を許さない は、利用者に渡す token の範囲に、削除と push が入らないことを確かめる。
+func TestPullAccess_削除を許さない(test *testing.T) {
+	for _, scope := range []string{"repository:p/b:delete", "repository:p/b:*", "repository:p/b:push,delete", "registry:catalog:*"} {
+		if access := PullAccess("p", []string{scope}); len(access) != 0 {
+			test.Errorf("%s には何も許さないはずが %+v でした", scope, access)
+		}
+	}
+	access := PullAccess("p", []string{"repository:p/b:pull,push,delete"})
+	if len(access) != 1 || len(access[0].Actions) != 1 || access[0].Actions[0] != ActionPull {
+		test.Errorf("pull だけのはずが %+v でした", access)
+	}
+}

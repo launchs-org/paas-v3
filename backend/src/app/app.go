@@ -9,9 +9,13 @@ import (
 
 	"github.com/launchs-org/paas-v3/src/platformbuild"
 	buildcontroller "github.com/launchs-org/paas-v3/src/platformbuild/controller"
+	buildmodel "github.com/launchs-org/paas-v3/src/platformbuild/model"
 	buildservice "github.com/launchs-org/paas-v3/src/platformbuild/service"
+	registryclient "github.com/launchs-org/paas-v3/src/registry/client"
 	registrycontroller "github.com/launchs-org/paas-v3/src/registry/controller"
 	registrymodel "github.com/launchs-org/paas-v3/src/registry/model"
+	registryrepository "github.com/launchs-org/paas-v3/src/registry/repository"
+	registryservice "github.com/launchs-org/paas-v3/src/registry/service"
 
 	"gorm.io/gorm"
 
@@ -80,6 +84,8 @@ type App struct {
 	Pipelines *pipelineservice.PipelineService
 	// Builds は、ビルドの結果を spec にする見回りを持つ。
 	Builds *buildservice.BuildService
+	// Images は、push したイメージの記録と掃除。レジストリの設定が無ければ nil。
+	Images *registryservice.CleanupService
 	// Applies は、適用の記録(起動のときに、途中のものを終わらせる)。
 	Applies *templaterepository.ApplyRepository
 	// GitHub は、GitHub 連携の見回りを持つ。
@@ -128,7 +134,12 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	buildStore, planner := platformbuild.Wire(database, images, settings.Registry)
 	pipelines := pipelineservice.NewPipelineService(pipelineservice.Parts{Store: pipelinerepository.NewPipelineRepository(database, clock), Runtime: client, Specs: specs,
 		Projects: projects, Lookup: projectStore, Gate: ledger, Box: box, Builtin: planner, Registry: images}, clock)
-	builds := buildservice.NewBuildService(buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Projects: projects, Registry: images}, clock)
+	cleanup := newCleanup(settings, images, cleanupParts{database: database, client: client, box: box, clock: clock})
+	buildParts := buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Projects: projects, Registry: images}
+	if cleanup != nil {
+		buildParts.Images = cleanup
+	}
+	builds := buildservice.NewBuildService(buildParts, clock)
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Specs: specs, Jobs: jobs, Volumes: volumes, Routes: routes, Limits: ledger})
 
@@ -153,7 +164,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		registrycontroller.NewTokenController(images),
 		admincontroller.NewAdminController(admins, clientIP),
 	)
-	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Pipelines: pipelines, Builds: builds, Applies: applies, GitHub: github}, nil
+	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Pipelines: pipelines, Builds: builds, Images: cleanup, Applies: applies, GitHub: github}, nil
 }
 
 // newRegistry は、PaaS のレジストリを作る。基盤でのビルドの設定が無ければ nil で、その機能だけが止まる。
@@ -163,4 +174,26 @@ func newRegistry(settings config.Config, clock func() time.Time) *registrymodel.
 	}
 	return registrymodel.New(settings.Registry.PushHost, settings.Registry.PullHost, settings.Registry.Service,
 		registrymodel.Keys{Token: settings.Registry.TokenKey, Password: settings.SecretKey}, clock)
+}
+
+// cleanupParts は、掃除の部品を作るのに使うもの。
+type cleanupParts struct {
+	database *gorm.DB
+	client   *runtime.Client
+	box      *secretbox.Box
+	clock    func() time.Time
+}
+
+// newCleanup は、イメージの記録と掃除を作る。レジストリが無ければ nil。REGISTRY_API_URL が無ければ、記録だけする。
+func newCleanup(settings config.Config, images *registrymodel.Registry, parts cleanupParts) *registryservice.CleanupService {
+	if images == nil {
+		return nil
+	}
+	cleanup := registryservice.Parts{Store: registryrepository.NewImageRepository(parts.database, parts.clock), Runtime: parts.client, Box: parts.box,
+		Retention: registrymodel.Retention{Keep: settings.Registry.Keep, Grace: settings.Registry.CleanupGrace},
+		Interval:  settings.Registry.CleanupInterval, PushStep: buildmodel.StepPush}
+	if settings.Registry.APIURL != "" {
+		cleanup.Registry = registryclient.NewZot(settings.Registry.APIURL, images)
+	}
+	return registryservice.NewCleanupService(cleanup, parts.clock)
 }

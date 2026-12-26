@@ -48,12 +48,19 @@ type ProjectGuard interface {
 	Require(ctx context.Context, userID string, projectID string) (projectmodel.Project, error)
 }
 
+// ImageRecorder は、push したイメージの記録(registry の service が満たす)。
+type ImageRecorder interface {
+	Record(ctx context.Context) error
+}
+
 // Parts は、使う部品。
 type Parts struct {
 	Store     BuildStore
 	Pipelines Pipelines
 	Specs     Specs
 	Projects  ProjectGuard
+	// Images は、登録を消す前に、push したイメージを記録する(レジストリが無ければ nil)。
+	Images ImageRecorder
 	// Registry は、レジストリ。nil なら、この機能は使えない。
 	Registry *registrymodel.Registry
 }
@@ -164,6 +171,12 @@ func (svc *BuildService) List(ctx context.Context, userID string, projectID stri
 
 // Delete は、登録を解除する(組み込みのパイプラインと実行の記録が消える。作った spec と、動いているものは残る)。
 func (svc *BuildService) Delete(ctx context.Context, userID string, projectID string, buildID string) error {
+	// 実行の記録が消えると、掃除の手がかりが無くなる。記録できなくても、イメージが残るだけなので、解除は続ける。
+	if svc.parts.Images != nil {
+		if recordError := svc.parts.Images.Record(ctx); recordError != nil {
+			slog.WarnContext(ctx, "push したイメージを記録できませんでした", "build_id", buildID, "error", recordError.Error())
+		}
+	}
 	return svc.parts.Pipelines.RemoveBuiltin(ctx, userID, projectID, buildID)
 }
 

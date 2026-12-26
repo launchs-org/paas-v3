@@ -10,6 +10,8 @@ cd "$(dirname "$0")"
 SERVICE="${SERVICE:-paas-registry}"
 NODE_PORT="${NODE_PORT:-30501}"
 SIZE="${SIZE:-20Gi}"
+# backend から zot を呼ぶ URL(掃除に使う)。backend がクラスタの外なら、届く URL を渡す(手元の k3s と compose なら http://k3s:30501)。
+API_URL="${API_URL:-http://registry.paas-registry.svc:5000}"
 KEY_DIR="${KEY_DIR:-.keys}"
 
 umask 077
@@ -32,6 +34,7 @@ $KUBECTL -n paas-registry rollout status deployment/registry --timeout=180s
   echo "REGISTRY_PUSH_HOST=registry.paas-registry.svc:5000"
   echo "REGISTRY_PULL_HOST=localhost:$NODE_PORT"
   echo "REGISTRY_INSECURE=true"
+  echo "REGISTRY_API_URL=$API_URL"
   echo "REGISTRY_SERVICE=$SERVICE"
   echo "REGISTRY_TOKEN_KEY=$(base64 < "$KEY_DIR/key.pem" | tr -d '\n')"
 } > "$KEY_DIR/paas.env"

@@ -6,9 +6,11 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Registry は、基盤でのビルドと、そのイメージを置くレジストリ(zot)の設定。3 つの必須の値がすべて無ければ、この機能だけを止める。
@@ -26,6 +28,11 @@ type Registry struct {
 	FetchImage string
 	BuildImage string
 	PushImage  string
+	// APIURL は、掃除で backend から呼ぶ URL(空なら掃除しない)。Keep、CleanupGrace、CleanupInterval は、掃除の設定。
+	APIURL          string
+	Keep            int
+	CleanupGrace    time.Duration
+	CleanupInterval time.Duration
 	// CPUMillis と MemoryMB は、build の step の大きさ。TimeoutSeconds は、ビルド全体の制限時間。
 	CPUMillis      int
 	MemoryMB       int
@@ -68,10 +75,23 @@ func loadRegistry(lookup func(string) string, problems *[]string) Registry {
 		}
 		return value
 	}
-	return Registry{PushHost: push, PullHost: pull, Insecure: trimmed("REGISTRY_INSECURE") == "true", Service: valueOr(lookup("REGISTRY_SERVICE"), "paas-registry"), TokenKey: key,
+	settings := Registry{PushHost: push, PullHost: pull, Insecure: trimmed("REGISTRY_INSECURE") == "true", Service: valueOr(lookup("REGISTRY_SERVICE"), "paas-registry"), TokenKey: key,
 		FetchImage: valueOr(lookup("BUILDER_FETCH_IMAGE"), defaultFetchImage), BuildImage: valueOr(lookup("BUILDER_BUILD_IMAGE"), defaultBuildImage),
 		PushImage: valueOr(lookup("BUILDER_PUSH_IMAGE"), defaultPushImage), CPUMillis: number("BUILD_CPU_MILLIS", 1000), MemoryMB: number("BUILD_MEMORY_MB", 2048),
 		TimeoutSeconds: number("BUILD_TIMEOUT_SECONDS", 1800)}
+	loadCleanup(&settings, trimmed("REGISTRY_API_URL"), number, problems)
+	return settings
+}
+
+// loadCleanup は、古いイメージの掃除の設定を読む。number は、正の整数を読む。
+func loadCleanup(settings *Registry, apiURL string, number func(string, int) int, problems *[]string) {
+	if parsed, parseError := url.Parse(apiURL); apiURL != "" && (parseError != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil) {
+		*problems = append(*problems, "REGISTRY_API_URL は http か https の URL にしてください(認証の情報は入れない)")
+	}
+	settings.APIURL = apiURL
+	settings.Keep = number("REGISTRY_KEEP", 5)
+	settings.CleanupGrace = time.Duration(number("REGISTRY_CLEANUP_GRACE_SECONDS", 86400)) * time.Second
+	settings.CleanupInterval = time.Duration(number("REGISTRY_CLEANUP_INTERVAL_SECONDS", 3600)) * time.Second
 }
 
 // parseTokenKey は、base64 にした PEM の EC P-256 の秘密鍵を読む(読めなければ nil)。
