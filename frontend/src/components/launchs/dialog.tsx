@@ -35,7 +35,13 @@ export function Dialog({
 }) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  const close = useCallback(() => onOpenChange(false), [onOpenChange])
+  // 呼び出し側は onOpenChange を描画のたびに作り直すので、ref に持つ。依存に入れると、
+  // 1 文字打つたびに下の effect がやり直されて、フォーカスが最初の欄に戻ってしまう。
+  const openChangeRef = useRef(onOpenChange)
+  useEffect(() => {
+    openChangeRef.current = onOpenChange
+  })
+  const close = useCallback(() => openChangeRef.current(false), [])
 
   useEffect(() => {
     if (!open) return

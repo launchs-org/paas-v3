@@ -46,7 +46,7 @@ export default function AddImagePage() {
   const portError = port.trim() !== '' && (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) ? '1〜65535 の数字で入れてください。' : ''
   const publishes = publish && port.trim() !== ''
   const alias = hostName.trim()
-  const hostError = publishes && alias !== '' && !ALIAS_PATTERN.test(alias) ? '英小文字と数字、ハイフンで入れてください(先頭と末尾はハイフン以外)。' : ''
+  const hostError = publishes && alias !== '' && !ALIAS_PATTERN.test(alias) ? '英小文字で始め、英小文字・数字・ハイフンで 40 文字までにしてください(末尾はハイフン以外)。' : ''
   const envError = envs.some((env) => env.name.trim() === '' ? env.value !== '' : !ENV_NAME.test(env.name.trim()))
   const hasError = Boolean(nameError || imageError || portError || hostError || envError)
 

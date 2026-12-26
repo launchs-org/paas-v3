@@ -14,6 +14,7 @@ import (
 func Wire(database *gorm.DB, images *registrymodel.Registry, settings config.Registry) (*repository.BuildRepository, *service.Planner) {
 	store := repository.NewBuildRepository(database)
 	planner := service.NewPlanner(store, images, service.Settings{FetchImage: settings.FetchImage, BuildImage: settings.BuildImage, PushImage: settings.PushImage,
-		CPUMillis: settings.CPUMillis, MemoryMB: settings.MemoryMB, TimeoutSeconds: settings.TimeoutSeconds, Insecure: settings.Insecure})
+		RailpackFrontend: settings.RailpackFrontend,
+		CPUMillis:        settings.CPUMillis, MemoryMB: settings.MemoryMB, TimeoutSeconds: settings.TimeoutSeconds, Insecure: settings.Insecure})
 	return store, planner
 }

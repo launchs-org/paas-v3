@@ -228,7 +228,7 @@ export function NewRouteDialog({
 
   const aliasTrimmed = aliasName.trim().toLowerCase()
   const aliasHost = aliasTrimmed ? aliasTrimmed + suffix : null
-  const aliasError = aliasTrimmed === '' || ALIAS_PATTERN.test(aliasTrimmed) ? '' : '小文字の英数字とハイフンで 40 文字までにしてください（例: attendance）。'
+  const aliasError = aliasTrimmed === '' || ALIAS_PATTERN.test(aliasTrimmed) ? '' : '英小文字で始め、英小文字・数字・ハイフンで 40 文字までにしてください（例: attendance）。'
   const pathError = path.trim() === '' ? 'パスを入れてください。' : !path.trim().startsWith('/') ? '/ で始まるパスを入れてください。' : ''
   const targetError =
     targets.length === 0

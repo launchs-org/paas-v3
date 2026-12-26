@@ -53,6 +53,7 @@ services:
       BUILDER_FETCH_IMAGE: ${BUILDER_FETCH_IMAGE:-}
       BUILDER_BUILD_IMAGE: ${BUILDER_BUILD_IMAGE:-}
       BUILDER_PUSH_IMAGE: ${BUILDER_PUSH_IMAGE:-}
+      BUILDER_RAILPACK_FRONTEND: ${BUILDER_RAILPACK_FRONTEND:-}
     depends_on:
       paas-db:
         condition: service_healthy

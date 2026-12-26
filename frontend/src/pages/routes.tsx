@@ -556,7 +556,7 @@ function AliasDialog({ route, onClose, onSet }: { route: Route; onClose: () => v
   const [alias, setAlias] = useState('')
   const [touched, setTouched] = useState(false)
   const value = alias.trim().toLowerCase()
-  const error = ALIAS_PATTERN.test(value) ? '' : '小文字の英数字とハイフンで 40 文字までにしてください（例: attendance）。'
+  const error = ALIAS_PATTERN.test(value) ? '' : '英小文字で始め、英小文字・数字・ハイフンで 40 文字までにしてください（例: attendance）。'
   return (
     <Dialog
       open

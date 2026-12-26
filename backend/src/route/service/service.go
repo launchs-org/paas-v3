@@ -12,8 +12,8 @@ import (
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
+	"github.com/launchs-org/paas-v3/src/route/model"
 	"github.com/launchs-org/paas-v3/src/runtime"
-	workloadmodel "github.com/launchs-org/paas-v3/src/workload/model"
 	workloadrepo "github.com/launchs-org/paas-v3/src/workload/repository"
 )
 
@@ -223,13 +223,10 @@ func (svc *RouteService) checkTarget(ctx context.Context, projectID string, work
 	return nil
 }
 
-// ValidateName は、公開 URL の名前の形(英小文字で始まる、英小文字・数字・- だけ)を確かめる。
+// ValidateName は、公開 URL の名前の形を確かめて、利用者に返すエラーにする(規則は model)。
 func ValidateName(name string) error {
-	if nameError := workloadmodel.ValidateName(name); nameError != nil {
-		return apperror.InvalidRequest("公開 URL の名前は英小文字で始まり、英小文字・数字・- だけの 40 文字以内にしてください")
-	}
-	if len(name) > 40 {
-		return apperror.InvalidRequest("公開 URL の名前は 40 文字以内にしてください")
+	if nameError := model.ValidateName(name); nameError != nil {
+		return apperror.InvalidRequest(nameError.Error())
 	}
 	return nil
 }

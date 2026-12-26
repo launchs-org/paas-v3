@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	routemodel "github.com/launchs-org/paas-v3/src/route/model"
 )
 
 // namePattern は、登録の名前(パイプラインと spec の名前になる)の形。
@@ -129,11 +131,9 @@ func New(input Input) (Build, error) {
 	if !namePattern.MatchString(build.Name) {
 		return Build{}, errors.New("名前は、英小文字で始め、英小文字・数字・- の 40 文字以内にしてください(末尾に - は使えません)")
 	}
-	if build.Branch == "" {
-		build.Branch = "main"
-	}
-	if !branchPattern.MatchString(build.Branch) || strings.HasPrefix(build.Branch, "-") || strings.Contains(build.Branch, "..") {
-		return Build{}, errors.New("ブランチの名前が正しくありません")
+	var branchError error
+	if build.Branch, branchError = branchName(build.Branch); branchError != nil {
+		return Build{}, branchError
 	}
 	var pathError error
 	if build.Context, pathError = relativePath(input.Context, "."); pathError != nil {
@@ -154,7 +154,10 @@ func New(input Input) (Build, error) {
 		if build.PublicPort() == "" {
 			return Build{}, errors.New("公開するには、種類が http のサービスを 1 つ以上足してください")
 		}
-		build.Alias = strings.TrimSpace(input.Alias)
+		var aliasError error
+		if build.Alias, aliasError = aliasName(input.Alias); aliasError != nil {
+			return Build{}, aliasError
+		}
 	}
 	return build, nil
 }
@@ -167,6 +170,21 @@ func (build Build) PublicPort() string {
 		}
 	}
 	return ""
+}
+
+// ListenPort は、アプリに PORT で知らせる番号。Railpack が作るイメージは PORT を見て待ち受けるので、公開するサービスの番号にする。
+// Dockerfile のときと、http のサービスが無いときは、知らせない。
+func (build Build) ListenPort() (string, bool) {
+	name := build.PublicPort()
+	if build.Method != MethodRailpack || name == "" {
+		return "", false
+	}
+	for _, port := range build.Ports {
+		if port.Name == name {
+			return strconv.Itoa(port.Port), true
+		}
+	}
+	return "", false
 }
 
 // ports は、サービスの指定を確かめる(名前と番号の重複は断る)。
@@ -192,6 +210,29 @@ func ports(inputs []Port) ([]Port, error) {
 		result = append(result, port)
 	}
 	return result, nil
+}
+
+// branchName は、ブランチの名前を確かめる(省けば main)。
+func branchName(value string) (string, error) {
+	if value == "" {
+		return "main", nil
+	}
+	if !branchPattern.MatchString(value) || strings.HasPrefix(value, "-") || strings.Contains(value, "..") {
+		return "", errors.New("ブランチの名前が正しくありません")
+	}
+	return value, nil
+}
+
+// aliasName は、追加の名前を確かめる(空なら足さない)。後で公開するときに断られないように、登録のときに確かめる。
+func aliasName(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil
+	}
+	if nameError := routemodel.ValidateName(value); nameError != nil {
+		return "", nameError
+	}
+	return value, nil
 }
 
 // method は、組み立て方を確かめる(省けば Dockerfile)。

@@ -83,7 +83,10 @@ export default function PipelineRunPage() {
     refreshInterval: (latest) => (latest?.items.some((item) => pipelineActive(item.state)) ? 2000 : 4000),
   })
   const runs = runList?.items ?? []
-  const { data: buildList } = useApi<BuildList>(`/projects/${projectId}/builds`)
+  // 実行中は、実行と同じ間隔で読み直す(終わった後に、spec と公開の結果が入る)。
+  const { data: buildList } = useApi<BuildList>(`/projects/${projectId}/builds`, {
+    refreshInterval: runs.some((item) => pipelineActive(item.state)) ? 2000 : 4000,
+  })
   const build = buildList?.items.find((item) => item.id === pipelineId)
   // URL に回の指定が無ければ、いちばん新しい回を出す。
   const run = params.rid ? runs.find((item) => item.id === params.rid) : runs[0]

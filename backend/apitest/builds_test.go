@@ -232,7 +232,9 @@ func TestBuilds_入れ替えに失敗したら間隔を空けて回数まで試�
 
 // TestBuilds_Railpackを選ぶと判定のstepが入る は、4 つの step になり、秘密が push の step にだけ渡り、build のディスクが増えることを確かめる。
 func TestBuilds_Railpackを選ぶと判定のstepが入る(test *testing.T) {
-	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	environment := buildEnvironment(test)
+	environment["BUILDER_RAILPACK_FRONTEND"] = "registry.example/frontend:test"
+	harness := newHarnessWith(test, "open", environment)
 	user := harness.signup("railpack-owner")
 	base := "/api/v1/projects/" + user.newProject("p")
 	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "method": "railpack"})
@@ -253,6 +255,87 @@ func TestBuilds_Railpackを選ぶと判定のstepが入る(test *testing.T) {
 	if strings.Join(names, ",") != "fetch,plan,build,push" || steps[2].Spec.Resources.EphemeralStorageMiB != 6144 {
 		test.Fatalf("step が違います: %v %+v", names, steps[2].Spec.Resources)
 	}
+	// 設定した frontend と、ビルドする場所が、step の環境変数で渡る。
+	values := func(index int) map[string]string {
+		result := map[string]string{}
+		for _, env := range steps[index].Spec.Env {
+			result[env.Name] = env.Value
+		}
+		return result
+	}
+	if values(0)["REPOSITORY_URL"] != "https://github.com/octo/web.git" || values(1)["BUILD_CONTEXT"] != "." ||
+		values(2)["RAILPACK_FRONTEND"] != "registry.example/frontend:test" || values(2)["BUILD_CONTEXT"] != "." {
+		test.Fatalf("環境変数が違います: %v %v %v", values(0), values(1), values(2))
+	}
+}
+
+// TestBuilds_Railpackでは公開するポートをPORTで知らせる は、spec に PORT が入ることを確かめる。
+func TestBuilds_Railpackでは公開するポートをPORTで知らせる(test *testing.T) {
+	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	harness.fake.stepOutputs = map[string]string{"push": "sha256:" + strings.Repeat("a", 64) + " " + strings.Repeat("b", 40)}
+	user := harness.signup("port-owner")
+	base := "/api/v1/projects/" + user.newProject("p")
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "method": "railpack",
+		"publish": true, "ports": []map[string]any{{"name": "web", "port": 3000, "protocol": "http"}}})
+	finishBuild(harness, user, base, created, 4)
+	harness.app.Builds.Publish(context.Background())
+	for _, versions := range harness.fake.specs {
+		if len(versions[0].Env) != 1 || versions[0].Env[0].Name != "PORT" || versions[0].Env[0].Value != "3000" {
+			test.Fatalf("PORT が違います: %+v", versions[0].Env)
+		}
+	}
+	if len(harness.fake.specs) != 1 {
+		test.Fatalf("起動していません: %d", len(harness.fake.specs))
+	}
+}
+
+// finishBuild は、始めたビルドの step をすべて成功で終わらせて、結果を記録する。
+func finishBuild(harness *harness, user *client, base string, created map[string]any, steps int) {
+	build, _ := created["build"].(map[string]any)
+	run, _ := created["run"].(map[string]any)
+	runtimeID := harness.fake.livePipelines()[0].ID
+	for range steps {
+		harness.fake.finishStep(runtimeID, 0)
+	}
+	user.must(http.StatusOK, "GET", base+"/pipelines/"+text(build, "id")+"/runs/"+text(run, "id"), nil)
+}
+
+// TestBuilds_公開の途中で止まっても続きを行う は、spec を作った後に記録できずに止まった回を、次の回が引き継いで、
+// 起動と公開を 1 回だけ行うことを確かめる。追加の名前だけが使えないときは、そのことを伝える。
+func TestBuilds_公開の途中で止まっても続きを行う(test *testing.T) {
+	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	digest := "sha256:" + strings.Repeat("a", 64)
+	harness.fake.stepOutputs = map[string]string{"push": digest + " " + strings.Repeat("b", 40)}
+	user := harness.signup("resume-owner")
+	projectID := user.newProject("p")
+	base := "/api/v1/projects/" + projectID
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "publish": true,
+		"alias": "taken", "ports": []map[string]any{{"name": "web", "port": 3000, "protocol": "http"}}})
+	build, _ := created["build"].(map[string]any)
+	finishBuild(harness, user, base, created, 3)
+	// 前の回が、spec を作った所で止まった形にする。追加の名前は、他で使われている。
+	user.must(http.StatusCreated, "POST", base+"/specs", map[string]any{"name": "web",
+		"image": "localhost:30501/" + projectID + "/" + text(build, "id") + "@" + digest, "ports": []map[string]any{{"name": "web", "port": 3000, "protocol": "http"}}})
+	harness.exec("INSERT INTO public_hosts (host, project_id, created_at) VALUES ('taken-run.apps.test', '" + projectID + "', now())")
+	harness.app.Builds.Publish(context.Background())
+
+	check := func() {
+		listed := items(user.must(http.StatusOK, "GET", base+"/builds", nil))
+		if workloads := items(user.must(http.StatusOK, "GET", base+"/workloads", nil)); len(workloads) != 1 {
+			test.Fatalf("ワークロードは 1 つのはずです: %v %v", workloads, listed[0])
+		}
+		if len(harness.fake.routes) != 1 {
+			test.Fatalf("公開 URL は 1 つのはずです: %v %v", harness.fake.routes, listed[0])
+		}
+		if message := text(listed[0], "publish_error"); !strings.HasPrefix(message, "公開しましたが、追加の名前(taken)は付けられませんでした") {
+			test.Fatalf("理由が違います: %q", message)
+		}
+	}
+	check()
+	// 起動と公開の後で記録できなかった形にしても、二重には作らない。
+	harness.exec("UPDATE builds SET spec_id = NULL, published_run_id = NULL")
+	harness.app.Builds.Publish(context.Background())
+	check()
 }
 
 // TestBuilds_公開を頼むとできたら起動して公開する は、最初の成功で、ワークロードと公開 URL が 1 回だけできることと、

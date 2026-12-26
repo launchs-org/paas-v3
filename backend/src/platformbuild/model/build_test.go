@@ -111,3 +111,29 @@ func TestNew_サービスと公開(test *testing.T) {
 		}
 	}
 }
+
+// TestNew_追加の名前 は、公開 URL の名前にできないものを、登録のときに断ることを確かめる。
+func TestNew_追加の名前(test *testing.T) {
+	base := Input{Name: "web", URL: "https://github.com/octo/web", Publish: true, Ports: []Port{{Name: "web", Port: 3000, Protocol: "http"}}}
+	cases := map[string]bool{"": true, "shop-1": true, "1shop": false, "Shop": false, "shop-": false, strings.Repeat("a", 40): true, strings.Repeat("a", 41): false}
+	for alias, ok := range cases {
+		input := base
+		input.Alias = alias
+		if _, err := New(input); (err == nil) != ok {
+			test.Errorf("%q: %v", alias, err)
+		}
+	}
+}
+
+// TestBuild_ListenPort は、PORT を知らせるのは、Railpack で、http のサービスがあるときだけで、最初の http の番号であることを確かめる。
+func TestBuild_ListenPort(test *testing.T) {
+	ports := []Port{{Name: "db", Port: 5432, Protocol: "tcp"}, {Name: "web", Port: 3000, Protocol: "http"}, {Name: "api", Port: 4000, Protocol: "http"}}
+	if port, ok := (Build{Method: MethodRailpack, Ports: ports}).ListenPort(); !ok || port != "3000" {
+		test.Fatal(port, ok)
+	}
+	for _, build := range []Build{{Method: MethodDockerfile, Ports: ports}, {Method: MethodRailpack, Ports: ports[:1]}} {
+		if port, ok := build.ListenPort(); ok {
+			test.Fatal(port)
+		}
+	}
+}

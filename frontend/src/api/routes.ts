@@ -30,4 +30,4 @@ export function routeApi(projectId: string) {
 }
 
 /** 利用者が足す名前(backend と同じ決まり) */
-export const ALIAS_PATTERN = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/
+export const ALIAS_PATTERN = /^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$/

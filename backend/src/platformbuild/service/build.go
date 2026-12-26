@@ -49,6 +49,8 @@ type Specs interface {
 // Routes は、公開 URL を作る手順(route の service が満たす)。
 type Routes interface {
 	Create(ctx context.Context, userID string, projectID string, target routeservice.Target) (routeservice.View, error)
+	List(ctx context.Context, userID string, projectID string) ([]routeservice.View, error)
+	SetAlias(ctx context.Context, userID string, projectID string, name string, alias string) (routeservice.View, error)
 }
 
 // ProjectGuard は、プロジェクトの確認(project の service が満たす)。
@@ -275,6 +277,10 @@ func (svc *BuildService) publish(ctx context.Context, build model.Build, runID s
 	for _, port := range build.Ports {
 		content.Ports = append(content.Ports, runtime.Port{Name: port.Name, Port: port.Port, Protocol: port.Protocol})
 	}
+	// Env は、spec を初めて作るときにだけ入れる(後で利用者が変えた値は、イメージの入れ替えでは変わらない)。
+	if port, ok := build.ListenPort(); ok {
+		content.Env = []runtime.EnvVarInput{{Name: "PORT", Value: port}}
+	}
 	view, createError := svc.parts.Specs.Create(ctx, build.UserID, build.ProjectID, build.Name, content)
 	var apiError *apperror.Error
 	switch {
@@ -286,55 +292,33 @@ func (svc *BuildService) publish(ctx context.Context, build model.Build, runID s
 		if adoptError != nil {
 			return adoptError
 		}
-		if existing == "" {
+		if existing == nil {
 			build.PublishError = "同じ名前の spec があるので、作れませんでした"
+			break
 		}
-		build.SpecID = existing
+		build.SpecID = existing.ID
+		// 前の回が、spec を作った後のどこで止まったかは分からないので、公開の状態を見て、足りない所だけを行う。
+		if resumeError := svc.resume(ctx, &build, *existing); resumeError != nil {
+			return resumeError
+		}
 	default:
 		return createError
 	}
 	return svc.parts.Store.Published(ctx, build)
 }
 
-// expose は、公開を頼まれた登録を、起動して公開する(spec を初めて作ったときに 1 回だけ)。
-// 失敗してもやり直さない(同じものを二重に起動しないように)。理由を画面に出して、利用者が spec の画面から起動する。
-func (svc *BuildService) expose(ctx context.Context, build *model.Build) {
-	if !build.Publish {
-		return
-	}
-	workload, launchError := svc.parts.Specs.Launch(ctx, build.UserID, build.ProjectID, build.SpecID, specservice.LaunchInput{Name: build.Name})
-	if launchError != nil {
-		slog.WarnContext(ctx, "ビルドしたものを起動できませんでした", "build_id", build.ID, "error", launchError.Error())
-		build.PublishError = "spec はできましたが、起動できませんでした。spec の画面から起動してください" + detailOf(launchError)
-		return
-	}
-	target := routeservice.Target{Path: "/", WorkloadID: workload.ID, Port: build.PublicPort(), Alias: build.Alias}
-	if _, routeError := svc.parts.Routes.Create(ctx, build.UserID, build.ProjectID, target); routeError != nil {
-		slog.WarnContext(ctx, "ビルドしたものを公開できませんでした", "build_id", build.ID, "error", routeError.Error())
-		build.PublishError = "起動しましたが、公開できませんでした。公開 URL の画面から足してください" + detailOf(routeError)
-	}
-}
-
-// detailOf は、利用者に見せてよい失敗の理由を、かっこ書きにする(内部のエラーの文は使わない)。
-func detailOf(err error) string {
-	if apiError, ok := apperror.As(err); ok {
-		return "(" + apiError.Message + ")"
-	}
-	return ""
-}
-
-// adopt は、同じ名前の spec が、このビルドのイメージを指していれば(作った後に記録できずに止まった)、その ID を返す。
-func (svc *BuildService) adopt(ctx context.Context, build model.Build, repositoryName string) (string, error) {
+// adopt は、同じ名前の spec が、このビルドのイメージを指していれば(作った後に記録できずに止まった)、それを返す。違えば nil。
+func (svc *BuildService) adopt(ctx context.Context, build model.Build, repositoryName string) (*specservice.View, error) {
 	specs, listError := svc.parts.Specs.List(ctx, build.UserID, build.ProjectID)
 	if listError != nil {
-		return "", listError
+		return nil, listError
 	}
 	for _, spec := range specs {
 		if spec.Name == build.Name && strings.HasPrefix(spec.Image, svc.parts.Registry.PullImage(repositoryName, "")) {
-			return spec.ID, nil
+			return &spec, nil
 		}
 	}
-	return "", nil
+	return nil, nil //nolint:nilnil // 無いことは、エラーではない
 }
 
 // unavailable は、この PaaS で基盤でのビルドが使えないときのエラー。

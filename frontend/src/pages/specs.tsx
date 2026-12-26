@@ -482,7 +482,7 @@ function LaunchDialog({
   const port = webPorts.find((item) => item.name === portName) ?? webPorts[0]
   const mode = port ? publish : 'none'
   const target = targets.find((item) => item.path.id === targetId)
-  const aliasError = mode !== 'new' || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字と数字、ハイフンで 40 文字までにしてください。'
+  const aliasError = mode !== 'new' || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字で始め、英小文字・数字・ハイフンで 40 文字までにしてください。'
   const targetError = mode === 'switch' && !target ? '切り替える URL を選んでください。' : ''
   const serviceError = portsError(ports)
 
