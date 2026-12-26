@@ -32,6 +32,8 @@ const (
 	MaxNameAndStep = maxWorkloadName - 1 - numberReserve
 	// gibibyteMB は、作業用の領域の大きさの単位(runtime は GiB 単位)。
 	gibibyteMB = 1024
+	// MaxWorkspaceMB は、作業用の領域の大きさの上限(runtime の Volume の大きさの上限の既定 1000 GiB と同じ)。
+	MaxWorkspaceMB = 1000 * gibibyteMB
 	// maxPathLength は、作業用の領域の場所の長さの上限。
 	maxPathLength = 255
 )
@@ -153,6 +155,9 @@ func checkWorkspace(sizeMB int, location string) error {
 	}
 	if sizeMB < gibibyteMB || sizeMB%gibibyteMB != 0 {
 		return invalid("作業用の領域の大きさは、1024 MB の倍数にしてください")
+	}
+	if sizeMB > MaxWorkspaceMB {
+		return invalid("作業用の領域の大きさは、%d MB 以下にしてください", MaxWorkspaceMB)
 	}
 	if len(location) > maxPathLength || !strings.HasPrefix(location, "/") || location == "/" || path.Clean(location) != location {
 		return invalid("作業用の領域の場所は、/workspace のような絶対パスにしてください")

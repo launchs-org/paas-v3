@@ -10,6 +10,7 @@ import (
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/base/ids"
 	"github.com/launchs-org/paas-v3/src/pipeline/model"
+	"github.com/launchs-org/paas-v3/src/pipeline/repository"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
 	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
 	quotaservice "github.com/launchs-org/paas-v3/src/quota/service"
@@ -116,8 +117,10 @@ func (svc *PipelineService) launch(ctx context.Context, project projectmodel.Pro
 		return svc.reload(ctx, run)
 	}
 	if !recorded {
-		// 作っている間に、中止された(または別の backend が先に進めた)。終わっているなら、作ったものを消す。
-		if current := svc.reload(ctx, run); current.Finished() {
+		// 作っている間に、中止された(または別の backend が先に進めた)。終わっているか、定義ごと記録が消えていれば、作ったものを消す
+		// (記録が無いと、見回りは消せない)。
+		current, findError := svc.store.FindRun(ctx, run.PipelineID, run.ID)
+		if errors.Is(findError, repository.ErrNotFound) || (findError == nil && current.Finished()) {
 			if deleteError := svc.runtime.DeletePipeline(ctx, pipeline.ID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {
 				slog.WarnContext(ctx, "runtime のパイプラインを消せませんでした", "run_id", run.ID, "error", deleteError.Error())
 			}

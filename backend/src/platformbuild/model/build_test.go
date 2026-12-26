@@ -3,6 +3,7 @@ package model
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestNew は、受け付ける URL とパスを確かめる。
@@ -45,5 +46,25 @@ func TestDigest(test *testing.T) {
 		if _, ok := Digest(output); ok {
 			test.Fatal(output)
 		}
+	}
+}
+
+// TestBuild_反映の失敗は間隔を延ばして上限であきらめる は、やり直しの時刻と回数の上限、新しい実行で数え直すことを確かめる。
+func TestBuild_反映の失敗は間隔を延ばして上限であきらめる(test *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	var build Build
+	for attempt := 1; attempt < MaxPublishAttempts; attempt++ {
+		build.FailPublish("run-1", "失敗", now)
+		if want := now.Add(30 * time.Second << (attempt - 1)); build.PublishedRunID != "" || !build.PublishRetryAt.Equal(want) {
+			test.Fatalf("%d 回目: %+v", attempt, build)
+		}
+	}
+	build.FailPublish("run-1", "失敗", now)
+	if build.PublishedRunID != "run-1" || build.PublishError == "" {
+		test.Fatalf("あきらめていません: %+v", build)
+	}
+	build.FailPublish("run-2", "失敗", now)
+	if build.PublishAttempts != 1 || build.PublishedRunID != "run-1" {
+		test.Fatalf("新しい実行は数え直すはずです: %+v", build)
 	}
 }

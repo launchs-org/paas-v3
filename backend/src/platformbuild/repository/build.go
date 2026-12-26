@@ -40,25 +40,36 @@ type row struct {
 	SpecID         *string
 	PublishedRunID *string
 	PublishError   string
-	CreatedAt      time.Time
+	// PublishAttempts 以下は、反映のやり直しの記録。
+	PublishAttempts     int
+	PublishAttemptRunID *string
+	PublishRetryAt      *time.Time
+	CreatedAt           time.Time
 }
 
 // toModel は、行を登録にする。
 func (record row) toModel() model.Build {
 	build := model.Build{ID: record.PipelineID, ProjectID: record.ProjectID, UserID: record.UserID, Name: record.Name, Repository: record.Repository, Branch: record.Branch,
-		Context: record.Context, Dockerfile: record.Dockerfile, Port: record.Port, PublishError: record.PublishError, CreatedAt: record.CreatedAt.UTC()}
+		Context: record.Context, Dockerfile: record.Dockerfile, Port: record.Port, PublishError: record.PublishError,
+		PublishAttempts: record.PublishAttempts, CreatedAt: record.CreatedAt.UTC()}
 	if record.SpecID != nil {
 		build.SpecID = *record.SpecID
 	}
 	if record.PublishedRunID != nil {
 		build.PublishedRunID = *record.PublishedRunID
 	}
+	if record.PublishAttemptRunID != nil {
+		build.PublishAttemptRunID = *record.PublishAttemptRunID
+	}
+	if record.PublishRetryAt != nil {
+		build.PublishRetryAt = record.PublishRetryAt.UTC()
+	}
 	return build
 }
 
 // selectBuilds は、登録を読む文の頭。
 const selectBuilds = `SELECT b.pipeline_id, p.project_id, p.user_id, p.name, b.repository, b.branch, b.context, b.dockerfile, b.port, b.spec_id, b.published_run_id,
-	b.publish_error, b.created_at FROM builds b JOIN pipelines p ON p.id = b.pipeline_id`
+	b.publish_error, b.publish_attempts, b.publish_attempt_run_id, b.publish_retry_at, b.created_at FROM builds b JOIN pipelines p ON p.id = b.pipeline_id`
 
 // Create は、登録を足す(パイプラインの行は、先に作っておく)。
 func (repo *BuildRepository) Create(ctx context.Context, build model.Build) error {
@@ -100,10 +111,12 @@ func (repo *BuildRepository) List(ctx context.Context, projectID string) ([]mode
 }
 
 // Unpublished は、成功した実行があって、まだ spec に反映していない登録を返す。
-func (repo *BuildRepository) Unpublished(ctx context.Context) ([]model.Build, error) {
+// やり直しの時刻が来ていないものは返さない(失敗が続くものが LIMIT を埋めて、他を止めないように)。新しい実行は、待たせない。
+func (repo *BuildRepository) Unpublished(ctx context.Context, now time.Time) ([]model.Build, error) {
 	return repo.query(ctx, `WHERE EXISTS (SELECT 1 FROM pipeline_runs r WHERE r.pipeline_id = b.pipeline_id AND r.state = 'succeeded'
 		AND r.number = (SELECT max(number) FROM pipeline_runs s WHERE s.pipeline_id = b.pipeline_id AND s.state = 'succeeded')
-		AND r.id IS DISTINCT FROM b.published_run_id) LIMIT 50`)
+		AND r.id IS DISTINCT FROM b.published_run_id AND (r.id IS DISTINCT FROM b.publish_attempt_run_id OR b.publish_retry_at <= ?))
+		ORDER BY b.publish_retry_at NULLS FIRST, b.created_at LIMIT 50`, now)
 }
 
 // SucceededRun は、いちばん新しい成功した実行の ID と、push の step の output を返す。
@@ -124,10 +137,17 @@ func (repo *BuildRepository) SucceededRun(ctx context.Context, pipelineID string
 	return found.ID, found.Output, nil
 }
 
-// Published は、反映した結果を記録する(specID が空なら、今の値のまま)。
+// Published は、反映した(失敗した)結果を記録する(specID が空なら、今の値のまま)。
 func (repo *BuildRepository) Published(ctx context.Context, build model.Build) error {
-	statement := "UPDATE builds SET spec_id = COALESCE(NULLIF(?, '')::uuid, spec_id), published_run_id = ?, publish_error = ? WHERE pipeline_id = ?"
-	if execError := repo.database.WithContext(ctx).Exec(statement, build.SpecID, build.PublishedRunID, build.PublishError, build.ID).Error; execError != nil {
+	var retryAt *time.Time
+	if !build.PublishRetryAt.IsZero() {
+		retryAt = &build.PublishRetryAt
+	}
+	statement := `UPDATE builds SET spec_id = COALESCE(NULLIF(?, '')::uuid, spec_id), published_run_id = NULLIF(?, '')::uuid, publish_error = ?,
+		publish_attempts = ?, publish_attempt_run_id = NULLIF(?, '')::uuid, publish_retry_at = ? WHERE pipeline_id = ?`
+	execError := repo.database.WithContext(ctx).Exec(statement, build.SpecID, build.PublishedRunID, build.PublishError,
+		build.PublishAttempts, build.PublishAttemptRunID, retryAt, build.ID).Error
+	if execError != nil {
 		return fmt.Errorf("反映の結果を記録できません: %w", execError)
 	}
 	return nil

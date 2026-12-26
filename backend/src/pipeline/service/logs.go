@@ -47,15 +47,18 @@ func (svc *PipelineService) Logs(ctx context.Context, userID string, projectID s
 	if workloadID == "" {
 		return LogsView{Items: lines}, nil
 	}
+	// since を省くと、runtime は新しいページから返し、next_cursor は古い方へ進む(ページの中は古い順)。後で読んだページほど、前に置く。
 	cursor, more := "", false
 	for {
 		page, pageError := svc.runtime.TenantLogs(ctx, project.TenantID, runtime.LogQuery{WorkloadID: workloadID, Limit: logPageSize, Cursor: cursor})
 		if pageError != nil {
 			return LogsView{}, runtime.ToAppError(pageError)
 		}
+		older := make([]jobmodel.LogLine, 0, len(page.Items)+len(lines))
 		for _, entry := range page.Items {
-			lines = append(lines, jobmodel.LogLine{Time: entry.Time.UTC(), Stream: entry.Stream, Message: entry.Message})
+			older = append(older, jobmodel.LogLine{Time: entry.Time.UTC(), Stream: entry.Stream, Message: entry.Message})
 		}
+		lines = append(older, lines...)
 		if page.NextCursor == nil || *page.NextCursor == "" {
 			break
 		}

@@ -39,6 +39,8 @@ func TestPipeline_定義の検証(test *testing.T) {
 		"合わせて 55 文字":    {model.Input{Name: long, Steps: []model.Step{step(strings.Repeat("b", 25))}}, true},
 		"合わせて 56 文字":    {model.Input{Name: long, Steps: []model.Step{step(strings.Repeat("b", 26))}}, false},
 		"作業用の領域":        {model.Input{Name: "p", WorkspaceMB: 2048, WorkspacePath: "/work", Steps: steps(1)}, true},
+		"作業用の領域が上限":     {model.Input{Name: "p", WorkspaceMB: model.MaxWorkspaceMB, WorkspacePath: "/work", Steps: steps(1)}, true},
+		"作業用の領域が大きすぎる":  {model.Input{Name: "p", WorkspaceMB: model.MaxWorkspaceMB + 1024, WorkspacePath: "/work", Steps: steps(1)}, false},
 		"倍数でない大きさ":      {model.Input{Name: "p", WorkspaceMB: 1000, WorkspacePath: "/work", Steps: steps(1)}, false},
 		"場所だけ":          {model.Input{Name: "p", WorkspacePath: "/work", Steps: steps(1)}, false},
 		"相対の場所":         {model.Input{Name: "p", WorkspaceMB: 1024, WorkspacePath: "work", Steps: steps(1)}, false},

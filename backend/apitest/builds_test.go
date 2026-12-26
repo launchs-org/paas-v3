@@ -166,3 +166,65 @@ func TestBuilds_設定が無ければ使えない(test *testing.T) {
 	user.must(http.StatusConflict, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web"})
 	user.must(http.StatusNotFound, "GET", "/api/v1/registry/token", nil)
 }
+
+// TestBuilds_入れ替えに失敗したら間隔を空けて回数まで試して理由を出す は、反映の失敗が画面に出て、成功済みのワークロードに重ねて送らず、
+// 決まった回数であきらめることを確かめる。
+func TestBuilds_入れ替えに失敗したら間隔を空けて回数まで試して理由を出す(test *testing.T) {
+	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	user := harness.signup("build-retry")
+	base := "/api/v1/projects/" + user.newProject("p")
+	// buildOnce は、実行中の回の 3 つの step を成功で終わらせて、結果を記録する。
+	buildOnce := func(buildID string, runID string, digit string) {
+		harness.fake.stepOutputs = map[string]string{"push": "sha256:" + strings.Repeat(digit, 64) + " " + strings.Repeat("b", 40)}
+		runtimeID := harness.fake.livePipelines()[0].ID
+		for range 3 {
+			harness.fake.finishStep(runtimeID, 0)
+		}
+		user.must(http.StatusOK, "GET", base+"/pipelines/"+buildID+"/runs/"+runID, nil)
+		harness.app.Builds.Publish(context.Background())
+	}
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web"})
+	build, _ := created["build"].(map[string]any)
+	run, _ := created["run"].(map[string]any)
+	buildID := text(build, "id")
+	buildOnce(buildID, text(run, "id"), "a")
+	specID := text(items(user.must(http.StatusOK, "GET", base+"/builds", nil))[0], "spec_id")
+	broken := text(user.must(http.StatusAccepted, "POST", base+"/specs/"+specID+"/launch", map[string]any{"name": "a-broken", "count": 1}), "id")
+	healthy := text(user.must(http.StatusAccepted, "POST", base+"/specs/"+specID+"/launch", map[string]any{"name": "b-healthy", "count": 1}), "id")
+	sent := func(workloadID string) int {
+		harness.fake.mutex.Lock()
+		defer harness.fake.mutex.Unlock()
+		return len(harness.fake.specs[workloadID])
+	}
+	before := sent(healthy)
+
+	// 前の回の runtime の側を片付けてから、次のビルドをする。
+	harness.exec("UPDATE pipeline_runs SET finished_at = now() - interval '5 minutes'")
+	if patrolError := harness.app.Pipelines.Patrol(context.Background()); patrolError != nil {
+		test.Fatal(patrolError)
+	}
+	harness.fake.force("/api/v1/workloads/"+broken+"/specs", http.StatusInternalServerError)
+	second := user.must(http.StatusAccepted, "POST", base+"/pipelines/"+buildID+"/runs", nil)
+	buildOnce(buildID, text(second, "id"), "c")
+	publishError := func() string {
+		return text(items(user.must(http.StatusOK, "GET", base+"/builds", nil))[0], "publish_error")
+	}
+	if publishError() == "" || sent(healthy) != before+1 {
+		test.Fatalf("失敗が出ていないか、他のワークロードが入れ替わっていません: %q %d", publishError(), sent(healthy)-before)
+	}
+	// 間隔を空ける前は、試さない。
+	harness.app.Builds.Publish(context.Background())
+	if attempts := harness.count("SELECT publish_attempts FROM builds"); attempts != 1 {
+		test.Fatalf("すぐにやり直しています: %d", attempts)
+	}
+	for range 10 {
+		harness.exec("UPDATE builds SET publish_retry_at = now() - interval '1 second'")
+		harness.app.Builds.Publish(context.Background())
+	}
+	if attempts := harness.count("SELECT publish_attempts FROM builds"); attempts != 5 {
+		test.Fatalf("回数の上限で止まっていません: %d", attempts)
+	}
+	if sent(healthy) != before+1 || !strings.Contains(publishError(), "あきらめました") {
+		test.Fatalf("成功済みに重ねて送ったか、あきらめた理由が出ていません: %d %q", sent(healthy)-before, publishError())
+	}
+}

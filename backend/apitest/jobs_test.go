@@ -608,3 +608,25 @@ func checkSavedLogs(test *testing.T, scope *jobScope, jobID string, runID string
 		test.Fatalf("ログを PaaS に写せていません: %v", logs)
 	}
 }
+
+// TestJobs_動いている間の長いログは新しい行を古い順で返す は、runtime の 1 ページを超えるログを、写す前に読んだときの順番を確かめる。
+func TestJobs_動いている間の長いログは新しい行を古い順で返す(test *testing.T) {
+	harness := newHarness(test, "open")
+	scope := newJobScope(test, harness, "jobs-long")
+	jobID := scope.create(test, "長いログ", map[string]any{"kind": "manual"})
+	runID := scope.runNow(test, jobID)
+	lines := make([]string, 1200)
+	for index := range lines {
+		lines[index] = fmt.Sprintf("%04d", index)
+	}
+	harness.fake.finishJob(harness.fake.jobs()[0].ID, 0, lines...)
+	got := items(scope.user.must(http.StatusOK, "GET", scope.base+"/jobs/"+jobID+"/runs/"+runID+"/logs", nil))
+	if len(got) != len(lines) {
+		test.Fatalf("件数が違います: %d", len(got))
+	}
+	for index, line := range got {
+		if text(line, "message") != lines[index] {
+			test.Fatalf("%d 行目が違います: %s", index, text(line, "message"))
+		}
+	}
+}

@@ -168,6 +168,11 @@ func (svc *PipelineService) remove(ctx context.Context, project projectmodel.Pro
 			return convert(listError)
 		}
 		for _, run := range runs {
+			// runtime の ID の無い実行は、作る要求がまだ処理中のことがある。名前で見つからないうちに記録を消すと、
+			// 後からできたものが残るので、adoptWindow が過ぎるまで待ってもらう。
+			if run.RuntimePipelineID == "" && svc.clock().Sub(run.FinishedAt) < adoptWindow {
+				return apperror.Conflict("pipeline_busy", "実行の後片付けが完了していません。2 分ほどしてからやり直してください")
+			}
 			if removeError := svc.removeRuntime(ctx, project.TenantID, run); removeError != nil {
 				slog.WarnContext(ctx, "runtime のパイプラインを消せませんでした", "run_id", run.ID, "error", removeError.Error())
 				return runtime.ToAppError(removeError)

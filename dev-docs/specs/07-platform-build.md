@@ -55,7 +55,7 @@
 - すべて `retries: 0`。workspace は実行のたびに作って消える。
 - script は `backend/src/platformbuild/builder/` に置き、起動の引数として渡す(専用のイメージは作らない。後で別のリポジトリのイメージに分けられるように、イメージの名前は環境変数にする)。
 - commit、フォルダ、Dockerfile のパス、イメージの名前は、環境変数で渡し、script の文字列に埋め込まない。
-- build の step の大きさは `BUILD_CPU`(既定 1 コア)、`BUILD_MEMORY_MB`(既定 2048)。利用者の上限には、ほかのパイプラインと同じに数える。
+- build の step の大きさは `BUILD_CPU_MILLIS`(既定 1000 = 1 コア)、`BUILD_MEMORY_MB`(既定 2048)。利用者の上限には、ほかのパイプラインと同じに数える。
 
 ## 起動
 
@@ -141,5 +141,6 @@
 - token の口は、containerd が先に送る `POST` に 405 を返す(403 だと `GET` に切り替えないので、Origin の確認から外した)。
 - tag は commit の ID。push の job は、`out` に symbolic link があれば止める(build の job のコードが、push の job の秘密のファイルを指せないように)。
 - ビルドの step のイメージは、確かめた版の digest に固定した。
+- 成功したビルドを spec やワークロードに反映できないときは、理由を登録の `publish_error` に出し、30 秒から倍々に間隔を空けて、5 回まで試す。反映済みのワークロードには重ねて送らない。
 - 確かめたこと(2026-12-27、手元の k3s。runtime は origin/main): 本物の zot(v2.1.24)、BuildKit(v0.35.2)、crane で、公開のリポジトリのビルド → push → spec → 起動まで。zot は匿名の要求と、他のリポジトリへの push、期限切れの token を断る。BuildKit は `registrytoken` をそのまま送る。
 - 確かめていないこと: Talos(AppArmor、Longhorn、複数ノード)、大きいイメージ(build の job のディスクと、workspace の 2 GiB)、https の realm。

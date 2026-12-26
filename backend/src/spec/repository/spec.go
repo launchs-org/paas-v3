@@ -43,6 +43,8 @@ type User struct {
 	Name       string
 	// Follow は、新しい版に自動で入れ替えるか。
 	Follow bool
+	// Applied は、ワークロードに最後に反映した spec の版(分からなければ 0)。
+	Applied int
 }
 
 // SpecRepository は、specs と spec_versions を読み書きする。
@@ -131,7 +133,9 @@ func (repo *SpecRepository) insertVersion(transaction *gorm.DB, specID string, v
 // Users は、プロジェクトの spec を使っているワークロードを返す。
 func (repo *SpecRepository) Users(ctx context.Context, projectID string) ([]User, error) {
 	var users []User
-	query := "SELECT spec_id, id AS workload_id, name, follow FROM workloads WHERE project_id = ? AND spec_id IS NOT NULL ORDER BY name"
+	query := `SELECT w.spec_id, w.id AS workload_id, w.name, w.follow,
+		COALESCE((SELECT s.template_version FROM workload_specs s WHERE s.workload_id = w.id AND s.template_version IS NOT NULL ORDER BY s.version DESC LIMIT 1), 0) AS applied
+		FROM workloads w WHERE w.project_id = ? AND w.spec_id IS NOT NULL ORDER BY w.name`
 	if listError := repo.database.WithContext(ctx).Raw(query, projectID).Scan(&users).Error; listError != nil {
 		return nil, fmt.Errorf("spec を使っているものを読めません: %w", listError)
 	}

@@ -43,7 +43,8 @@ func (svc *SpecService) OfWorkload(ctx context.Context, projectID string, worklo
 }
 
 // PushImage は、spec のイメージを新しくして、その spec を使うワークロードを入れ替える(GitHub への push で呼ぶ)。
-// 同じイメージの版がもうあれば、版は足さずに入れ替えだけをやり直す。入れ替えられなかったものがあれば、最初の原因を返す。
+// 同じイメージの版がもうあれば、版は足さずに、まだその版になっていないものの入れ替えだけをやり直す。
+// 入れ替えられなかったものがあっても残りは続けて、最初の原因を返す。
 func (svc *SpecService) PushImage(ctx context.Context, userID string, projectID string, specID string, image string) error {
 	spec, findError := svc.store.Find(ctx, projectID, specID)
 	if findError != nil {
@@ -70,12 +71,15 @@ func (svc *SpecService) PushImage(ctx context.Context, userID string, projectID 
 		return apperror.Internal(usersError)
 	}
 	next := rollout{userID: userID, projectID: projectID, specID: specID, version: version, change: change}
+	var firstError error
 	for _, user := range users {
-		if user.SpecID == specID && user.Follow {
-			if _, replaceError := svc.replace(ctx, next, user.WorkloadID); replaceError != nil {
-				return replaceError
-			}
+		// 反映済みのものには、重ねて送らない(やり直しのたびに、runtime の版が増えるため)。
+		if user.SpecID != specID || !user.Follow || user.Applied >= version {
+			continue
+		}
+		if _, replaceError := svc.replace(ctx, next, user.WorkloadID); replaceError != nil && firstError == nil {
+			firstError = replaceError
 		}
 	}
-	return nil
+	return firstError
 }

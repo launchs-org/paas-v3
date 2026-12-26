@@ -19,6 +19,8 @@ interface StepDraft {
   memory_mb: number
   retries: string
   minutes: string
+  /** 保存してある制限時間(秒)。新しい step には無い */
+  timeout_seconds?: number
   volumes: Record<string, string>
 }
 
@@ -31,8 +33,15 @@ function newStep(key: number): StepDraft {
   return { key, name: 'step-' + key, spec_id: '', command: '', cpu: 0.25, memory_mb: 256, retries: '0', minutes: '60', volumes: {} }
 }
 
-/** 分の入力を秒にする。1〜1440 の整数でなければ null */
-function seconds(minutes: string): number | null {
+/** 保存してある秒数を、入力欄の分にする */
+function toMinutes(timeout: number): string {
+  return String(Math.round(timeout / 60))
+}
+
+/** 分の入力を秒にする。1〜1440 の整数でなければ null。
+ * 秒単位で保存してある値は入力欄では分に丸まるので、入力を変えていなければ元の秒数のまま返す */
+function seconds(minutes: string, original?: number): number | null {
+  if (original !== undefined && minutes === toMinutes(original)) return original
   const value = Number(minutes)
   return Number.isInteger(value) && value >= 1 && value <= 1440 ? value * 60 : null
 }
@@ -51,13 +60,13 @@ export function PipelineDialog({
   onSave: (input: PipelineInput) => void
 }) {
   const [name, setName] = useState(pipeline?.name ?? '')
-  const [minutes, setMinutes] = useState(String(Math.round((pipeline?.timeout_seconds ?? 3600) / 60)))
+  const [minutes, setMinutes] = useState(toMinutes(pipeline?.timeout_seconds ?? 3600))
   const [useWorkspace, setUseWorkspace] = useState(Boolean(pipeline?.workspace))
   const [sizeMb, setSizeMb] = useState(pipeline?.workspace?.size_mb ?? 1024)
   const [path, setPath] = useState(pipeline?.workspace?.path ?? '/workspace')
   const [steps, setSteps] = useState<StepDraft[]>(() =>
     pipeline
-      ? pipeline.steps.map((step, index) => ({ ...step, key: index + 1, retries: String(step.retries), minutes: String(Math.round(step.timeout_seconds / 60)) }))
+      ? pipeline.steps.map((step, index) => ({ ...step, key: index + 1, retries: String(step.retries), minutes: toMinutes(step.timeout_seconds) }))
       : [newStep(1)],
   )
   const [nextKey, setNextKey] = useState((pipeline?.steps.length ?? 1) + 1)
@@ -66,7 +75,7 @@ export function PipelineDialog({
   const specOf = (step: StepDraft) => specs.find((spec) => spec.id === step.spec_id) ?? specs[0]
 
   const nameError = !NAME_PATTERN.test(name) ? '英小文字で始め、英小文字・数字・ハイフンで入れてください(末尾にハイフンは使えません)。' : ''
-  const timeoutError = seconds(minutes) === null ? '1〜1440 分で入れてください。' : ''
+  const timeoutError = seconds(minutes, pipeline?.timeout_seconds) === null ? '1〜1440 分で入れてください。' : ''
   const pathError = useWorkspace && !/^\/[^/]+(\/[^/]+)*$/.test(path) ? '/workspace のような絶対パスを入れてください。' : ''
 
   function stepError(step: StepDraft, index: number): string {
@@ -77,7 +86,7 @@ export function PipelineDialog({
     if (step.command.trim() === '') return 'コマンドを入れてください。'
     const retries = Number(step.retries)
     if (!Number.isInteger(retries) || retries < 0 || retries > 10) return 'やり直しは 0〜10 回にしてください。'
-    if (seconds(step.minutes) === null) return '制限時間は 1〜1440 分で入れてください。'
+    if (seconds(step.minutes, step.timeout_seconds) === null) return '制限時間は 1〜1440 分で入れてください。'
     return ''
   }
 
@@ -97,7 +106,7 @@ export function PipelineDialog({
     if (nameError || timeoutError || pathError || steps.some((step, index) => stepError(step, index))) return
     onSave({
       name,
-      timeout_seconds: seconds(minutes) as number,
+      timeout_seconds: seconds(minutes, pipeline?.timeout_seconds) as number,
       workspace: useWorkspace ? { size_mb: sizeMb, path } : null,
       steps: steps.map((step) => ({
         name: step.name,
@@ -106,7 +115,7 @@ export function PipelineDialog({
         cpu: step.cpu,
         memory_mb: step.memory_mb,
         retries: Number(step.retries),
-        timeout_seconds: seconds(step.minutes) as number,
+        timeout_seconds: seconds(step.minutes, step.timeout_seconds) as number,
         volumes: step.volumes,
       })),
     })

@@ -41,11 +41,38 @@ type Build struct {
 	Context    string
 	Dockerfile string
 	Port       int
-	// SpecID は、作った spec(まだ無ければ空)。PublishedRunID は、spec に反映した実行。PublishError は、反映できなかった理由。
+	// SpecID は、作った spec(まだ無ければ空)。PublishedRunID は、spec への反映を終えた(あきらめた)実行。PublishError は、反映できなかった理由。
 	SpecID         string
 	PublishedRunID string
 	PublishError   string
-	CreatedAt      time.Time
+	// PublishAttempts は、PublishAttemptRunID の実行の反映に失敗した回数。PublishRetryAt は、次にやり直してよい時刻。
+	PublishAttempts     int
+	PublishAttemptRunID string
+	PublishRetryAt      time.Time
+	CreatedAt           time.Time
+}
+
+// 反映のやり直しの決まり。
+const (
+	// MaxPublishAttempts は、1 回の実行の反映を試す回数の上限。
+	MaxPublishAttempts = 5
+	// publishRetryDelay は、最初にやり直すまでの時間。失敗のたびに 2 倍にする。
+	publishRetryDelay = 30 * time.Second
+)
+
+// FailPublish は、実行の反映の失敗を記録する。回数が上限に達したら、その実行はあきらめて、反映を終えた扱いにする。
+func (build *Build) FailPublish(runID string, reason string, now time.Time) {
+	if build.PublishAttemptRunID != runID {
+		build.PublishAttemptRunID, build.PublishAttempts = runID, 0
+	}
+	build.PublishAttempts++
+	if build.PublishAttempts >= MaxPublishAttempts {
+		build.PublishedRunID = runID
+		build.PublishError = reason + "(何度か試しましたが、あきらめました。もう一度ビルドしてください)"
+		return
+	}
+	build.PublishRetryAt = now.Add(publishRetryDelay << (build.PublishAttempts - 1))
+	build.PublishError = reason + "(時間をおいて、自動でやり直します)"
 }
 
 // CloneURL は、リポジトリを取る URL。

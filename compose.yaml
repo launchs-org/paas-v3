@@ -41,6 +41,13 @@ services:
       REGISTRY_INSECURE: ${REGISTRY_INSECURE:-}
       REGISTRY_SERVICE: ${REGISTRY_SERVICE:-}
       REGISTRY_TOKEN_KEY: ${REGISTRY_TOKEN_KEY:-}
+      # ビルドの step の大きさ、制限時間、イメージ(空なら既定)
+      BUILD_CPU_MILLIS: ${BUILD_CPU_MILLIS:-}
+      BUILD_MEMORY_MB: ${BUILD_MEMORY_MB:-}
+      BUILD_TIMEOUT_SECONDS: ${BUILD_TIMEOUT_SECONDS:-}
+      BUILDER_FETCH_IMAGE: ${BUILDER_FETCH_IMAGE:-}
+      BUILDER_BUILD_IMAGE: ${BUILDER_BUILD_IMAGE:-}
+      BUILDER_PUSH_IMAGE: ${BUILDER_PUSH_IMAGE:-}
     depends_on:
       paas-db:
         condition: service_healthy

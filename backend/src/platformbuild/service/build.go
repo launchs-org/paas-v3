@@ -24,7 +24,7 @@ type BuildStore interface {
 	Create(ctx context.Context, build model.Build) error
 	Find(ctx context.Context, pipelineID string) (model.Build, error)
 	List(ctx context.Context, projectID string) ([]model.Build, error)
-	Unpublished(ctx context.Context) ([]model.Build, error)
+	Unpublished(ctx context.Context, now time.Time) ([]model.Build, error)
 	SucceededRun(ctx context.Context, pipelineID string) (string, string, error)
 	Published(ctx context.Context, build model.Build) error
 }
@@ -181,30 +181,55 @@ func (svc *BuildService) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// Publish は、まだ反映していない成功したビルドを、spec にする。失敗は、次の回でやり直す。
+// Publish は、まだ反映していない成功したビルドを、spec にする。失敗は記録して画面に出し、間隔を空けて、回数を限ってやり直す。
 // backend は 1 つで動く前提(複数でも、同じ名前の spec は 1 つしか作れず、同じイメージの版は足さない)。
 func (svc *BuildService) Publish(ctx context.Context) {
 	if !svc.Available() {
 		return
 	}
-	builds, listError := svc.parts.Store.Unpublished(ctx)
+	builds, listError := svc.parts.Store.Unpublished(ctx, svc.clock())
 	if listError != nil {
 		slog.WarnContext(ctx, "反映していないビルドを読めませんでした", "error", listError.Error())
 		return
 	}
 	for _, build := range builds {
-		if publishError := svc.publish(ctx, build); publishError != nil {
-			slog.WarnContext(ctx, "ビルドの結果を spec にできませんでした", "build_id", build.ID, "error", publishError.Error())
-		}
+		svc.publishOne(ctx, build)
 	}
 }
 
-// publish は、ビルド 1 つの結果を、spec の版にする。
-func (svc *BuildService) publish(ctx context.Context, build model.Build) error {
+// publishOne は、ビルド 1 つを反映して、失敗したら記録する。
+func (svc *BuildService) publishOne(ctx context.Context, build model.Build) {
 	runID, output, runError := svc.parts.Store.SucceededRun(ctx, build.ID)
 	if runError != nil {
-		return runError
+		slog.WarnContext(ctx, "ビルドの結果を読めませんでした", "build_id", build.ID, "error", runError.Error())
+		return
 	}
+	publishError := svc.publish(ctx, build, runID, output)
+	if publishError == nil {
+		return
+	}
+	slog.WarnContext(ctx, "ビルドの結果を spec にできませんでした", "build_id", build.ID, "error", publishError.Error())
+	build.FailPublish(runID, reasonOf(publishError), svc.clock())
+	if recordError := svc.parts.Store.Published(ctx, build); recordError != nil {
+		slog.WarnContext(ctx, "反映の失敗を記録できませんでした", "build_id", build.ID, "error", recordError.Error())
+	}
+}
+
+// reasonOf は、利用者に見せる失敗の理由を返す(秘密の値を含みうる内部のエラーの文は使わない)。
+func reasonOf(err error) string {
+	const prefix = "spec やワークロードに反映できませんでした"
+	if apiError, ok := apperror.As(err); ok {
+		return prefix + ": " + apiError.Message
+	}
+	var runtimeError *runtime.Error
+	if errors.As(err, &runtimeError) && runtimeError.Message != "" {
+		return prefix + ": " + runtimeError.Message
+	}
+	return prefix
+}
+
+// publish は、ビルド 1 つの結果を、spec の版にする。
+func (svc *BuildService) publish(ctx context.Context, build model.Build, runID string, output string) error {
 	build.PublishedRunID, build.PublishError = runID, ""
 	digest, ok := model.Digest(output)
 	if !ok {

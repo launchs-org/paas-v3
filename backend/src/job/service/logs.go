@@ -30,6 +30,7 @@ type LogsView struct {
 }
 
 // readLogs は、runtime から実行のログを読み、新しい方を上限の中で残す。job を消した後でも、runtime はログを保存期間の間持っているので、読める。
+// since を省くと、runtime は新しいページから返し、next_cursor は古い方へ進む(ページの中は古い順)ので、後で読んだページほど前に置く。
 func (svc *JobService) readLogs(ctx context.Context, project projectmodel.Project, run model.Run) ([]model.LogLine, bool, error) {
 	var lines []model.LogLine
 	cursor := ""
@@ -52,9 +53,11 @@ func (svc *JobService) readLogs(ctx context.Context, project projectmodel.Projec
 		if pageError != nil {
 			return nil, false, pageError
 		}
+		older := make([]model.LogLine, 0, len(page.Items)+len(lines))
 		for _, entry := range page.Items {
-			lines = append(lines, model.LogLine{Time: entry.Time.UTC(), Stream: entry.Stream, Message: entry.Message})
+			older = append(older, model.LogLine{Time: entry.Time.UTC(), Stream: entry.Stream, Message: entry.Message})
 		}
+		lines = append(older, lines...)
 		if page.NextCursor == nil || *page.NextCursor == "" {
 			kept, truncated := model.KeepTail(lines, model.MaxLogLines, model.MaxLogBytes)
 			return kept, truncated, nil

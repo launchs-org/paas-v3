@@ -42,6 +42,8 @@ type fakeRuntime struct {
 	// pullAuth は、最後に受け取った image_pull_auth。
 	pullAuth         *runtime.ImagePullAuth
 	pipelineRequests []runtime.CreatePipelineRequest
+	// beforeCreatePipeline は、パイプラインを作る要求を受けた直後に呼ぶ(作っている最中の操作を試すため。ロックの外で呼ぶ)。
+	beforeCreatePipeline func()
 }
 
 // newFakeRuntime は、偽の runtime を起動する。
@@ -82,6 +84,7 @@ func list[Item any](writer http.ResponseWriter, items []Item) {
 
 // serve は、要求を振り分ける。
 func (fake *fakeRuntime) serve(writer http.ResponseWriter, request *http.Request) {
+	fake.holdPipelineCreation(request)
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if status, forced := fake.failures[request.URL.Path]; forced {
@@ -105,6 +108,36 @@ func (fake *fakeRuntime) serve(writer http.ResponseWriter, request *http.Request
 	default:
 		fail(writer, http.StatusNotFound, "not_found", "ありません")
 	}
+}
+
+// holdPipelineCreation は、パイプラインを作る要求のときだけ、テストの差し込みを呼ぶ。
+func (fake *fakeRuntime) holdPipelineCreation(request *http.Request) {
+	if request.Method != http.MethodPost || !strings.HasSuffix(request.URL.Path, "/pipelines") {
+		return
+	}
+	fake.mutex.Lock()
+	hook := fake.beforeCreatePipeline
+	fake.mutex.Unlock()
+	if hook != nil {
+		hook()
+	}
+}
+
+// logPage は、runtime のログの一覧の形で返す。since を省いたときと同じく、新しい方から limit 件を古い順に返し、next_cursor は古い方へ進む。
+func logPage(writer http.ResponseWriter, request *http.Request, entries []runtime.LogEntry) {
+	end := len(entries)
+	if cursor, parseError := strconv.Atoi(request.URL.Query().Get("cursor")); parseError == nil {
+		end = cursor
+	}
+	start := 0
+	if limit, parseError := strconv.Atoi(request.URL.Query().Get("limit")); parseError == nil {
+		start = max(0, end-limit)
+	}
+	var next any
+	if start > 0 {
+		next = strconv.Itoa(start)
+	}
+	reply(writer, http.StatusOK, map[string]any{"items": append([]runtime.LogEntry{}, entries[start:end]...), "next_cursor": next})
 }
 
 // decode は、本文を読む。
@@ -187,7 +220,7 @@ func (fake *fakeRuntime) tenantChildren(writer http.ResponseWriter, request *htt
 	case "usage":
 		fakeUsage(writer)
 	case "logs":
-		list(writer, fake.logsOf(request.URL.Query().Get("workload_id")))
+		logPage(writer, request, fake.logsOf(request.URL.Query().Get("workload_id")))
 	default:
 		list[runtime.LogEntry](writer, nil)
 	}
@@ -315,7 +348,7 @@ func (fake *fakeRuntime) workloadChildren(writer http.ResponseWriter, request *h
 	case "restart":
 		reply(writer, http.StatusAccepted, workload)
 	case "logs":
-		list(writer, fake.logsOf(workload.ID))
+		logPage(writer, request, fake.logsOf(workload.ID))
 	default:
 		list[map[string]any](writer, nil)
 	}
