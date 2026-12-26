@@ -36,6 +36,7 @@ GitHub Actions(利用者のリポジトリ) → backend(OIDC で完了の知ら�
 | 4 | ジョブ(手で、日時を決めて、くり返し)、管理者の画面 | `specs/04-jobs-admin.md` |
 | 5 | spec を作って、起動する | `specs/05-specs.md` |
 | 6 | パイプライン(手で実行。runtime の段階 15) | `specs/06-pipeline.md` |
+| 7 | 基盤(runtime)でのビルドと、レジストリ | `specs/07-platform-build.md` |
 
 ## 今の状態(2026-12-25)
 
