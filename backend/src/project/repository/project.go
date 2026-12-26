@@ -150,9 +150,16 @@ func (repo *ProjectRepository) SetStatus(ctx context.Context, projectID string, 
 }
 
 // Delete は、プロジェクトの行を消す(中の台帳の行も、外部キーで消える)。
+// パイプラインは先に消す。step が spec を参照していて、project からの連鎖で spec が先に消えると、外部キーの違反になるため。
 func (repo *ProjectRepository) Delete(ctx context.Context, projectID string) error {
-	if execError := repo.database.WithContext(ctx).Exec("DELETE FROM projects WHERE id = ?", projectID).Error; execError != nil {
-		return fmt.Errorf("プロジェクトを消せません: %w", execError)
+	deleteError := repo.database.WithContext(ctx).Transaction(func(transaction *gorm.DB) error {
+		if execError := transaction.Exec("DELETE FROM pipelines WHERE project_id = ?", projectID).Error; execError != nil {
+			return execError
+		}
+		return transaction.Exec("DELETE FROM projects WHERE id = ?", projectID).Error
+	})
+	if deleteError != nil {
+		return fmt.Errorf("プロジェクトを消せません: %w", deleteError)
 	}
 	return nil
 }

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
 	"github.com/launchs-org/paas-v3/src/runtime"
 )
 
@@ -292,4 +293,24 @@ func TestPipelines_他人のものは404で上限を超えたら残さない(tes
 	if runs := items(owner.user.must(http.StatusOK, "GET", owner.base+"/pipelines/"+otherPipeline+"/runs", nil)); len(runs) != 0 {
 		test.Fatalf("断った回が残っています: %v", runs)
 	}
+}
+
+// TestPipelines_定義があってもプロジェクトを消せる は、step が spec を参照していても、プロジェクトの削除が最後まで進むことを確かめる
+// (project からの連鎖で spec が先に消えると、外部キーの違反で消せなかった)。
+func TestPipelines_定義があってもプロジェクトを消せる(test *testing.T) {
+	harness := newHarness(test, "open")
+	scope := newPipelineScope(test, harness, "pipe-project-delete")
+	scope.create("leftover")
+	projectPath := "/api/v1/projects/" + scope.projectID
+	scope.user.must(http.StatusAccepted, "DELETE", projectPath, nil)
+	for range 3 {
+		limitsFor := func(ctx context.Context, userID string) (quotamodel.Limits, error) {
+			limits, _, readError := harness.app.Quotas.Read(ctx, userID)
+			return limits, readError
+		}
+		if patrolError := harness.app.Projects.Patrol(context.Background(), limitsFor); patrolError != nil {
+			test.Fatal(patrolError)
+		}
+	}
+	scope.user.must(http.StatusNotFound, "GET", projectPath, nil)
 }
