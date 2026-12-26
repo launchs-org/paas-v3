@@ -216,6 +216,9 @@ func TestCleanup_実物のzot(test *testing.T) {
 	if deleteError := client.NewZot(server.url, server.registry).Delete(context.Background(), repositoryName, unusedTagged); deleteError != nil {
 		test.Errorf("2 回目の削除: %v", deleteError)
 	}
+	if deleteError := client.NewZot(server.url, server.registry).Delete(context.Background(), "no/such-repository", unusedTagged); deleteError != nil {
+		test.Errorf("無いリポジトリの削除: %v", deleteError)
+	}
 }
 
 // checkKept は、残すはずの manifest と層が、残っていることを確かめる。

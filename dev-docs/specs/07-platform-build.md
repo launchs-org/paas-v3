@@ -93,7 +93,7 @@
 |---|---|
 | `REGISTRY_PUSH_HOST` | build の job から見た zot の名前(例: `paas-registry.paas.svc:5000`) |
 | `REGISTRY_PULL_HOST` | ノードから見た zot の名前(例: `localhost:30501`) |
-| `REGISTRY_API_URL` | backend から zot を呼ぶ URL(掃除に使う。無ければ、掃除だけが止まる) |
+| `REGISTRY_API_URL` | backend から zot を呼ぶ URL(掃除に使う。無ければ、掃除だけが止まる。パスは付けられない)。`apply.sh` の既定はクラスタの中の名前なので、backend が外なら `API_URL` を渡す |
 | `REGISTRY_KEEP`、`REGISTRY_CLEANUP_GRACE_SECONDS`、`REGISTRY_CLEANUP_INTERVAL_SECONDS` | 掃除の設定(下の「掃除」) |
 | `REGISTRY_INSECURE` | push を HTTP で行うなら `true` |
 | `REGISTRY_TOKEN_KEY` | 署名の鍵(EC P-256 の PEM を base64 にしたもの。秘密) |
@@ -140,7 +140,10 @@ PaaS が記録したイメージ(`registry_images`。成功したビルドの pu
 
 ### 動き
 
-- 記録は 1 分ごと(と、登録の解除の直前)。掃除は `REGISTRY_CLEANUP_INTERVAL_SECONDS`(既定 3600)ごと。`REGISTRY_API_URL` が無ければ、掃除しない(記録はする)。
+- 記録は 1 分ごと(と、登録の解除と、プロジェクトの行を消す直前)。掃除は起動の 3 分後(間隔の方が短ければ間隔の後)に 1 回目、その後は `REGISTRY_CLEANUP_INTERVAL_SECONDS`(既定 3600)ごと。`REGISTRY_API_URL` が無ければ、掃除しない(記録はする)。
+- 削除は 1 個ずつで、直前に確かめ直す(全部を読み直し、runtime を読んでいる間に変わりうる DB の内容を、最後にもう一度読む)。ビルドが実行中になった、`pushed_at` が変わった、参照(spec、始まる前の実行、runtime)が増えた、のどれかなら消さない。確かめ直しが読めなければ、その回の残りは消さない。消すたびに runtime を読み直すので、消す数が多い回は時間がかかる。
+- 残る隙間: 最後の確認から削除が届くまでの間に、同じ digest を push するビルドが始まって終わる、またはその digest を指す spec が作られると、消してしまう(push の場合は、記録が戻っても manifest は無い)。ロックでは防いでいない。もう一度ビルドすれば戻る(同じ内容になるとは限らない)。
+- 削除の 404 は、zot の本文(`MANIFEST_UNKNOWN`、`NAME_UNKNOWN`)があるときだけ成功とする。
 - 削除の token は、対象の 1 リポジトリの `pull,delete` だけの短命のものを、PaaS の中で作って使う。token の口は `pull` しか返さない。
 - 1 個の削除に失敗しても、残りは続ける。失敗したものは、次の回にやり直す。同じ manifest に tag が 2 つ以上あれば、digest 指定の削除で、tag もまとめて消える。
 - 消した後も、記録は消さずに `deleted_at` を入れる。同じ digest が後で push されたら、記録を戻す。

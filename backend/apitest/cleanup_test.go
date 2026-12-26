@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
 	"github.com/launchs-org/paas-v3/src/runtime"
 )
 
@@ -117,5 +118,41 @@ func TestCleanup_実行中の登録は残す(test *testing.T) {
 	deleted, cleanError := harness.app.Images.Clean(context.Background())
 	if cleanError != nil || deleted != 0 {
 		test.Fatalf("実行中は消さないはずが %v、%v でした", zot.calls(), cleanError)
+	}
+}
+
+// TestCleanup_プロジェクトを消す前に記録する は、見回りがプロジェクトの行を消す前に、push したイメージを記録することを確かめる。
+func TestCleanup_プロジェクトを消す前に記録する(test *testing.T) {
+	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	digest := "sha256:" + strings.Repeat("a", 64)
+	harness.fake.stepOutputs = map[string]string{"push": digest + " " + strings.Repeat("0", 40)}
+	user := harness.signup("cleanup-project")
+	projectID := user.newProject("p")
+	base := "/api/v1/projects/" + projectID
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web"})
+	build, _ := created["build"].(map[string]any)
+	run, _ := created["run"].(map[string]any)
+	for id := range harness.fake.pipelines {
+		for range 3 {
+			harness.fake.finishStep(id, 0)
+		}
+	}
+	user.must(http.StatusOK, "GET", base+"/pipelines/"+text(build, "id")+"/runs/"+text(run, "id"), nil)
+
+	user.must(http.StatusAccepted, "DELETE", base, nil)
+	limitsFor := func(ctx context.Context, userID string) (quotamodel.Limits, error) {
+		limits, _, readError := harness.app.Quotas.Read(ctx, userID)
+		return limits, readError
+	}
+	for range 3 {
+		if patrolError := harness.app.Projects.Patrol(context.Background(), limitsFor); patrolError != nil {
+			test.Fatal(patrolError)
+		}
+	}
+	var projects, images int
+	row := harness.testDB.QueryRowContext(context.Background(), "SELECT (SELECT count(*) FROM projects WHERE id = $1), (SELECT count(*) FROM registry_images WHERE repository = $2 AND digest = $3)",
+		projectID, projectID+"/"+text(build, "id"), digest)
+	if scanError := row.Scan(&projects, &images); scanError != nil || projects != 0 || images != 1 {
+		test.Fatalf("行が消えて記録が 1 件のはずが %d、%d、%v でした", projects, images, scanError)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/launchs-org/paas-v3/src/registry/model"
@@ -16,6 +17,10 @@ import (
 
 // recordInterval は、push したイメージを記録する間隔(実行の記録が消える前に、写すため)。
 const recordInterval = time.Minute
+
+// firstCleanDelay は、起動から 1 回目の掃除までの時間。起動の直後は周りがそろっていないことがあるので少し待つが、
+// 掃除の間隔までは待たない(再起動が続くと、一度も動かなくなるため)。
+const firstCleanDelay = 3 * time.Minute
 
 // Store は、記録と、DB の中の参照(repository が満たす)。
 type Store interface {
@@ -75,11 +80,11 @@ func (svc *CleanupService) Record(ctx context.Context) error {
 }
 
 // Run は、記録と掃除を、それぞれの間隔で動かす。ctx が終わるまで戻らない。
-// 掃除は、起動してすぐには動かさない(起動の直後は、周りがそろっていないことがある)。
+// 掃除の 1 回目は起動の firstCleanDelay 後(間隔の方が短ければ間隔の後)で、その後は間隔ごと。
 func (svc *CleanupService) Run(ctx context.Context) {
 	record := time.NewTicker(min(recordInterval, svc.parts.Interval))
 	defer record.Stop()
-	clean := time.NewTicker(svc.parts.Interval)
+	clean := time.NewTimer(min(firstCleanDelay, svc.parts.Interval))
 	defer clean.Stop()
 	for {
 		select {
@@ -96,6 +101,7 @@ func (svc *CleanupService) Run(ctx context.Context) {
 			} else if deleted > 0 {
 				slog.InfoContext(ctx, "使われていないイメージを消しました", "deleted", deleted)
 			}
+			clean.Reset(svc.parts.Interval)
 		}
 	}
 }
@@ -112,6 +118,15 @@ func (svc *CleanupService) Clean(ctx context.Context) (int, error) {
 	deleted := 0
 	var failures []error
 	for _, image := range expired {
+		// 一覧を作った後に、参照や同じ digest の push が始まりうるので、消す直前に確かめ直す。
+		still, confirmError := svc.confirm(ctx, image)
+		if confirmError != nil {
+			failures = append(failures, fmt.Errorf("消す直前の確認ができないので、残りは消しません: %w", confirmError))
+			break
+		}
+		if !still {
+			continue
+		}
 		if deleteError := svc.parts.Registry.Delete(ctx, image.Repository, image.Digest); deleteError != nil {
 			failures = append(failures, fmt.Errorf("%s@%s: %w", image.Repository, image.Digest, deleteError))
 			continue
@@ -127,6 +142,29 @@ func (svc *CleanupService) Clean(ctx context.Context) (int, error) {
 // expired は、消してよいイメージを決める。
 // 読む順番に意味がある: 始まる前の実行の内容は runtime に作った後で DB から消えるので、DB を先に、runtime を後に読む。
 func (svc *CleanupService) expired(ctx context.Context) ([]model.Image, error) {
+	return svc.decide(ctx, svc.addRunning)
+}
+
+// confirm は、image を今も消してよいかを返す。
+// まず全部を読み直し、runtime を読んでいる間に変わりうる DB の内容(push の時刻、ビルドの実行中、spec、始まる前の実行)を、
+// 最後にもう一度読む。どれかで外れるか、push の時刻が変わっていれば、消さない。
+func (svc *CleanupService) confirm(ctx context.Context, image model.Image) (bool, error) {
+	same := func(other model.Image) bool {
+		return other.Repository == image.Repository && other.Digest == image.Digest && other.PushedAt.Equal(image.PushedAt)
+	}
+	full, fullError := svc.expired(ctx)
+	if fullError != nil || !slices.ContainsFunc(full, same) {
+		return false, fullError
+	}
+	latest, latestError := svc.decide(ctx, nil)
+	if latestError != nil {
+		return false, latestError
+	}
+	return slices.ContainsFunc(latest, same), nil
+}
+
+// decide は、記録して読み直した内容から、消してよいイメージを決める。running は runtime の参照を足す(nil なら DB だけを読む)。
+func (svc *CleanupService) decide(ctx context.Context, running func(context.Context, *model.References) error) ([]model.Image, error) {
 	if recordError := svc.Record(ctx); recordError != nil {
 		return nil, recordError
 	}
@@ -147,8 +185,10 @@ func (svc *CleanupService) expired(ctx context.Context) ([]model.Image, error) {
 		return nil, specError
 	}
 	refs.Add(specImages...)
-	if runtimeError := svc.addRunning(ctx, refs); runtimeError != nil {
-		return nil, runtimeError
+	if running != nil {
+		if runtimeError := running(ctx, refs); runtimeError != nil {
+			return nil, runtimeError
+		}
 	}
 	return svc.parts.Retention.Expired(images, refs, repositories, svc.clock()), nil
 }

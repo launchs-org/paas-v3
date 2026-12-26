@@ -1,6 +1,12 @@
 #!/bin/sh
 # レジストリ(zot)をクラスタに入れる。何度実行してもよい。鍵は、無ければ作る。
 # 使い方: REALM=<ノードから届く PaaS の URL>/api/v1/registry/token KUBECTL="kubectl --context <名指し>" sh deploy/registry/apply.sh
+#
+# !! backend がクラスタの外(compose、手元の k3s など)なら、API_URL も必ず渡す !!
+#    例: API_URL=http://k3s:30501
+#    忘れると、クラスタの中の名前が REGISTRY_API_URL になり、古いイメージの掃除の削除が毎回失敗し続ける。
+#    API_URL は「ホスト名[:ポート]」まで(パスを付けると backend が起動しない)。
+#
 # 適用の後、PaaS の backend に渡す値を KEY_DIR/paas.env に書く(秘密の鍵を含むので、commit しない)。
 set -eu
 cd "$(dirname "$0")"
@@ -10,7 +16,8 @@ cd "$(dirname "$0")"
 SERVICE="${SERVICE:-paas-registry}"
 NODE_PORT="${NODE_PORT:-30501}"
 SIZE="${SIZE:-20Gi}"
-# backend から zot を呼ぶ URL(掃除に使う)。backend がクラスタの外なら、届く URL を渡す(手元の k3s と compose なら http://k3s:30501)。
+# backend から zot を呼ぶ URL(掃除に使う)。指定が無ければ、backend がクラスタの中にいる前提の値(後で知らせる)。
+API_URL_GIVEN="${API_URL:-}"
 API_URL="${API_URL:-http://registry.paas-registry.svc:5000}"
 KEY_DIR="${KEY_DIR:-.keys}"
 
@@ -40,3 +47,6 @@ $KUBECTL -n paas-registry rollout status deployment/registry --timeout=180s
 } > "$KEY_DIR/paas.env"
 echo "PaaS の backend に渡す値: $(cd "$KEY_DIR" && pwd)/paas.env"
 echo "runtime の reconciler の環境変数 EGRESS_ALLOWED_DESTINATIONS に paas-registry:5000 を足し、ノードの準備(deploy/base/node-setup)を入れてください"
+if [ -z "$API_URL_GIVEN" ]; then
+  echo "注意: API_URL の指定が無いので、REGISTRY_API_URL=$API_URL にしました。backend がクラスタの外なら、掃除の削除が失敗し続けます。API_URL を渡して、もう一度流してください" >&2
+fi

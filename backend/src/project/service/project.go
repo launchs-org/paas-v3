@@ -42,6 +42,11 @@ type TenantAPI interface {
 	DeleteTenant(ctx context.Context, tenantID string) error
 }
 
+// ImageRecorder は、push したイメージの記録(registry の service が満たす)。
+type ImageRecorder interface {
+	Record(ctx context.Context) error
+}
+
 // ProjectService は、プロジェクトの手順を持つ。
 type ProjectService struct {
 	// store は、プロジェクトの保存先。
@@ -50,11 +55,13 @@ type ProjectService struct {
 	gate quotamodel.Gate
 	// tenants は、runtime の Tenant の API。
 	tenants TenantAPI
+	// images は、行を消す前に、push したイメージを記録する(レジストリが無ければ nil)。
+	images ImageRecorder
 }
 
 // NewProjectService は、サービスを作る。
-func NewProjectService(store ProjectStore, gate quotamodel.Gate, tenants TenantAPI) *ProjectService {
-	return &ProjectService{store: store, gate: gate, tenants: tenants}
+func NewProjectService(store ProjectStore, gate quotamodel.Gate, tenants TenantAPI, images ImageRecorder) *ProjectService {
+	return &ProjectService{store: store, gate: gate, tenants: tenants, images: images}
 }
 
 // Create は、プロジェクトを作る。上限を確かめて台帳に足した後、runtime に Tenant を頼む。
@@ -276,11 +283,11 @@ func (svc *ProjectService) advance(ctx context.Context, project model.Project, l
 // finishDeleting は、消している途中のプロジェクトを進める。Tenant が消え終わったら、行を消す。
 func (svc *ProjectService) finishDeleting(ctx context.Context, project model.Project) error {
 	if project.TenantID == "" {
-		return svc.store.Delete(ctx, project.ID)
+		return svc.deleteRow(ctx, project.ID)
 	}
 	tenant, getError := svc.tenants.GetTenant(ctx, project.TenantID)
 	if runtime.IsStatus(getError, 404) {
-		return svc.store.Delete(ctx, project.ID)
+		return svc.deleteRow(ctx, project.ID)
 	}
 	if getError != nil {
 		return getError
@@ -289,6 +296,18 @@ func (svc *ProjectService) finishDeleting(ctx context.Context, project model.Pro
 		return svc.tenants.DeleteTenant(ctx, project.TenantID)
 	}
 	return nil
+}
+
+// deleteRow は、プロジェクトの行を消す。
+// 行と一緒に実行の記録が消えると、掃除の手がかりが無くなるので、先に push したイメージを記録する。
+// 記録できなくても、イメージが残るだけなので、削除は続ける。
+func (svc *ProjectService) deleteRow(ctx context.Context, projectID string) error {
+	if svc.images != nil {
+		if recordError := svc.images.Record(ctx); recordError != nil {
+			slog.WarnContext(ctx, "push したイメージを記録できませんでした", "project_id", projectID, "error", recordError.Error())
+		}
+	}
+	return svc.store.Delete(ctx, projectID)
 }
 
 // Run は、見回りを一定の間隔で動かす。ctx が終わるまで戻らない。

@@ -85,8 +85,9 @@ func loadRegistry(lookup func(string) string, problems *[]string) Registry {
 
 // loadCleanup は、古いイメージの掃除の設定を読む。number は、正の整数を読む。
 func loadCleanup(settings *Registry, apiURL string, number func(string, int) int, problems *[]string) {
-	if parsed, parseError := url.Parse(apiURL); apiURL != "" && (parseError != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil) {
-		*problems = append(*problems, "REGISTRY_API_URL は http か https の URL にしてください(認証の情報は入れない)")
+	if parsed, parseError := url.Parse(apiURL); apiURL != "" && (parseError != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil ||
+		strings.Trim(parsed.Path, "/") != "" || parsed.RawQuery != "" || parsed.Fragment != "") {
+		*problems = append(*problems, "REGISTRY_API_URL は http か https の「ホスト名[:ポート]」までの URL にしてください(パス、クエリ、認証の情報は入れない)")
 	}
 	settings.APIURL = apiURL
 	settings.Keep = number("REGISTRY_KEEP", 5)

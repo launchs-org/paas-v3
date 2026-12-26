@@ -118,7 +118,13 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		authcontroller.PublicURL{AppDomain: settings.AppDomain, Scheme: settings.URLScheme})
 
 	projectStore := projectrepository.NewProjectRepository(database, clock)
-	projects := projectservice.NewProjectService(projectStore, ledger, client)
+	// 掃除は、プロジェクトと登録を消す前の記録にも使う。レジストリが無ければ、interface を nil のままにする。
+	cleanup := newCleanup(settings, images, cleanupParts{database: database, client: client, box: box, clock: clock})
+	var recorder projectservice.ImageRecorder
+	if cleanup != nil {
+		recorder = cleanup
+	}
+	projects := projectservice.NewProjectService(projectStore, ledger, client, recorder)
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
 	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry, Clock: clock, Registry: images})
 	specs := specservice.NewSpecService(projects, specrepository.NewSpecRepository(database, clock), workloads, box)
@@ -134,11 +140,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	buildStore, planner := platformbuild.Wire(database, images, settings.Registry)
 	pipelines := pipelineservice.NewPipelineService(pipelineservice.Parts{Store: pipelinerepository.NewPipelineRepository(database, clock), Runtime: client, Specs: specs,
 		Projects: projects, Lookup: projectStore, Gate: ledger, Box: box, Builtin: planner, Registry: images}, clock)
-	cleanup := newCleanup(settings, images, cleanupParts{database: database, client: client, box: box, clock: clock})
-	buildParts := buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Projects: projects, Registry: images}
-	if cleanup != nil {
-		buildParts.Images = cleanup
-	}
+	buildParts := buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Projects: projects, Registry: images, Images: recorder}
 	builds := buildservice.NewBuildService(buildParts, clock)
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Specs: specs, Jobs: jobs, Volumes: volumes, Routes: routes, Limits: ledger})
