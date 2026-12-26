@@ -37,6 +37,12 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 	if checkError != nil {
 		return View{}, checkError
 	}
+	// 消え終わったのに台帳に残っている同じ名前があれば、先に片づける(名前と上限をふさがないように)。
+	if previous, findError := svc.store.FindByName(ctx, project.ID, input.Name); findError == nil {
+		if _, getError := svc.runtime.GetWorkload(ctx, previous.ID); runtime.IsStatus(getError, 404) {
+			svc.dropMissing(ctx, userID, previous.ID)
+		}
+	}
 	var created runtime.Workload
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
 		if limitError := ledger.Limits().CheckWorkload(ledger.Usage(), quotamodel.Footprint{CPUMillis: shape.CPUMillis, MemoryMB: shape.MemoryMB, Count: shape.Count}); limitError != nil {

@@ -1244,7 +1244,9 @@ export function WorkloadPanel({
 
   const tabsRow = (className?: string) => <PanelTabs tabs={TABS} value={tab} onChange={setTab} className={className} />
 
-  const headerActions = (
+  const headerActions = status === 'deleting' ? (
+    <p role="status" className="text-[13px] text-muted-foreground">削除しています。コンテナが止まり終わると、一覧から消えます。</p>
+  ) : (
     <>
       {status === 'stopped' ? (
         <Button

@@ -76,11 +76,10 @@ func (svc *WorkloadService) Delete(ctx context.Context, userID string, projectID
 	if deleteError := svc.runtime.DeleteWorkload(ctx, workload.ID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {
 		return runtime.ToAppError(deleteError)
 	}
-	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
-		return ledger.DeleteWorkload(ctx, entry.ID)
-	})
-	if lockError != nil {
-		return svc.convert(lockError)
+	// runtime は、本当に消え終わるまで deleting のまま残す。台帳も残して、画面に「削除中」を出し続ける
+	// (もう無いと答えられたら、ここか、次に読んだときに消す)。
+	if _, getError := svc.runtime.GetWorkload(ctx, entry.ID); runtime.IsStatus(getError, 404) {
+		svc.dropMissing(ctx, userID, entry.ID)
 	}
 	return nil
 }

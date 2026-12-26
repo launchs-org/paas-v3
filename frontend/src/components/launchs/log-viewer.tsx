@@ -8,12 +8,12 @@ import { Dot, inputClass } from '@/components/launchs/ui'
 import { clock } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+/** Pod の名前から、間の長い文字を省いて「ワークロード名-末尾」にする(台数が増えても見分けられるように) */
 function shortenSource(name: string) {
-  return name
-    .replace('attendance-', '')
-    .replace('reminder-', 'rem-')
-    .slice(0, 12)
+  return name.replace(/-[a-z0-9]{6,10}(-[a-z0-9]{5})$/, '$1')
 }
+
+const INSTANCE_COLORS = ['text-accent', 'text-success', 'text-warning', 'text-kwork', 'text-ksvc', 'text-kroute']
 
 export function LogViewer({
   path,
@@ -33,6 +33,7 @@ export function LogViewer({
 }) {
   const [source, setSource] = useState('all')
   const [query, setQuery] = useState('')
+  const [instance, setInstance] = useState('all')
   const [live, setLive] = useState(initialLive)
   const [wrap, setWrap] = useState(true)
   const [clearedAt, setClearedAt] = useState('')
@@ -44,10 +45,14 @@ export function LogViewer({
   const cleared = clearedAt !== ''
 
   const sourceOptions = sources ?? []
+  // 届いた行にある Pod の名前。台数を増やしたときは、1 つを選んで読める。
+  const instances = Array.from(new Set(entries.map((entry) => entry.instance))).sort()
+  const colorOf = (name: string) => INSTANCE_COLORS[instances.indexOf(name) % INSTANCE_COLORS.length]
   const word = query.trim().toLowerCase()
   const rows = entries.filter(
     (entry) =>
       (source === 'all' || entry.workload_id === source) &&
+      (instance === 'all' || entry.instance === instance) &&
       (!clearedAt || entry.time > clearedAt) &&
       (!word || entry.message.toLowerCase().includes(word) || entry.instance.toLowerCase().includes(word)),
   )
@@ -125,6 +130,21 @@ export function LogViewer({
           </Button>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {instances.length > 1 && (
+              <Select
+                aria-label="表示する Pod"
+                value={instance}
+                onChange={(event) => setInstance(event.target.value)}
+                className="w-[200px] [&_select]:h-7 [&_select]:text-[13px]"
+              >
+                <option value="all">すべての Pod({instances.length})</option>
+                {instances.map((name) => (
+                  <option key={name} value={name}>
+                    {shortenSource(name)}
+                  </option>
+                ))}
+              </Select>
+            )}
             {sourceOptions.length > 1 && (
               <Select
                 aria-label="表示するワークロード"
@@ -190,9 +210,14 @@ export function LogViewer({
                   )}
                 >
                   <span className="shrink-0 text-faint tnum">{clock(entry.time)}</span>
-                  <span className="w-[92px] shrink-0 truncate text-muted-foreground" title={entry.instance}>
+                  <button
+                    type="button"
+                    onClick={() => setInstance((current) => (current === entry.instance ? 'all' : entry.instance))}
+                    className={cn('w-[150px] shrink-0 self-start truncate text-left hover:underline', colorOf(entry.instance))}
+                    title={`${entry.instance}(押すと、この Pod だけにする)`}
+                  >
                     {shortenSource(entry.instance)}
-                  </span>
+                  </button>
                   <span className={cn('min-w-0', entry.stream === 'stderr' ? 'text-danger' : 'text-foreground')}>{entry.message}</span>
                 </div>
               ))}

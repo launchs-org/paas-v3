@@ -142,6 +142,10 @@ func (svc *VolumeService) Delete(ctx context.Context, userID string, projectID s
 	if deleteError := svc.runtime.DeleteVolume(ctx, entry.ID); deleteError != nil && !runtime.IsStatus(deleteError, 404) {
 		return runtime.ToAppError(deleteError)
 	}
+	// 消え終わるまでは台帳に残して、画面に「削除中」を出す(もう無ければ、ここで消す)。
+	if _, getError := svc.runtime.GetVolume(ctx, entry.ID); !runtime.IsStatus(getError, 404) {
+		return nil
+	}
 	lockError := svc.gate.WithLock(ctx, userID, func(ledger quotamodel.Ledger) error {
 		return ledger.DeleteVolume(ctx, entry.ID)
 	})
