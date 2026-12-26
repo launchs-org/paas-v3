@@ -110,19 +110,23 @@ func loadLimits(database *gorm.DB, override limitRow) (model.Limits, error) {
 	}, nil
 }
 
-// loadUsage は、台帳から使用量を数える。CPU とメモリには、動いているジョブの実行(starting と running)の分も足す(終わったら空く)。
+// loadUsage は、台帳から使用量を数える。CPU とメモリには、動いているジョブとパイプラインの実行(starting と running)の分も足す(終わったら空く)。
+// ボリュームの容量には、動いているパイプラインの作業用の領域も足す。
 func loadUsage(database *gorm.DB, userID string) (model.Usage, error) {
 	var usage model.Usage
 	row := database.Raw(`SELECT
 		(SELECT count(*) FROM projects WHERE user_id = ?) AS projects,
 		(SELECT count(*) FROM workloads WHERE user_id = ?) AS workloads,
 		(SELECT coalesce(sum(cpu_millis * count), 0) FROM workloads WHERE user_id = ?)
-			+ (SELECT coalesce(sum(cpu_millis), 0) FROM job_runs WHERE user_id = ? AND state IN ('starting', 'running')) AS cpu_millis,
+			+ (SELECT coalesce(sum(cpu_millis), 0) FROM job_runs WHERE user_id = ? AND state IN ('starting', 'running'))
+			+ (SELECT coalesce(sum(cpu_millis), 0) FROM pipeline_runs WHERE user_id = ? AND state IN ('starting', 'running')) AS cpu_millis,
 		(SELECT coalesce(sum(memory_mb * count), 0) FROM workloads WHERE user_id = ?)
-			+ (SELECT coalesce(sum(memory_mb), 0) FROM job_runs WHERE user_id = ? AND state IN ('starting', 'running')) AS memory_mb,
+			+ (SELECT coalesce(sum(memory_mb), 0) FROM job_runs WHERE user_id = ? AND state IN ('starting', 'running'))
+			+ (SELECT coalesce(sum(memory_mb), 0) FROM pipeline_runs WHERE user_id = ? AND state IN ('starting', 'running')) AS memory_mb,
 		(SELECT count(*) FROM volumes WHERE user_id = ?) AS volumes,
-		(SELECT coalesce(sum(size_mb), 0) FROM volumes WHERE user_id = ?) AS volume_total_mb`,
-		userID, userID, userID, userID, userID, userID, userID, userID).Row()
+		(SELECT coalesce(sum(size_mb), 0) FROM volumes WHERE user_id = ?)
+			+ (SELECT coalesce(sum(workspace_mb), 0) FROM pipeline_runs WHERE user_id = ? AND state IN ('starting', 'running')) AS volume_total_mb`,
+		userID, userID, userID, userID, userID, userID, userID, userID, userID, userID, userID).Row()
 	if scanError := row.Scan(&usage.Projects, &usage.Workloads, &usage.CPUMillis, &usage.MemoryMB, &usage.Volumes, &usage.VolumeTotalMB); scanError != nil {
 		return model.Usage{}, fmt.Errorf("使用量を数えられません: %w", scanError)
 	}

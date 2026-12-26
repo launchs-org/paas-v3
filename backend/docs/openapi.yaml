@@ -5825,6 +5825,610 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/pipelines":
+    get:
+      summary: "パイプラインの一覧(作った順。いちばん新しい実行つき)"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/Pipeline"
+                required:
+                    - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+    post:
+      summary: "パイプラインを作る"
+      description: "409: name_taken、pipeline_limit(50 個まで)。404: 無いか他人の spec"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PipelineRequest"
+      responses:
+        "201":
+          description: "作った"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Pipeline"
+        "400":
+          description: "入力の誤り(invalid_request)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+  "/api/v1/projects/{project_id}/pipelines/{pipeline_id}":
+    get:
+      summary: "パイプラインを取得する"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Pipeline"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+    put:
+      summary: "パイプラインを置き換える(動いている回は、起動の時点の内容のまま)"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PipelineRequest"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Pipeline"
+        "400":
+          description: "入力の誤り(invalid_request)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+    delete:
+      summary: "パイプラインと実行の記録を削除する"
+      description: "409: pipeline_running(動いている回がある)、pipeline_busy"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      responses:
+        "204":
+          description: "削除した"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+  "/api/v1/projects/{project_id}/pipelines/{pipeline_id}/runs":
+    get:
+      summary: "実行の一覧(新しい順)"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/PipelineRun"
+                required:
+                    - "items"
+                additionalProperties: false
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+    post:
+      summary: "今すぐ実行する"
+      description: "起動の時点の spec の今の版を写して、基盤にパイプラインを作る。409: pipeline_running、quota_exceeded"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      responses:
+        "202":
+          description: "受け付けた。基盤に作れなかったときは state が failed"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PipelineRun"
+        "400":
+          description: "入力の誤り(invalid_request)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+  "/api/v1/projects/{project_id}/pipelines/{pipeline_id}/runs/{run_id}":
+    get:
+      summary: "実行を取得する(動いていれば、基盤で今の様子を確かめる)"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "run_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PipelineRun"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+  "/api/v1/projects/{project_id}/pipelines/{pipeline_id}/runs/{run_id}/cancel":
+    post:
+      summary: "実行を中止する"
+      description: "409: run_finished、run_changed"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "run_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+      responses:
+        "200":
+          description: "中止した"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PipelineRun"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
+  "/api/v1/projects/{project_id}/pipelines/{pipeline_id}/runs/{run_id}/steps/{step}/logs":
+    get:
+      summary: "step のログ(基盤の保存期間の間だけ読める)"
+      description: "step は 0 から数えた順番"
+      parameters:
+          - name: "project_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "pipeline_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "run_id"
+            in: "path"
+            required: true
+            schema:
+              type: "string"
+              format: "uuid"
+          - name: "step"
+            in: "path"
+            required: true
+            schema:
+              type: "integer"
+      responses:
+        "200":
+          description: "成功"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PipelineStepLogs"
+        "401":
+          description: "ログインが要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "Origin が違う、またはパスワードの変更が先に要る"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "無いか、他人のもの(not_found)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "今の状態と合わない"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "502":
+          description: "基盤につながらない(runtime_unavailable)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+      security:
+          - cookieAuth: []
 components:
   securitySchemes:
     cookieAuth:
@@ -9087,4 +9691,276 @@ components:
         - "job_runs_24h"
         - "active_invitations"
         - "blocked_ips"
+      additionalProperties: false
+    PipelineRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+        timeout_seconds:
+          type: "integer"
+          description: "全体の制限時間。省くと 3600。上限 86400"
+        workspace:
+          type: "object"
+          properties:
+            size_mb:
+              type: "integer"
+              description: "1024 の倍数"
+            path:
+              type: "string"
+          required:
+              - "size_mb"
+              - "path"
+          additionalProperties: false
+          nullable: true
+        steps:
+          type: "array"
+          minItems: 1
+          maxItems: 20
+          items:
+            "$ref": "#/components/schemas/PipelineStepRequest"
+      required:
+          - "name"
+          - "steps"
+      additionalProperties: false
+    PipelineStepRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "英小文字で始め、英小文字・数字・-。パイプラインの名前と合わせて 55 文字まで"
+        spec_id:
+          type: "string"
+          format: "uuid"
+        command:
+          type: "string"
+        cpu:
+          type: "number"
+          description: "コアの数(省くと 0.25)"
+        memory_mb:
+          type: "integer"
+          description: "省くと 256"
+        retries:
+          type: "integer"
+          minimum: 0
+          maximum: 10
+        timeout_seconds:
+          type: "integer"
+          description: "省くと 3600。上限 86400"
+        volumes:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "データの場所ごとの、共有のボリュームの名前"
+      required:
+          - "name"
+          - "spec_id"
+          - "command"
+      additionalProperties: false
+    PipelineStep:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "英小文字で始め、英小文字・数字・-。パイプラインの名前と合わせて 55 文字まで"
+        spec_id:
+          type: "string"
+          format: "uuid"
+        command:
+          type: "string"
+        cpu:
+          type: "number"
+          description: "コアの数(省くと 0.25)"
+        memory_mb:
+          type: "integer"
+          description: "省くと 256"
+        retries:
+          type: "integer"
+          minimum: 0
+          maximum: 10
+        timeout_seconds:
+          type: "integer"
+          description: "省くと 3600。上限 86400"
+        volumes:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "データの場所ごとの、共有のボリュームの名前"
+        spec_name:
+          type: "string"
+      required:
+          - "name"
+          - "spec_id"
+          - "command"
+          - "cpu"
+          - "memory_mb"
+          - "retries"
+          - "timeout_seconds"
+          - "volumes"
+          - "spec_name"
+      additionalProperties: false
+    Pipeline:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        timeout_seconds:
+          type: "integer"
+        workspace:
+          type: "object"
+          properties:
+            size_mb:
+              type: "integer"
+              description: "1024 の倍数"
+            path:
+              type: "string"
+          required:
+              - "size_mb"
+              - "path"
+          additionalProperties: false
+          nullable: true
+        steps:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/PipelineStep"
+        last_run:
+          type: "object"
+          nullable: true
+          allOf:
+              - "$ref": "#/components/schemas/PipelineRun"
+        created_at:
+          type: "string"
+        updated_at:
+          type: "string"
+      required:
+          - "id"
+          - "name"
+          - "timeout_seconds"
+          - "workspace"
+          - "steps"
+          - "last_run"
+          - "created_at"
+          - "updated_at"
+      additionalProperties: false
+    PipelineRun:
+      type: "object"
+      description: "時刻はすべて日本時間(+09:00)の RFC 3339"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        pipeline_id:
+          type: "string"
+          format: "uuid"
+        pipeline_name:
+          type: "string"
+        number:
+          type: "integer"
+          description: "何回目か"
+        state:
+          type: "string"
+          enum:
+              - "queued"
+              - "starting"
+              - "running"
+              - "succeeded"
+              - "failed"
+              - "cancelled"
+        reason:
+          type: "string"
+        created_at:
+          type: "string"
+        started_at:
+          type: "string"
+          nullable: true
+        finished_at:
+          type: "string"
+          nullable: true
+        steps:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/PipelineRunStep"
+      required:
+          - "id"
+          - "pipeline_id"
+          - "pipeline_name"
+          - "number"
+          - "state"
+          - "reason"
+          - "created_at"
+          - "started_at"
+          - "finished_at"
+          - "steps"
+      additionalProperties: false
+    PipelineRunStep:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+        spec_name:
+          type: "string"
+        command:
+          type: "string"
+        state:
+          type: "string"
+          enum:
+              - "pending"
+              - "running"
+              - "succeeded"
+              - "failed"
+              - "skipped"
+              - "cancelled"
+        reason:
+          type: "string"
+        exit_code:
+          type: "integer"
+          nullable: true
+        output:
+          type: "string"
+          description: "job が残した出力"
+        started_at:
+          type: "string"
+          nullable: true
+          description: "前の step の終わり(最初は実行の始まり)"
+        finished_at:
+          type: "string"
+          nullable: true
+      required:
+          - "name"
+          - "spec_name"
+          - "command"
+          - "state"
+          - "reason"
+          - "exit_code"
+          - "output"
+          - "started_at"
+          - "finished_at"
+      additionalProperties: false
+    PipelineStepLogs:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              time:
+                type: "string"
+              stream:
+                type: "string"
+              message:
+                type: "string"
+            required:
+                - "time"
+                - "stream"
+                - "message"
+            additionalProperties: false
+        truncated:
+          type: "boolean"
+      required:
+          - "items"
+          - "truncated"
       additionalProperties: false

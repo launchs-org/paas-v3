@@ -209,3 +209,34 @@ Origin: {{origin}}
 
 ###
 GET {{base}}/api/v1/admin/security/audit-logs?action=ip_block
+
+### パイプラインの一覧
+GET {{base}}/api/v1/projects/{{projectId}}/pipelines
+
+### パイプラインを作る(作業用の領域でファイルを渡す 2 step)
+POST {{base}}/api/v1/projects/{{projectId}}/pipelines
+Content-Type: application/json
+Origin: {{origin}}
+
+{"name": "report", "timeout_seconds": 1800, "workspace": {"size_mb": 1024, "path": "/workspace"}, "steps": [
+  {"name": "collect", "spec_id": "{{specId}}", "command": "sh -c 'date > /workspace/date.txt'"},
+  {"name": "send", "spec_id": "{{specId}}", "command": "cat /workspace/date.txt", "retries": 1, "timeout_seconds": 600}
+]}
+
+### 今すぐ実行する
+POST {{base}}/api/v1/projects/{{projectId}}/pipelines/{{pipelineId}}/runs
+Origin: {{origin}}
+
+### 実行の一覧
+GET {{base}}/api/v1/projects/{{projectId}}/pipelines/{{pipelineId}}/runs
+
+### 実行を中止する
+POST {{base}}/api/v1/projects/{{projectId}}/pipelines/{{pipelineId}}/runs/{{runId}}/cancel
+Origin: {{origin}}
+
+### 1 つ目の step のログ
+GET {{base}}/api/v1/projects/{{projectId}}/pipelines/{{pipelineId}}/runs/{{runId}}/steps/0/logs
+
+### パイプラインを削除する
+DELETE {{base}}/api/v1/projects/{{projectId}}/pipelines/{{pipelineId}}
+Origin: {{origin}}

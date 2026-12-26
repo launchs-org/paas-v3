@@ -26,6 +26,9 @@ import (
 	jobservice "github.com/launchs-org/paas-v3/src/job/service"
 	logscontroller "github.com/launchs-org/paas-v3/src/logs/controller"
 	logsservice "github.com/launchs-org/paas-v3/src/logs/service"
+	pipelinecontroller "github.com/launchs-org/paas-v3/src/pipeline/controller"
+	pipelinerepository "github.com/launchs-org/paas-v3/src/pipeline/repository"
+	pipelineservice "github.com/launchs-org/paas-v3/src/pipeline/service"
 	portcontroller "github.com/launchs-org/paas-v3/src/portsvc/controller"
 	portservice "github.com/launchs-org/paas-v3/src/portsvc/service"
 	projectcontroller "github.com/launchs-org/paas-v3/src/project/controller"
@@ -67,6 +70,8 @@ type App struct {
 	Quotas *quotarepository.LedgerRepository
 	// Jobs は、予定の見回りを持つジョブの service。
 	Jobs *jobservice.JobService
+	// Pipelines は、実行の見回りを持つパイプラインの service。
+	Pipelines *pipelineservice.PipelineService
 	// Applies は、適用の記録(起動のときに、途中のものを終わらせる)。
 	Applies *templaterepository.ApplyRepository
 	// GitHub は、GitHub 連携の見回りを持つ。
@@ -109,6 +114,8 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Limits: ledger, Box: box})
 
 	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Specs: specs, Projects: projects, Lookup: projectStore, Gate: ledger}, clock)
+	pipelines := pipelineservice.NewPipelineService(pipelineservice.Parts{Store: pipelinerepository.NewPipelineRepository(database, clock), Runtime: client, Specs: specs,
+		Projects: projects, Lookup: projectStore, Gate: ledger, Box: box}, clock)
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Specs: specs, Jobs: jobs, Volumes: volumes, Routes: routes, Limits: ledger})
 
@@ -128,7 +135,8 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		templatecontroller.NewTemplateController(templateService),
 		github.Connection, github.Links, github.Hooks,
 		jobcontroller.NewJobController(jobs),
+		pipelinecontroller.NewPipelineController(pipelines),
 		admincontroller.NewAdminController(admins, clientIP),
 	)
-	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Applies: applies, GitHub: github}, nil
+	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Pipelines: pipelines, Applies: applies, GitHub: github}, nil
 }

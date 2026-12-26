@@ -140,7 +140,7 @@ func (repo *SpecRepository) Users(ctx context.Context, projectID string) ([]User
 
 // Delete は、どのワークロードも使っていない spec を消す。
 func (repo *SpecRepository) Delete(ctx context.Context, specID string) error {
-	result := repo.database.WithContext(ctx).Exec("DELETE FROM specs WHERE id = ? AND NOT EXISTS (SELECT 1 FROM workloads WHERE spec_id = ?) AND NOT EXISTS (SELECT 1 FROM jobs WHERE spec_id = ?)", specID, specID, specID)
+	result := repo.database.WithContext(ctx).Exec("DELETE FROM specs WHERE id = ? AND NOT EXISTS (SELECT 1 FROM workloads WHERE spec_id = ?) AND NOT EXISTS (SELECT 1 FROM jobs WHERE spec_id = ?) AND NOT EXISTS (SELECT 1 FROM pipeline_steps WHERE spec_id = ?)", specID, specID, specID, specID)
 	if result.Error != nil {
 		return fmt.Errorf("spec を消せません: %w", result.Error)
 	}

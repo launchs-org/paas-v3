@@ -35,12 +35,15 @@ type fakeRuntime struct {
 	failures map[string]int
 	// logs は、Workload ごとのログ(Workload を消しても残す。runtime が保存期間の間、ログを持つのと同じ)。
 	logs map[string][]runtime.LogEntry
+	// pipelines は、作ったパイプライン。pipelineRequests は、受け取った要求。
+	pipelines        map[string]*runtime.Pipeline
+	pipelineRequests []runtime.CreatePipelineRequest
 }
 
 // newFakeRuntime は、偽の runtime を起動する。
 func newFakeRuntime() *fakeRuntime {
 	fake := &fakeRuntime{tenants: map[string]*runtime.Tenant{}, workloads: map[string]*runtime.Workload{}, specs: map[string][]runtime.SpecInput{},
-		volumes: map[string]*runtime.Volume{}, routes: map[string]*runtime.Route{}, failures: map[string]int{}, logs: map[string][]runtime.LogEntry{}}
+		volumes: map[string]*runtime.Volume{}, routes: map[string]*runtime.Route{}, failures: map[string]int{}, logs: map[string][]runtime.LogEntry{}, pipelines: map[string]*runtime.Pipeline{}}
 	fake.server = httptest.NewServer(http.HandlerFunc(fake.serve))
 	return fake
 }
@@ -91,6 +94,8 @@ func (fake *fakeRuntime) serve(writer http.ResponseWriter, request *http.Request
 		fake.workload(writer, request, parts[3:])
 	case len(parts) >= 3 && parts[2] == "volumes":
 		fake.volume(writer, request, parts[3:])
+	case len(parts) >= 3 && parts[2] == "pipelines":
+		fake.pipeline(writer, request, parts[3:])
 	case len(parts) >= 3 && parts[2] == "routes":
 		fake.route(writer, request, parts[3:])
 	default:
@@ -140,6 +145,10 @@ func (fake *fakeRuntime) tenant(writer http.ResponseWriter, request *http.Reques
 // tenantChildren は、Tenant の下の workloads、volumes、routes、logs を処理する。
 func (fake *fakeRuntime) tenantChildren(writer http.ResponseWriter, request *http.Request, tenantID string, kind string) {
 	post := request.Method == http.MethodPost
+	if kind == "pipelines" {
+		fake.tenantPipelines(writer, request, tenantID)
+		return
+	}
 	switch kind {
 	case "workloads":
 		if post {
@@ -170,26 +179,37 @@ func (fake *fakeRuntime) tenantChildren(writer http.ResponseWriter, request *htt
 		}
 		list(writer, items)
 	case "routes":
-		if post {
-			fake.createRoute(writer, request, tenantID)
-			return
-		}
-		var items []runtime.Route
-		for _, route := range fake.routes {
-			if route.TenantID == tenantID {
-				items = append(items, *route)
-			}
-		}
-		list(writer, items)
+		fake.tenantRoutes(writer, request, tenantID)
 	case "usage":
-		now := time.Now().UTC().Truncate(time.Second)
-		reply(writer, http.StatusOK, runtime.Usage{Since: now.Add(-time.Hour), Until: now, StepSeconds: 30, Resources: runtime.UsageResources{CPUMillis: 250, MemoryMiB: 256},
-			Points: []runtime.UsagePoint{{Time: now.Add(-time.Minute), Instances: 1, CPUMillisAvg: 1.5, CPUMillisMax: 2, MemoryBytesAvg: 1 << 20, MemoryBytesMax: 1 << 21}}})
+		fakeUsage(writer)
 	case "logs":
 		list(writer, fake.logsOf(request.URL.Query().Get("workload_id")))
 	default:
 		list[runtime.LogEntry](writer, nil)
 	}
+}
+
+// tenantRoutes は、Tenant の下の Route の作成と一覧を処理する。
+func (fake *fakeRuntime) tenantRoutes(writer http.ResponseWriter, request *http.Request, tenantID string) {
+	post := request.Method == http.MethodPost
+	if post {
+		fake.createRoute(writer, request, tenantID)
+		return
+	}
+	var items []runtime.Route
+	for _, route := range fake.routes {
+		if route.TenantID == tenantID {
+			items = append(items, *route)
+		}
+	}
+	list(writer, items)
+}
+
+// fakeUsage は、Tenant の使用量の見本を返す。
+func fakeUsage(writer http.ResponseWriter) {
+	now := time.Now().UTC().Truncate(time.Second)
+	reply(writer, http.StatusOK, runtime.Usage{Since: now.Add(-time.Hour), Until: now, StepSeconds: 30, Resources: runtime.UsageResources{CPUMillis: 250, MemoryMiB: 256},
+		Points: []runtime.UsagePoint{{Time: now.Add(-time.Minute), Instances: 1, CPUMillisAvg: 1.5, CPUMillisMax: 2, MemoryBytesAvg: 1 << 20, MemoryBytesMax: 1 << 21}}})
 }
 
 // logsOf は、Workload のログを返す(消した Workload のものも含む)。
