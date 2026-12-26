@@ -163,9 +163,17 @@ PaaS が記録したイメージ(`registry_images`。成功したビルドの pu
 - 組み込みのパイプラインは、変更も削除もできない。
 - 本物の zot と BuildKit と runtime で、ビルド → push → digest でデプロイが通る。
 
+## 組み立て方の選択(2026-12-27、利用者の要望)
+
+- 登録のときに、`dockerfile`(既定)か `railpack` を選ぶ。
+- `railpack` は、fetch と build の間に plan の step が入る。版と checksum を固定した CLI で計画を作り、BuildKit の Railpack の frontend(digest 固定)でビルドする。専用の builder のイメージは作らない。
+- build の一時的なディスクは 6 GiB(小さい Node のアプリでも 2.6 GiB 使う)。runtime の Tenant の上限を超えると、`quota_exceeded` で失敗する。
+- build の前の step は利用者のリポジトリの設定を読むので、秘密を持たせない。
+- Railpack の環境変数や秘密の指定は、まだ無い。
+
 ## やらないこと
 
-- Railpack(自動判定)の基盤でのビルド、非公開のリポジトリ、ビルドのキャッシュ、起動時の args の上書き、イメージの署名。
+- 非公開のリポジトリ、ビルドのキャッシュ、起動時の args の上書き、イメージの署名。
 - builder 専用のイメージと、そのリポジトリ。
 - GitHub App の登録そのもの、本番(Talos)への zot の配備。
 

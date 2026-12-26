@@ -3,6 +3,9 @@
 import { api } from "@/api/client"
 import type { PipelineRun } from "@/api/pipelines"
 
+/** 組み立て方 */
+export type BuildMethod = "dockerfile" | "railpack"
+
 /** ビルドの登録。id は、組み込みのパイプラインの id と同じ */
 export interface Build {
   id: string
@@ -10,6 +13,7 @@ export interface Build {
   repository: string
   branch: string
   context: string
+  method: BuildMethod
   dockerfile: string
   port: number
   spec_id: string
@@ -28,6 +32,7 @@ export interface BuildInput {
   url: string
   branch: string
   context: string
+  method: BuildMethod
   dockerfile: string
   port: number
 }

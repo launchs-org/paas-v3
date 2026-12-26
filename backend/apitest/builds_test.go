@@ -228,3 +228,28 @@ func TestBuilds_入れ替えに失敗したら間隔を空けて回数まで試�
 		test.Fatalf("成功済みに重ねて送ったか、あきらめた理由が出ていません: %d %q", sent(healthy)-before, publishError())
 	}
 }
+
+// TestBuilds_Railpackを選ぶと判定のstepが入る は、4 つの step になり、秘密が push の step にだけ渡り、build のディスクが増えることを確かめる。
+func TestBuilds_Railpackを選ぶと判定のstepが入る(test *testing.T) {
+	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	user := harness.signup("railpack-owner")
+	base := "/api/v1/projects/" + user.newProject("p")
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "method": "railpack"})
+	if build, _ := created["build"].(map[string]any); text(build, "method") != "railpack" {
+		test.Fatalf("組み立て方が違います: %v", created)
+	}
+	steps := harness.fake.pipelineRequests[0].Steps
+	names := []string{}
+	for _, step := range steps {
+		names = append(names, step.Name)
+		if step.Name != "push" && len(step.Spec.Files) != 0 {
+			test.Fatalf("秘密のファイルは push の step だけです: %s", step.Name)
+		}
+		if (step.Spec.Profile == "rootless_build") != (step.Name == "build") {
+			test.Fatalf("権限を緩めるのは build だけです: %s", step.Name)
+		}
+	}
+	if strings.Join(names, ",") != "fetch,plan,build,push" || steps[2].Spec.Resources.EphemeralStorageMiB != 6144 {
+		test.Fatalf("step が違います: %v %+v", names, steps[2].Spec.Resources)
+	}
+}

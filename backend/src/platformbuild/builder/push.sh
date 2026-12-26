@@ -8,6 +8,7 @@ if [ -n "$(find out -type l)" ] || [ -L commit ]; then
 fi
 commit="$(cat commit)"
 echo "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "commit の形が違います" >&2; exit 1; }
+echo "== レジストリに保存します: $IMAGE:$commit(大きさ $(du -sh out/image | cut -f1))"
 # CRANE_FLAGS は、PaaS が決める(HTTP のレジストリなら --insecure)。
 reference="$(crane push $CRANE_FLAGS out/image "$IMAGE:$commit")"
 echo "push しました: $reference"

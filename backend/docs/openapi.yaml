@@ -6464,6 +6464,7 @@ paths:
                 url: {type: string, description: "https://github.com/<持ち主>/<名前> だけ"}
                 branch: {type: string, default: main}
                 context: {type: string, default: "."}
+                method: {type: string, enum: [dockerfile, railpack], default: dockerfile, description: "組み立て方。railpack はソースを見て自動で決める(dockerfile は見ない)"}
                 dockerfile: {type: string, default: Dockerfile}
                 port: {type: integer, description: spec に書くポート(0 は書かない)}
       responses:
@@ -6521,13 +6522,14 @@ components:
   schemas:
     Build:
       type: object
-      required: [id, name, repository, branch, context, dockerfile, port, spec_id, publish_error]
+      required: [id, name, repository, branch, context, method, dockerfile, port, spec_id, publish_error]
       properties:
         id: {type: string, description: 組み込みのパイプラインの ID と同じ}
         name: {type: string}
         repository: {type: string}
         branch: {type: string}
         context: {type: string}
+        method: {type: string, enum: [dockerfile, railpack]}
         dockerfile: {type: string}
         port: {type: integer}
         spec_id: {type: string}

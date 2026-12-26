@@ -46,6 +46,7 @@ type body struct {
 	URL        string `json:"url"`
 	Branch     string `json:"branch"`
 	Context    string `json:"context"`
+	Method     string `json:"method"`
 	Dockerfile string `json:"dockerfile"`
 	Port       int    `json:"port"`
 }
@@ -73,7 +74,7 @@ func (ctrl *BuildController) create(writer http.ResponseWriter, request *http.Re
 	if decodeError := httpx.DecodeJSON(request, &content); decodeError != nil {
 		return decodeError
 	}
-	input := model.Input{Name: content.Name, URL: content.URL, Branch: content.Branch, Context: content.Context, Dockerfile: content.Dockerfile, Port: content.Port}
+	input := model.Input{Name: content.Name, URL: content.URL, Branch: content.Branch, Context: content.Context, Method: content.Method, Dockerfile: content.Dockerfile, Port: content.Port}
 	created, createError := ctrl.useCase.Create(request.Context(), user.ID, request.PathValue("project_id"), input)
 	if createError != nil {
 		return createError

@@ -2,7 +2,8 @@
 
 import useSWR from 'swr'
 import { api } from './client'
-import { POLL_MS } from './hooks'
+/** 追っている間にログを読み直す間隔(ミリ秒) */
+const LOG_POLL_MS = 1500
 import type { LogEntry, LogPage } from './types'
 
 async function fetchRecent(path: string): Promise<LogEntry[]> {
@@ -23,7 +24,7 @@ async function fetchRecent(path: string): Promise<LogEntry[]> {
 /** path(ログの API)を読む。live が false の間は、読み直さない */
 export function useRecentLogs(path: string | null, live: boolean) {
   return useSWR(path ? '/api/v1' + path + '#recent' : null, () => fetchRecent(path as string), {
-    refreshInterval: live ? POLL_MS : 0,
+    refreshInterval: live ? LOG_POLL_MS : 0,
     shouldRetryOnError: false,
   })
 }

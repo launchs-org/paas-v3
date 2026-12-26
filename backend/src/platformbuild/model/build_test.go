@@ -68,3 +68,21 @@ func TestBuild_反映の失敗は間隔を延ばして上限であきらめる(t
 		test.Fatalf("新しい実行は数え直すはずです: %+v", build)
 	}
 }
+
+// TestNew_組み立て方 は、省くと Dockerfile、Railpack では Dockerfile の指定を見ない、知らない値は断ることを確かめる。
+func TestNew_組み立て方(test *testing.T) {
+	base := Input{Name: "app", URL: "https://github.com/octo/app"}
+	if build, err := New(base); err != nil || build.Method != MethodDockerfile {
+		test.Fatalf("%+v %v", build, err)
+	}
+	railpack := base
+	railpack.Method, railpack.Dockerfile = MethodRailpack, "../ignored"
+	if build, err := New(railpack); err != nil || build.Method != MethodRailpack || build.Dockerfile != "Dockerfile" {
+		test.Fatalf("%+v %v", build, err)
+	}
+	unknown := base
+	unknown.Method = "nix"
+	if _, err := New(unknown); err == nil {
+		test.Fatal("知らない組み立て方が通りました")
+	}
+}

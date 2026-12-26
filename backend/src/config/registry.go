@@ -28,6 +28,8 @@ type Registry struct {
 	FetchImage string
 	BuildImage string
 	PushImage  string
+	// RailpackFrontend は、Railpack でのビルドに使う frontend のイメージ。
+	RailpackFrontend string
 	// APIURL は、掃除で backend から呼ぶ URL(空なら掃除しない)。Keep、CleanupGrace、CleanupInterval は、掃除の設定。
 	APIURL          string
 	Keep            int
@@ -50,6 +52,8 @@ const (
 	defaultFetchImage = "docker.io/alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5"
 	defaultBuildImage = "docker.io/moby/buildkit@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585"
 	defaultPushImage  = "gcr.io/go-containerregistry/crane@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b"
+	// 版は、builder/plan.sh が取る CLI と同じにする(計画の形が版で変わるため)。
+	defaultRailpackFrontend = "ghcr.io/railwayapp/railpack-frontend:v0.46.2@sha256:89ecf01c32063c9b554e775e6dd47e35bc27f8645edb00350d6ed1caf0585a0a"
 )
 
 // loadRegistry は、レジストリの設定を読む。一部だけがある、形が違う、は problems に足す。
@@ -77,7 +81,8 @@ func loadRegistry(lookup func(string) string, problems *[]string) Registry {
 	}
 	settings := Registry{PushHost: push, PullHost: pull, Insecure: trimmed("REGISTRY_INSECURE") == "true", Service: valueOr(lookup("REGISTRY_SERVICE"), "paas-registry"), TokenKey: key,
 		FetchImage: valueOr(lookup("BUILDER_FETCH_IMAGE"), defaultFetchImage), BuildImage: valueOr(lookup("BUILDER_BUILD_IMAGE"), defaultBuildImage),
-		PushImage: valueOr(lookup("BUILDER_PUSH_IMAGE"), defaultPushImage), CPUMillis: number("BUILD_CPU_MILLIS", 1000), MemoryMB: number("BUILD_MEMORY_MB", 2048),
+		PushImage:        valueOr(lookup("BUILDER_PUSH_IMAGE"), defaultPushImage),
+		RailpackFrontend: valueOr(lookup("BUILDER_RAILPACK_FRONTEND"), defaultRailpackFrontend), CPUMillis: number("BUILD_CPU_MILLIS", 1000), MemoryMB: number("BUILD_MEMORY_MB", 2048),
 		TimeoutSeconds: number("BUILD_TIMEOUT_SECONDS", 1800)}
 	loadCleanup(&settings, trimmed("REGISTRY_API_URL"), number, problems)
 	return settings

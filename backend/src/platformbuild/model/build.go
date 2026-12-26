@@ -21,9 +21,18 @@ var (
 	pathPattern   = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,300}$`)
 )
 
-// StepFetch、StepBuild、StepPush は、ビルドの step の名前。
+// MethodDockerfile と MethodRailpack は、組み立て方(利用者が選ぶ)。
+const (
+	// MethodDockerfile は、リポジトリの Dockerfile でビルドする。
+	MethodDockerfile = "dockerfile"
+	// MethodRailpack は、Railpack がソースを調べて、組み立て方を決める。
+	MethodRailpack = "railpack"
+)
+
+// StepFetch、StepPlan、StepBuild、StepPush は、ビルドの step の名前。StepPlan は、Railpack のときだけ。
 const (
 	StepFetch = "fetch"
+	StepPlan  = "plan"
 	StepBuild = "build"
 	StepPush  = "push"
 )
@@ -39,6 +48,7 @@ type Build struct {
 	Repository string
 	Branch     string
 	Context    string
+	Method     string
 	Dockerfile string
 	Port       int
 	// SpecID は、作った spec(まだ無ければ空)。PublishedRunID は、spec への反映を終えた(あきらめた)実行。PublishError は、反映できなかった理由。
@@ -84,6 +94,7 @@ type Input struct {
 	URL        string
 	Branch     string
 	Context    string
+	Method     string
 	Dockerfile string
 	Port       int
 }
@@ -109,13 +120,40 @@ func New(input Input) (Build, error) {
 	if build.Context, pathError = relativePath(input.Context, "."); pathError != nil {
 		return Build{}, errors.New("フォルダは、リポジトリの中の相対パスにしてください")
 	}
-	if build.Dockerfile, pathError = relativePath(input.Dockerfile, "Dockerfile"); pathError != nil || build.Dockerfile == "." {
-		return Build{}, errors.New("Dockerfile の場所は、リポジトリの中の相対パスにしてください")
+	var methodError error
+	if build.Method, methodError = method(input.Method); methodError != nil {
+		return Build{}, methodError
+	}
+	if build.Dockerfile, pathError = dockerfilePath(build.Method, input.Dockerfile); pathError != nil {
+		return Build{}, pathError
 	}
 	if build.Port < 0 || build.Port > 65535 {
 		return Build{}, errors.New("ポートは 1〜65535 にしてください")
 	}
 	return build, nil
+}
+
+// method は、組み立て方を確かめる(省けば Dockerfile)。
+func method(value string) (string, error) {
+	switch value {
+	case "":
+		return MethodDockerfile, nil
+	case MethodDockerfile, MethodRailpack:
+		return value, nil
+	}
+	return "", errors.New("組み立て方は dockerfile か railpack にしてください")
+}
+
+// dockerfilePath は、Dockerfile の場所を整える。Railpack は Dockerfile を使わないので、送られた値は見ない。
+func dockerfilePath(method string, value string) (string, error) {
+	if method == MethodRailpack {
+		value = ""
+	}
+	cleaned, pathError := relativePath(value, "Dockerfile")
+	if pathError != nil || cleaned == "." {
+		return "", errors.New("Dockerfile の場所は、リポジトリの中の相対パスにしてください")
+	}
+	return cleaned, nil
 }
 
 // relativePath は、リポジトリの中の相対パスを整える(外を指すものは断る)。

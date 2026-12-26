@@ -83,6 +83,7 @@ type View struct {
 	Repository string `json:"repository"`
 	Branch     string `json:"branch"`
 	Context    string `json:"context"`
+	Method     string `json:"method"`
 	Dockerfile string `json:"dockerfile"`
 	Port       int    `json:"port"`
 	// SpecID は、ビルドで作った spec(まだ無ければ空)。PublishError は、spec にできなかった理由。
@@ -92,7 +93,7 @@ type View struct {
 
 // viewOf は、登録を応答の形にする。
 func viewOf(build model.Build) View {
-	return View{ID: build.ID, Name: build.Name, Repository: build.Repository, Branch: build.Branch, Context: build.Context, Dockerfile: build.Dockerfile, Port: build.Port,
+	return View{ID: build.ID, Name: build.Name, Repository: build.Repository, Branch: build.Branch, Context: build.Context, Method: build.Method, Dockerfile: build.Dockerfile, Port: build.Port,
 		SpecID: build.SpecID, PublishError: build.PublishError}
 }
 

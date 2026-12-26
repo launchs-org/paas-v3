@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { BuildInput } from '@/api/builds'
-import { Field } from '@/components/launchs/controls'
+import type { BuildInput, BuildMethod } from '@/api/builds'
+import { Field, Segmented } from '@/components/launchs/controls'
 import { Dialog } from '@/components/launchs/dialog'
 import { Callout, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
   const [url, setUrl] = useState('')
   const [typedName, setName] = useState<string | null>(null)
   const [branch, setBranch] = useState('main')
+  const [method, setMethod] = useState<BuildMethod>('dockerfile')
   const [dockerfile, setDockerfile] = useState('Dockerfile')
   const [context, setContext] = useState('.')
   const [port, setPort] = useState('')
@@ -41,7 +42,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
   function submit() {
     setTouched(true)
     if (urlError || nameError || portError) return
-    onSave({ name, url: url.trim(), branch: branch.trim(), context: context.trim(), dockerfile: dockerfile.trim(), port: Number(port) || 0 })
+    onSave({ name, url: url.trim(), branch: branch.trim(), context: context.trim(), method, dockerfile: dockerfile.trim(), port: Number(port) || 0 })
   }
 
   return (
@@ -49,7 +50,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
       open
       onOpenChange={(open) => !open && onClose()}
       title="リポジトリからビルド"
-      description="公開の GitHub のリポジトリを、Dockerfile でビルドして、spec を作ります。"
+      description="公開の GitHub のリポジトリをビルドして、spec を作ります。"
       width="lg"
       footer={
         <>
@@ -66,6 +67,21 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
         <Field label="リポジトリの URL" htmlFor="build-url" error={touched ? urlError : ''}>
           {field('build-url', url, setUrl, 'https://github.com/owner/repo')}
         </Field>
+        <div className="space-y-1.5">
+          <p className="text-[13.5px] font-semibold">組み立て方</p>
+          <Segmented
+            ariaLabel="組み立て方"
+            value={method}
+            onChange={setMethod}
+            options={[
+              { value: 'dockerfile', label: 'Dockerfile' },
+              { value: 'railpack', label: 'おまかせ(Railpack)' },
+            ]}
+          />
+          <p className="text-[12.5px] text-muted-foreground">
+            {method === 'dockerfile' ? 'リポジトリの Dockerfile のとおりに組み立てます。' : 'コードを見て、組み立て方を自動で決めます。ポートは環境変数 PORT を読むアプリが多いので、spec で合わせてください。'}
+          </p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="ブランチ" htmlFor="build-branch">
             {field('build-branch', branch, setBranch, 'main')}
@@ -73,9 +89,11 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
           <Field label="名前" htmlFor="build-name" error={touched ? nameError : ''} hint="できる spec の名前になります。">
             {field('build-name', name, setName, 'my-app')}
           </Field>
-          <Field label="Dockerfile の場所" htmlFor="build-dockerfile" hint="リポジトリの直下からのパスです。">
-            {field('build-dockerfile', dockerfile, setDockerfile, 'Dockerfile')}
-          </Field>
+          {method === 'dockerfile' && (
+            <Field label="Dockerfile の場所" htmlFor="build-dockerfile" hint="リポジトリの直下からのパスです。">
+              {field('build-dockerfile', dockerfile, setDockerfile, 'Dockerfile')}
+            </Field>
+          )}
           <Field label="ビルドするフォルダ" htmlFor="build-context">
             {field('build-context', context, setContext, '.')}
           </Field>

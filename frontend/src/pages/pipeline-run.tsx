@@ -1,5 +1,5 @@
 import { Play, Square } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { BuildList } from '@/api/builds'
 import { errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
@@ -22,14 +22,33 @@ function elapsed(step: PipelineRunStep): string {
   return minutes < 60 ? `${minutes} 分 ${total % 60} 秒` : `${Math.floor(minutes / 60)} 時間 ${minutes % 60} 分`
 }
 
-/** step 1 つのログ */
+/** ログを読み直す間隔と、step が終わった後も読み直す時間(ログは少し遅れて届く)。ミリ秒 */
+const LOG_POLL_MS = 1500
+const LOG_TRAILING_MS = 30_000
+
+/** step 1 つのログ。いちばん下を見ている間は、新しい行に合わせて自動で下へ送る */
 function StepLog({ path, step }: { path: string; step: PipelineRunStep }) {
-  const { data, error } = useApi<PipelineStepLogs>(path, { refreshInterval: step.state === 'running' ? 3000 : 0 })
+  const { data, error } = useApi<PipelineStepLogs>(path, {
+    refreshInterval: () => (step.state === 'running' || (step.finished_at && Date.now() - new Date(step.finished_at).getTime() < LOG_TRAILING_MS) ? LOG_POLL_MS : 0),
+  })
+  const box = useRef<HTMLDivElement>(null)
+  // 上へ戻って読んでいる間は、勝手に下へ送らない。
+  const [following, setFollowing] = useState(true)
+  useLayoutEffect(() => {
+    if (following && box.current) box.current.scrollTop = box.current.scrollHeight
+  }, [data, following])
   const lines = (data?.items ?? []).map((line) => line.message)
   if (!data) lines.push(error ? errorText(error) : '読み込んでいます...')
   else if (lines.length === 0) lines.push(step.state === 'running' ? 'まだ出力がありません。' : '記録された行はありません(ログは保存期間を過ぎると消えます)。')
   return (
-    <div role="log" tabIndex={0} aria-label={`${step.name} のログ`} className="scroll-thin max-h-[50dvh] overflow-auto rounded-xl border border-line bg-terminal py-2.5 font-mono text-[13px] leading-[1.7] text-terminal-fg">
+    <div className="relative">
+    <div
+      ref={box}
+      onScroll={(event) => {
+        const element = event.currentTarget
+        setFollowing(element.scrollHeight - element.scrollTop - element.clientHeight < 28)
+      }}
+      role="log" tabIndex={0} aria-label={`${step.name} のログ`} className="scroll-thin max-h-[50dvh] overflow-auto rounded-xl border border-line bg-terminal py-2.5 font-mono text-[13px] leading-[1.7] text-terminal-fg">
       {data?.truncated && <p className="px-3.5 text-terminal-muted">長いので、最後の部分だけを出しています。</p>}
       <div className="w-max min-w-full">
         {lines.map((line, index) => (
@@ -42,6 +61,12 @@ function StepLog({ path, step }: { path: string; step: PipelineRunStep }) {
         ))}
       </div>
     </div>
+    {!following && (
+      <Button variant="outline" size="xs" className="absolute right-3 bottom-3 bg-surface" onClick={() => setFollowing(true)}>
+        いちばん下へ
+      </Button>
+    )}
+    </div>
   )
 }
 
@@ -53,7 +78,10 @@ export default function PipelineRunPage() {
   const refresh = useRefresh(projectId)
   const base = `/projects/${projectId}/pipelines`
   const { data: pipeline, error: pipelineError } = useApi<Pipeline>(`${base}/${pipelineId}`)
-  const { data: runList } = useApi<{ items: PipelineRun[] }>(`${base}/${pipelineId}/runs`)
+  // 動いている間は、状態を短い間隔で読み直す。
+  const { data: runList } = useApi<{ items: PipelineRun[] }>(`${base}/${pipelineId}/runs`, {
+    refreshInterval: (latest) => (latest?.items.some((item) => pipelineActive(item.state)) ? 2000 : 4000),
+  })
   const runs = runList?.items ?? []
   const { data: buildList } = useApi<BuildList>(`/projects/${projectId}/builds`)
   const build = buildList?.items.find((item) => item.id === pipelineId)
@@ -114,7 +142,7 @@ export default function PipelineRunPage() {
       {build && (
         <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 text-[13.5px] shadow-card">
           <p className="font-mono text-[13px]">
-            github.com/{build.repository}({build.branch})・{build.dockerfile}
+            github.com/{build.repository}({build.branch})・{build.method === 'railpack' ? 'Railpack' : build.dockerfile}
           </p>
           {build.spec_id ? (
             <p className="mt-1">
@@ -160,10 +188,8 @@ export default function PipelineRunPage() {
             <EmptyState title="この実行の記録はありません。" description="古い記録は、新しい 20 回分を残して消えます。" />
           ) : (
             <section aria-label={`#${run.number} の内容`} className="min-w-0 space-y-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <PipelineStateMark state={run.state} />
-                {run.reason && <span className="text-[13.5px] text-muted-foreground">{run.reason}</span>}
-              </div>
+              {/* 実行の状態は左の一覧に出ているので、ここには理由だけを出す */}
+              {run.reason && <p className="text-[13.5px] text-muted-foreground">{run.reason}</p>}
               {run.state === 'queued' || run.state === 'starting' ? <Callout tone="info">基盤に渡しています。しばらくお待ちください。</Callout> : null}
               <ol className="space-y-2">
                 {run.steps.map((step, index) => {

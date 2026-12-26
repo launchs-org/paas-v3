@@ -13,6 +13,16 @@ var Fetch string
 //go:embed build.sh
 var Build string
 
+// Plan は、Railpack でビルドの計画を作る script。
+//
+//go:embed plan.sh
+var Plan string
+
+// Railpack は、Railpack の計画でビルドする script。
+//
+//go:embed railpack.sh
+var Railpack string
+
 // Push は、結果を push する script。
 //
 //go:embed push.sh

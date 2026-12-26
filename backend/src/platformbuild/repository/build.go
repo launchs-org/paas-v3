@@ -35,6 +35,7 @@ type row struct {
 	Repository     string
 	Branch         string
 	Context        string
+	Method         string
 	Dockerfile     string
 	Port           int
 	SpecID         *string
@@ -50,7 +51,7 @@ type row struct {
 // toModel は、行を登録にする。
 func (record row) toModel() model.Build {
 	build := model.Build{ID: record.PipelineID, ProjectID: record.ProjectID, UserID: record.UserID, Name: record.Name, Repository: record.Repository, Branch: record.Branch,
-		Context: record.Context, Dockerfile: record.Dockerfile, Port: record.Port, PublishError: record.PublishError,
+		Context: record.Context, Method: record.Method, Dockerfile: record.Dockerfile, Port: record.Port, PublishError: record.PublishError,
 		PublishAttempts: record.PublishAttempts, CreatedAt: record.CreatedAt.UTC()}
 	if record.SpecID != nil {
 		build.SpecID = *record.SpecID
@@ -68,13 +69,13 @@ func (record row) toModel() model.Build {
 }
 
 // selectBuilds は、登録を読む文の頭。
-const selectBuilds = `SELECT b.pipeline_id, p.project_id, p.user_id, p.name, b.repository, b.branch, b.context, b.dockerfile, b.port, b.spec_id, b.published_run_id,
+const selectBuilds = `SELECT b.pipeline_id, p.project_id, p.user_id, p.name, b.repository, b.branch, b.context, b.method, b.dockerfile, b.port, b.spec_id, b.published_run_id,
 	b.publish_error, b.publish_attempts, b.publish_attempt_run_id, b.publish_retry_at, b.created_at FROM builds b JOIN pipelines p ON p.id = b.pipeline_id`
 
 // Create は、登録を足す(パイプラインの行は、先に作っておく)。
 func (repo *BuildRepository) Create(ctx context.Context, build model.Build) error {
-	statement := "INSERT INTO builds (pipeline_id, repository, branch, context, dockerfile, port) VALUES (?, ?, ?, ?, ?, ?)"
-	if execError := repo.database.WithContext(ctx).Exec(statement, build.ID, build.Repository, build.Branch, build.Context, build.Dockerfile, build.Port).Error; execError != nil {
+	statement := "INSERT INTO builds (pipeline_id, repository, branch, context, method, dockerfile, port) VALUES (?, ?, ?, ?, ?, ?, ?)"
+	if execError := repo.database.WithContext(ctx).Exec(statement, build.ID, build.Repository, build.Branch, build.Context, build.Method, build.Dockerfile, build.Port).Error; execError != nil {
 		return fmt.Errorf("ビルドの登録を足せません: %w", execError)
 	}
 	return nil

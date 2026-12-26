@@ -5,6 +5,8 @@ if [ ! -f "$DOCKERFILE" ]; then
   echo "Dockerfile がありません: $DOCKERFILE" >&2
   exit 1
 fi
+echo "== Dockerfile でビルドします: $DOCKERFILE(フォルダ $BUILD_CONTEXT)"
+buildctl --version
 exec buildctl-daemonless.sh build --progress plain --frontend dockerfile.v0 \
   --local "context=$BUILD_CONTEXT" \
   --local "dockerfile=$(dirname "$DOCKERFILE")" \
