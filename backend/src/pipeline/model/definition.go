@@ -78,6 +78,17 @@ type Step struct {
 	Volumes map[string]string
 }
 
+// 定義の種類。
+const (
+	// KindUser は、利用者が作った定義。
+	KindUser = "user"
+	// KindBuild は、組み込みのビルド(読み取り専用。step は保存せず、実行のたびに組み立てる)。
+	KindBuild = "build"
+)
+
+// Builtin は、組み込みの定義(変更も削除もできない)か。
+func (pipeline Pipeline) Builtin() bool { return pipeline.Kind == KindBuild }
+
 // Pipeline は、パイプラインの定義。
 type Pipeline struct {
 	// ID と ProjectID と UserID は、ID と持ち主。
@@ -86,6 +97,8 @@ type Pipeline struct {
 	UserID    string
 	// Name は、名前(runtime の名前の元)。
 	Name string
+	// Kind は、利用者の定義か、組み込み(ビルド)か。空は利用者の定義。
+	Kind string
 	// TimeoutSeconds は、全体の制限時間。
 	TimeoutSeconds int
 	// WorkspaceMB と WorkspacePath は、作業用の領域(使わなければ 0 と空)。

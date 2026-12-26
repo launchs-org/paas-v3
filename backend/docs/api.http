@@ -240,3 +240,17 @@ GET {{base}}/api/v1/projects/{{projectId}}/pipelines/{{pipelineId}}/runs/{{runId
 ### パイプラインを削除する
 DELETE {{base}}/api/v1/projects/{{projectId}}/pipelines/{{pipelineId}}
 Origin: {{origin}}
+
+### リポジトリからビルドする(公開の GitHub のリポジトリだけ)
+POST {{base}}/api/v1/projects/{{project_id}}/builds
+Origin: {{origin}}
+Content-Type: application/json
+
+{"name": "hello", "url": "https://github.com/crccheck/docker-hello-world", "branch": "master", "port": 8000}
+
+### ビルドの登録の一覧
+GET {{base}}/api/v1/projects/{{project_id}}/builds
+
+### 登録を解除する
+DELETE {{base}}/api/v1/projects/{{project_id}}/builds/{{build_id}}
+Origin: {{origin}}

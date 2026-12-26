@@ -1,0 +1,272 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/launchs-org/paas-v3/src/base/apperror"
+	"github.com/launchs-org/paas-v3/src/base/ids"
+	pipelinemodel "github.com/launchs-org/paas-v3/src/pipeline/model"
+	pipelineservice "github.com/launchs-org/paas-v3/src/pipeline/service"
+	"github.com/launchs-org/paas-v3/src/platformbuild/model"
+	"github.com/launchs-org/paas-v3/src/platformbuild/repository"
+	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
+	registrymodel "github.com/launchs-org/paas-v3/src/registry/model"
+	"github.com/launchs-org/paas-v3/src/runtime"
+	specservice "github.com/launchs-org/paas-v3/src/spec/service"
+)
+
+// BuildStore は、登録の保存先(repository が満たす)。
+type BuildStore interface {
+	Create(ctx context.Context, build model.Build) error
+	Find(ctx context.Context, pipelineID string) (model.Build, error)
+	List(ctx context.Context, projectID string) ([]model.Build, error)
+	Unpublished(ctx context.Context) ([]model.Build, error)
+	SucceededRun(ctx context.Context, pipelineID string) (string, string, error)
+	Published(ctx context.Context, build model.Build) error
+}
+
+// Pipelines は、組み込みのパイプラインの手順(pipeline の service が満たす)。
+type Pipelines interface {
+	CreateBuiltin(ctx context.Context, pipeline pipelinemodel.Pipeline) error
+	RemoveBuiltin(ctx context.Context, userID string, projectID string, pipelineID string) error
+	Start(ctx context.Context, userID string, projectID string, pipelineID string) (pipelineservice.RunView, error)
+}
+
+// Specs は、結果を反映する spec の手順(spec の service が満たす)。
+type Specs interface {
+	Create(ctx context.Context, userID string, projectID string, name string, content runtime.SpecInput) (specservice.View, error)
+	List(ctx context.Context, userID string, projectID string) ([]specservice.View, error)
+	PushImage(ctx context.Context, userID string, projectID string, specID string, image string) error
+}
+
+// ProjectGuard は、プロジェクトの確認(project の service が満たす)。
+type ProjectGuard interface {
+	Require(ctx context.Context, userID string, projectID string) (projectmodel.Project, error)
+}
+
+// Parts は、使う部品。
+type Parts struct {
+	Store     BuildStore
+	Pipelines Pipelines
+	Specs     Specs
+	Projects  ProjectGuard
+	// Registry は、レジストリ。nil なら、この機能は使えない。
+	Registry *registrymodel.Registry
+}
+
+// BuildService は、ビルドの登録の手順を持つ。
+type BuildService struct {
+	parts Parts
+	clock func() time.Time
+}
+
+// NewBuildService は、サービスを作る。
+func NewBuildService(parts Parts, clock func() time.Time) *BuildService {
+	return &BuildService{parts: parts, clock: clock}
+}
+
+// View は、登録の応答の形。ID は、組み込みのパイプラインの ID と同じ。
+type View struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Repository string `json:"repository"`
+	Branch     string `json:"branch"`
+	Context    string `json:"context"`
+	Dockerfile string `json:"dockerfile"`
+	Port       int    `json:"port"`
+	// SpecID は、ビルドで作った spec(まだ無ければ空)。PublishError は、spec にできなかった理由。
+	SpecID       string `json:"spec_id"`
+	PublishError string `json:"publish_error"`
+}
+
+// viewOf は、登録を応答の形にする。
+func viewOf(build model.Build) View {
+	return View{ID: build.ID, Name: build.Name, Repository: build.Repository, Branch: build.Branch, Context: build.Context, Dockerfile: build.Dockerfile, Port: build.Port,
+		SpecID: build.SpecID, PublishError: build.PublishError}
+}
+
+// Created は、登録して始めた結果。
+type Created struct {
+	Build View                    `json:"build"`
+	Run   pipelineservice.RunView `json:"run"`
+}
+
+// Available は、この PaaS で基盤でのビルドが使えるか。
+func (svc *BuildService) Available() bool { return svc.parts.Registry != nil }
+
+// Create は、登録して、すぐ 1 回ビルドする。始められなければ(上限など)、登録も残さない。
+func (svc *BuildService) Create(ctx context.Context, userID string, projectID string, input model.Input) (Created, error) {
+	project, projectError := svc.parts.Projects.Require(ctx, userID, projectID)
+	if projectError != nil {
+		return Created{}, projectError
+	}
+	if !svc.Available() {
+		return Created{}, unavailable()
+	}
+	build, inputError := model.New(input)
+	if inputError != nil {
+		return Created{}, apperror.InvalidRequest(inputError.Error())
+	}
+	specs, specsError := svc.parts.Specs.List(ctx, userID, project.ID)
+	if specsError != nil {
+		return Created{}, specsError
+	}
+	for _, spec := range specs {
+		if spec.Name == build.Name {
+			return Created{}, apperror.Conflict("name_taken", "同じ名前の spec があります。別の名前にしてください")
+		}
+	}
+	now := svc.clock()
+	build.ID, build.ProjectID, build.UserID = ids.New(), project.ID, userID
+	pipeline := pipelinemodel.Pipeline{ID: build.ID, ProjectID: project.ID, UserID: userID, Name: build.Name, Kind: pipelinemodel.KindBuild, CreatedAt: now, UpdatedAt: now}
+	if createError := svc.parts.Pipelines.CreateBuiltin(ctx, pipeline); createError != nil {
+		return Created{}, createError
+	}
+	if createError := svc.parts.Store.Create(ctx, build); createError != nil {
+		svc.discard(ctx, build)
+		return Created{}, apperror.Internal(createError)
+	}
+	run, startError := svc.parts.Pipelines.Start(ctx, userID, project.ID, build.ID)
+	if startError != nil {
+		svc.discard(ctx, build)
+		return Created{}, startError
+	}
+	return Created{Build: viewOf(build), Run: run}, nil
+}
+
+// discard は、始められなかった登録を消す。
+func (svc *BuildService) discard(ctx context.Context, build model.Build) {
+	if removeError := svc.parts.Pipelines.RemoveBuiltin(ctx, build.UserID, build.ProjectID, build.ID); removeError != nil {
+		slog.WarnContext(ctx, "始められなかったビルドの登録を消せませんでした", "build_id", build.ID, "error", removeError.Error())
+	}
+}
+
+// List は、プロジェクトの登録を返す。
+func (svc *BuildService) List(ctx context.Context, userID string, projectID string) ([]View, error) {
+	project, projectError := svc.parts.Projects.Require(ctx, userID, projectID)
+	if projectError != nil {
+		return nil, projectError
+	}
+	builds, listError := svc.parts.Store.List(ctx, project.ID)
+	if listError != nil {
+		return nil, apperror.Internal(listError)
+	}
+	views := make([]View, 0, len(builds))
+	for _, build := range builds {
+		views = append(views, viewOf(build))
+	}
+	return views, nil
+}
+
+// Delete は、登録を解除する(組み込みのパイプラインと実行の記録が消える。作った spec と、動いているものは残る)。
+func (svc *BuildService) Delete(ctx context.Context, userID string, projectID string, buildID string) error {
+	return svc.parts.Pipelines.RemoveBuiltin(ctx, userID, projectID, buildID)
+}
+
+// Run は、成功したビルドを spec に反映する見回りを、一定の間隔で動かす。ctx が終わるまで戻らない。
+func (svc *BuildService) Run(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			svc.Publish(ctx)
+		}
+	}
+}
+
+// Publish は、まだ反映していない成功したビルドを、spec にする。失敗は、次の回でやり直す。
+// backend は 1 つで動く前提(複数でも、同じ名前の spec は 1 つしか作れず、同じイメージの版は足さない)。
+func (svc *BuildService) Publish(ctx context.Context) {
+	if !svc.Available() {
+		return
+	}
+	builds, listError := svc.parts.Store.Unpublished(ctx)
+	if listError != nil {
+		slog.WarnContext(ctx, "反映していないビルドを読めませんでした", "error", listError.Error())
+		return
+	}
+	for _, build := range builds {
+		if publishError := svc.publish(ctx, build); publishError != nil {
+			slog.WarnContext(ctx, "ビルドの結果を spec にできませんでした", "build_id", build.ID, "error", publishError.Error())
+		}
+	}
+}
+
+// publish は、ビルド 1 つの結果を、spec の版にする。
+func (svc *BuildService) publish(ctx context.Context, build model.Build) error {
+	runID, output, runError := svc.parts.Store.SucceededRun(ctx, build.ID)
+	if runError != nil {
+		return runError
+	}
+	build.PublishedRunID, build.PublishError = runID, ""
+	digest, ok := model.Digest(output)
+	if !ok {
+		build.PublishError = "ビルドの結果(digest)を読めませんでした。もう一度ビルドしてください"
+		return svc.parts.Store.Published(ctx, build)
+	}
+	repositoryName := registrymodel.Repository(build.ProjectID, build.ID)
+	image := svc.parts.Registry.PullImage(repositoryName, digest)
+	if build.SpecID != "" {
+		// spec を使うワークロードも、新しいイメージに入れ替わる。
+		if pushError := svc.parts.Specs.PushImage(ctx, build.UserID, build.ProjectID, build.SpecID, image); pushError != nil {
+			return pushError
+		}
+		return svc.parts.Store.Published(ctx, build)
+	}
+	content := runtime.SpecInput{Image: image}
+	if build.Port > 0 {
+		content.Ports = []runtime.Port{{Name: "http", Port: build.Port, Protocol: "tcp"}}
+	}
+	view, createError := svc.parts.Specs.Create(ctx, build.UserID, build.ProjectID, build.Name, content)
+	var apiError *apperror.Error
+	switch {
+	case createError == nil:
+		build.SpecID = view.ID
+	case errors.As(createError, &apiError) && apiError.Code == "name_taken":
+		existing, adoptError := svc.adopt(ctx, build, repositoryName)
+		if adoptError != nil {
+			return adoptError
+		}
+		if existing == "" {
+			build.PublishError = "同じ名前の spec があるので、作れませんでした"
+		}
+		build.SpecID = existing
+	default:
+		return createError
+	}
+	return svc.parts.Store.Published(ctx, build)
+}
+
+// adopt は、同じ名前の spec が、このビルドのイメージを指していれば(作った後に記録できずに止まった)、その ID を返す。
+func (svc *BuildService) adopt(ctx context.Context, build model.Build, repositoryName string) (string, error) {
+	specs, listError := svc.parts.Specs.List(ctx, build.UserID, build.ProjectID)
+	if listError != nil {
+		return "", listError
+	}
+	for _, spec := range specs {
+		if spec.Name == build.Name && strings.HasPrefix(spec.Image, svc.parts.Registry.PullImage(repositoryName, "")) {
+			return spec.ID, nil
+		}
+	}
+	return "", nil
+}
+
+// unavailable は、この PaaS で基盤でのビルドが使えないときのエラー。
+func unavailable() error {
+	return apperror.Conflict("build_unavailable", "この PaaS では、リポジトリからのビルドを使えません")
+}
+
+// convert は、保存先のエラーを、利用者に返すエラーにする。
+func convert(err error) error {
+	if errors.Is(err, repository.ErrNotFound) {
+		return apperror.NotFound()
+	}
+	return apperror.Internal(err)
+}

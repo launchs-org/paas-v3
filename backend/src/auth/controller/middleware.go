@@ -65,7 +65,8 @@ func OriginGuard(publicOrigin string) func(http.Handler) http.Handler {
 			default:
 			}
 			// GitHub Actions の workflow からの知らせは、ブラウザではないので Origin を持たない(認証は OIDC の token)。
-			if strings.HasPrefix(request.URL.Path, "/api/v1/github/hooks/") {
+			// レジストリの token の口には、ノード(containerd)が先に POST を試す。403 ではなく 405 を返せば GET に切り替える。
+			if strings.HasPrefix(request.URL.Path, "/api/v1/github/hooks/") || request.URL.Path == "/api/v1/registry/token" {
 				next.ServeHTTP(writer, request)
 				return
 			}

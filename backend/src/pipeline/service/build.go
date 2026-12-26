@@ -12,6 +12,22 @@ import (
 // gibibyteMB は、GiB を MB にする数(runtime は GiB 単位)。
 const gibibyteMB = 1024
 
+// plan は、定義の種類に合わせて、実行の内容を組み立てる。
+func (svc *PipelineService) plan(ctx context.Context, pipeline model.Pipeline) (Plan, error) {
+	if pipeline.Builtin() {
+		if svc.builtin == nil {
+			return Plan{}, apperror.Conflict("build_unavailable", "この PaaS では、リポジトリからのビルドを使えません")
+		}
+		return svc.builtin.Plan(ctx, pipeline)
+	}
+	request, steps, buildError := svc.build(ctx, pipeline)
+	if buildError != nil {
+		return Plan{}, buildError
+	}
+	cpuMillis, memoryMB := pipeline.Peak()
+	return Plan{Request: request, Steps: steps, CPUMillis: cpuMillis, MemoryMB: memoryMB, WorkspaceMB: pipeline.WorkspaceMB}, nil
+}
+
 // build は、定義の今の内容と spec の今の版から、runtime に送る要求と、実行の step の記録を作る。名前は、回の番号が決まってから入れる。
 // step ごとの環境変数と設定ファイルは、その step の spec のものだけを入れる(他の step の秘密の値が渡らないように)。
 func (svc *PipelineService) build(ctx context.Context, pipeline model.Pipeline) (runtime.CreatePipelineRequest, []model.RunStep, error) {
@@ -33,6 +49,7 @@ func (svc *PipelineService) build(ctx context.Context, pipeline model.Pipeline) 
 		if specError != nil {
 			return runtime.CreatePipelineRequest{}, nil, specError
 		}
+		svc.registry.Attach(pipeline.ProjectID, &spec)
 		request.Steps = append(request.Steps, runtime.PipelineStepInput{Name: step.Name, Spec: spec})
 		records = append(records, model.RunStep{Name: step.Name, SpecName: specName, Command: step.Command, State: model.StepPending})
 	}

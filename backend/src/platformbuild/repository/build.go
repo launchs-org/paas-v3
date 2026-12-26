@@ -1,0 +1,134 @@
+// Package repository は、builds のテーブルを読み書きする。
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/launchs-org/paas-v3/src/platformbuild/model"
+)
+
+// ErrNotFound は、登録が無いとき。
+var ErrNotFound = errors.New("見つかりません")
+
+// BuildRepository は、builds を扱う。
+type BuildRepository struct {
+	// database は、GORM の接続。
+	database *gorm.DB
+}
+
+// NewBuildRepository は、リポジトリを作る。
+func NewBuildRepository(database *gorm.DB) *BuildRepository {
+	return &BuildRepository{database: database}
+}
+
+// row は、builds の 1 行と、パイプラインの持ち主と名前。
+type row struct {
+	PipelineID     string
+	ProjectID      string
+	UserID         string
+	Name           string
+	Repository     string
+	Branch         string
+	Context        string
+	Dockerfile     string
+	Port           int
+	SpecID         *string
+	PublishedRunID *string
+	PublishError   string
+	CreatedAt      time.Time
+}
+
+// toModel は、行を登録にする。
+func (record row) toModel() model.Build {
+	build := model.Build{ID: record.PipelineID, ProjectID: record.ProjectID, UserID: record.UserID, Name: record.Name, Repository: record.Repository, Branch: record.Branch,
+		Context: record.Context, Dockerfile: record.Dockerfile, Port: record.Port, PublishError: record.PublishError, CreatedAt: record.CreatedAt.UTC()}
+	if record.SpecID != nil {
+		build.SpecID = *record.SpecID
+	}
+	if record.PublishedRunID != nil {
+		build.PublishedRunID = *record.PublishedRunID
+	}
+	return build
+}
+
+// selectBuilds は、登録を読む文の頭。
+const selectBuilds = `SELECT b.pipeline_id, p.project_id, p.user_id, p.name, b.repository, b.branch, b.context, b.dockerfile, b.port, b.spec_id, b.published_run_id,
+	b.publish_error, b.created_at FROM builds b JOIN pipelines p ON p.id = b.pipeline_id`
+
+// Create は、登録を足す(パイプラインの行は、先に作っておく)。
+func (repo *BuildRepository) Create(ctx context.Context, build model.Build) error {
+	statement := "INSERT INTO builds (pipeline_id, repository, branch, context, dockerfile, port) VALUES (?, ?, ?, ?, ?, ?)"
+	if execError := repo.database.WithContext(ctx).Exec(statement, build.ID, build.Repository, build.Branch, build.Context, build.Dockerfile, build.Port).Error; execError != nil {
+		return fmt.Errorf("ビルドの登録を足せません: %w", execError)
+	}
+	return nil
+}
+
+// query は、条件に合う登録を読む。
+func (repo *BuildRepository) query(ctx context.Context, condition string, arguments ...any) ([]model.Build, error) {
+	var rows []row
+	if findError := repo.database.WithContext(ctx).Raw(selectBuilds+" "+condition, arguments...).Scan(&rows).Error; findError != nil {
+		return nil, fmt.Errorf("ビルドの登録を読めません: %w", findError)
+	}
+	builds := make([]model.Build, 0, len(rows))
+	for _, record := range rows {
+		builds = append(builds, record.toModel())
+	}
+	return builds, nil
+}
+
+// Find は、パイプラインの ID の登録を返す。
+func (repo *BuildRepository) Find(ctx context.Context, pipelineID string) (model.Build, error) {
+	builds, findError := repo.query(ctx, "WHERE b.pipeline_id = ?", pipelineID)
+	if findError != nil {
+		return model.Build{}, findError
+	}
+	if len(builds) == 0 {
+		return model.Build{}, ErrNotFound
+	}
+	return builds[0], nil
+}
+
+// List は、プロジェクトの登録を、作った順に返す。
+func (repo *BuildRepository) List(ctx context.Context, projectID string) ([]model.Build, error) {
+	return repo.query(ctx, "WHERE p.project_id = ? ORDER BY b.created_at, b.pipeline_id", projectID)
+}
+
+// Unpublished は、成功した実行があって、まだ spec に反映していない登録を返す。
+func (repo *BuildRepository) Unpublished(ctx context.Context) ([]model.Build, error) {
+	return repo.query(ctx, `WHERE EXISTS (SELECT 1 FROM pipeline_runs r WHERE r.pipeline_id = b.pipeline_id AND r.state = 'succeeded'
+		AND r.number = (SELECT max(number) FROM pipeline_runs s WHERE s.pipeline_id = b.pipeline_id AND s.state = 'succeeded')
+		AND r.id IS DISTINCT FROM b.published_run_id) LIMIT 50`)
+}
+
+// SucceededRun は、いちばん新しい成功した実行の ID と、push の step の output を返す。
+func (repo *BuildRepository) SucceededRun(ctx context.Context, pipelineID string) (string, string, error) {
+	var found struct {
+		ID     string
+		Output string
+	}
+	query := `SELECT r.id, s.output FROM pipeline_runs r JOIN pipeline_run_steps s ON s.run_id = r.id AND s.name = ?
+		WHERE r.pipeline_id = ? AND r.state = 'succeeded' ORDER BY r.number DESC LIMIT 1`
+	result := repo.database.WithContext(ctx).Raw(query, model.StepPush, pipelineID).Scan(&found)
+	if result.Error != nil {
+		return "", "", fmt.Errorf("ビルドの結果を読めません: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return "", "", ErrNotFound
+	}
+	return found.ID, found.Output, nil
+}
+
+// Published は、反映した結果を記録する(specID が空なら、今の値のまま)。
+func (repo *BuildRepository) Published(ctx context.Context, build model.Build) error {
+	statement := "UPDATE builds SET spec_id = COALESCE(NULLIF(?, '')::uuid, spec_id), published_run_id = ?, publish_error = ? WHERE pipeline_id = ?"
+	if execError := repo.database.WithContext(ctx).Exec(statement, build.SpecID, build.PublishedRunID, build.PublishError, build.ID).Error; execError != nil {
+		return fmt.Errorf("反映の結果を記録できません: %w", execError)
+	}
+	return nil
+}

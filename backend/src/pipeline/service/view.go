@@ -36,6 +36,8 @@ type PipelineView struct {
 	// ID と Name は、ID と名前。
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Builtin は、組み込み(読み取り専用)の定義か。
+	Builtin bool `json:"builtin"`
 	// TimeoutSeconds は、全体の制限時間。Workspace は、作業用の領域(使わなければ null)。
 	TimeoutSeconds int            `json:"timeout_seconds"`
 	Workspace      *WorkspaceView `json:"workspace"`
@@ -121,7 +123,7 @@ func RunViewOf(run model.Run) RunView {
 
 // PipelineViewOf は、定義を応答の形にする。
 func PipelineViewOf(pipeline model.Pipeline, last *model.Run) PipelineView {
-	view := PipelineView{ID: pipeline.ID, Name: pipeline.Name, TimeoutSeconds: pipeline.TimeoutSeconds, Steps: []StepView{},
+	view := PipelineView{ID: pipeline.ID, Name: pipeline.Name, Builtin: pipeline.Builtin(), TimeoutSeconds: pipeline.TimeoutSeconds, Steps: []StepView{},
 		CreatedAt: formatTime(pipeline.CreatedAt), UpdatedAt: formatTime(pipeline.UpdatedAt)}
 	if pipeline.WorkspaceMB > 0 {
 		view.Workspace = &WorkspaceView{SizeMB: pipeline.WorkspaceMB, Path: pipeline.WorkspacePath}

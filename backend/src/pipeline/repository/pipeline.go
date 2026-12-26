@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -42,7 +43,7 @@ func NewPipelineRepository(database *gorm.DB, clock func() time.Time) *PipelineR
 }
 
 // pipelineColumns は、定義の列の並び。
-const pipelineColumns = "id, project_id, user_id, name, timeout_seconds, workspace_mb, workspace_path, created_at, updated_at"
+const pipelineColumns = "id, project_id, user_id, name, kind, timeout_seconds, workspace_mb, workspace_path, created_at, updated_at"
 
 // Create は、定義と step を足す。プロジェクトごとの数の上限と、名前の重なりを、同じトランザクションで確かめる。
 func (repo *PipelineRepository) Create(ctx context.Context, pipeline model.Pipeline) error {
@@ -57,8 +58,9 @@ func (repo *PipelineRepository) Create(ctx context.Context, pipeline model.Pipel
 		if count >= model.MaxPipelinesPerProject {
 			return ErrTooMany
 		}
-		statement := "INSERT INTO pipelines (" + pipelineColumns + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-		execError := transaction.Exec(statement, pipeline.ID, pipeline.ProjectID, pipeline.UserID, pipeline.Name, pipeline.TimeoutSeconds, pipeline.WorkspaceMB,
+		statement := "INSERT INTO pipelines (" + pipelineColumns + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+		kind := cmp.Or(pipeline.Kind, model.KindUser)
+		execError := transaction.Exec(statement, pipeline.ID, pipeline.ProjectID, pipeline.UserID, pipeline.Name, kind, pipeline.TimeoutSeconds, pipeline.WorkspaceMB,
 			pipeline.WorkspacePath, pipeline.CreatedAt, pipeline.UpdatedAt).Error
 		if errors.Is(execError, gorm.ErrDuplicatedKey) {
 			return ErrNameTaken

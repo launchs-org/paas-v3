@@ -14,6 +14,7 @@ type pipelineRow struct {
 	ProjectID      string
 	UserID         string
 	Name           string
+	Kind           string
 	TimeoutSeconds int
 	WorkspaceMB    int `gorm:"column:workspace_mb"`
 	WorkspacePath  string
@@ -23,7 +24,7 @@ type pipelineRow struct {
 
 // toModel は、行を定義にする(step は別に読む)。
 func (row pipelineRow) toModel() model.Pipeline {
-	return model.Pipeline{ID: row.ID, ProjectID: row.ProjectID, UserID: row.UserID, Name: row.Name, TimeoutSeconds: row.TimeoutSeconds,
+	return model.Pipeline{ID: row.ID, ProjectID: row.ProjectID, UserID: row.UserID, Name: row.Name, Kind: row.Kind, TimeoutSeconds: row.TimeoutSeconds,
 		WorkspaceMB: row.WorkspaceMB, WorkspacePath: row.WorkspacePath, CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC()}
 }
 

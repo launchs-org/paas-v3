@@ -6,6 +6,8 @@ import (
 	"context"
 	"time"
 
+	registrymodel "github.com/launchs-org/paas-v3/src/registry/model"
+
 	"github.com/launchs-org/paas-v3/src/job/model"
 	"github.com/launchs-org/paas-v3/src/job/repository"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
@@ -84,6 +86,8 @@ type JobService struct {
 	gate quotamodel.Gate
 	// clock は、今の時刻。
 	clock func() time.Time
+	// registry は、PaaS のレジストリ。
+	registry *registrymodel.Registry
 }
 
 // Parts は、サービスが使う部品(引数の数を抑えるためにまとめる)。
@@ -95,9 +99,11 @@ type Parts struct {
 	Projects ProjectGuard
 	Lookup   ProjectLookup
 	Gate     quotamodel.Gate
+	// Registry は、PaaS のレジストリ(イメージを取る認証情報を足す)。無ければ nil。
+	Registry *registrymodel.Registry
 }
 
 // NewJobService は、サービスを作る。
 func NewJobService(parts Parts, clock func() time.Time) *JobService {
-	return &JobService{store: parts.Store, runtime: parts.Runtime, specs: parts.Specs, projects: parts.Projects, lookup: parts.Lookup, gate: parts.Gate, clock: clock}
+	return &JobService{store: parts.Store, runtime: parts.Runtime, specs: parts.Specs, projects: parts.Projects, lookup: parts.Lookup, gate: parts.Gate, registry: parts.Registry, clock: clock}
 }

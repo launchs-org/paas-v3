@@ -33,17 +33,16 @@ func (svc *PipelineService) Start(ctx context.Context, userID string, projectID 
 	if findError != nil {
 		return RunView{}, findError
 	}
-	request, steps, buildError := svc.build(ctx, pipeline)
-	if buildError != nil {
-		return RunView{}, buildError
+	plan, planError := svc.plan(ctx, pipeline)
+	if planError != nil {
+		return RunView{}, planError
 	}
-	sealed, sealError := svc.seal(request)
+	sealed, sealError := svc.seal(plan.Request)
 	if sealError != nil {
 		return RunView{}, sealError
 	}
-	cpuMillis, memoryMB := pipeline.Peak()
 	run := model.Run{ID: ids.New(), PipelineID: pipeline.ID, ProjectID: project.ID, UserID: userID, PipelineName: pipeline.Name, State: model.RunQueued,
-		CPUMillis: cpuMillis, MemoryMB: memoryMB, WorkspaceMB: pipeline.WorkspaceMB, CreatedAt: svc.clock(), Steps: steps}
+		CPUMillis: plan.CPUMillis, MemoryMB: plan.MemoryMB, WorkspaceMB: plan.WorkspaceMB, CreatedAt: svc.clock(), Steps: plan.Steps}
 	inserted, insertError := svc.store.InsertRun(ctx, run, sealed)
 	if insertError != nil {
 		return RunView{}, convert(insertError)

@@ -42,6 +42,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// GitHub は、GitHub 連携の設定(無ければ、連携だけが止まる)。
 	GitHub GitHub
+	// Registry は、基盤でのビルドの設定(無ければ、この機能だけが止まる)。
+	Registry Registry
 }
 
 // Load は、環境変数(lookup で引く)から設定を作る。足りない必須の値と形の誤りは、まとめてエラーにする。
@@ -84,6 +86,7 @@ func Load(lookup func(string) string) (Config, error) {
 	}
 	settings.TrustedProxies = proxies
 	settings.GitHub = loadGitHub(lookup, settings.AppDomain, settings.PublicOrigin, &problems)
+	settings.Registry = loadRegistry(lookup, &problems)
 	if len(problems) > 0 {
 		return Config{}, errors.New("設定が正しくありません: " + strings.Join(problems, "、"))
 	}

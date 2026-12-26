@@ -6429,6 +6429,89 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
           - cookieAuth: []
+  /api/v1/projects/{project_id}/builds:
+    get:
+      summary: リポジトリからのビルドの登録の一覧
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: available は、この PaaS でビルドが使えるか
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, items]
+                properties:
+                  available: {type: boolean}
+                  items: {type: array, items: {$ref: "#/components/schemas/Build"}}
+        "401": {description: ログインしていない}
+        "404": {description: プロジェクトが無い(他人のもの)}
+    post:
+      summary: 公開の GitHub のリポジトリを登録して、すぐ 1 回ビルドする
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, url]
+              additionalProperties: false
+              properties:
+                name: {type: string, description: 登録と、できる spec の名前}
+                url: {type: string, description: "https://github.com/<持ち主>/<名前> だけ"}
+                branch: {type: string, default: main}
+                context: {type: string, default: "."}
+                dockerfile: {type: string, default: Dockerfile}
+                port: {type: integer, description: spec に書くポート(0 は書かない)}
+      responses:
+        "201":
+          description: 登録と、始めた実行
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [build, run]
+                properties:
+                  build: {$ref: "#/components/schemas/Build"}
+                  run: {$ref: "#/components/schemas/PipelineRun"}
+        "400": {description: 入力の誤り}
+        "401": {description: ログインしていない}
+        "404": {description: プロジェクトが無い}
+        "409": {description: "name_taken、build_unavailable、quota_exceeded など"}
+  /api/v1/projects/{project_id}/builds/{build_id}:
+    delete:
+      summary: 登録を解除する(作った spec と、動いているものは残る)
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string}}
+        - {name: build_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: 解除した}
+        "401": {description: ログインしていない}
+        "404": {description: 無い(他人のもの)}
+        "409": {description: ビルドが動いている}
+  /api/v1/registry/token:
+    get:
+      summary: レジストリの pull の token(ノードが呼ぶ。Basic 認証。利用者のセッションは使わない)
+      parameters:
+        - {name: service, in: query, required: false, schema: {type: string}}
+        - {name: scope, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: 自分のプロジェクトの下の pull だけを許す JWT(5 分)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, access_token, expires_in]
+                properties:
+                  token: {type: string}
+                  access_token: {type: string}
+                  expires_in: {type: integer}
+        "401": {description: 認証できない}
+        "404": {description: この PaaS にレジストリが無い}
 components:
   securitySchemes:
     cookieAuth:
@@ -6436,6 +6519,19 @@ components:
       in: "cookie"
       name: "launchs_session"
   schemas:
+    Build:
+      type: object
+      required: [id, name, repository, branch, context, dockerfile, port, spec_id, publish_error]
+      properties:
+        id: {type: string, description: 組み込みのパイプラインの ID と同じ}
+        name: {type: string}
+        repository: {type: string}
+        branch: {type: string}
+        context: {type: string}
+        dockerfile: {type: string}
+        port: {type: integer}
+        spec_id: {type: string}
+        publish_error: {type: string}
     Error:
       type: "object"
       description: "すべてのエラーの形"
@@ -9802,6 +9898,7 @@ components:
     Pipeline:
       type: "object"
       properties:
+        builtin: {type: boolean, description: "組み込み(リポジトリからのビルド)。変更も削除もできない"}
         id:
           type: "string"
           format: "uuid"

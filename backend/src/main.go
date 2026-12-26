@@ -98,6 +98,7 @@ func serve(ctx context.Context, clock func() time.Time) error {
 	go app.Projects.Run(ctx, patrolInterval, limitsFor)
 	go app.Jobs.Run(ctx, jobPatrolInterval)
 	go app.Pipelines.Run(ctx, jobPatrolInterval)
+	go app.Builds.Run(ctx, jobPatrolInterval)
 	go runCleanup(ctx, app)
 	go app.GitHub.Patrol.Run(ctx)
 	go runApplyPatrol(ctx, app)

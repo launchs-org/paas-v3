@@ -107,6 +107,17 @@ type SpecInput struct {
 	// 0 回を送るため、ポインターにしている(省くと runtime の既定の 3 回になる)。
 	Retries        *int `json:"retries,omitempty"`
 	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
+	// Profile は、job の Pod の権限の組(rootless_build)。PaaS の組み込みのビルドだけが使う。利用者の入力からは決して入れない。
+	Profile string `json:"profile,omitempty"`
+	// ImagePullAuth は、非公開のレジストリの認証情報(秘密)。PaaS は保存せず、送るときに足す。
+	ImagePullAuth *ImagePullAuth `json:"image_pull_auth,omitempty"`
+}
+
+// ImagePullAuth は、イメージを取るときのユーザー名とパスワード。
+type ImagePullAuth struct {
+	// Username と Password は、ユーザー名とパスワード(秘密)。
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 // EnvVarInput は、環境変数 1 つ(送る形)。

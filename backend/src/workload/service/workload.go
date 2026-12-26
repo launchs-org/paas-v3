@@ -5,6 +5,8 @@ import (
 	"context"
 	"time"
 
+	registrymodel "github.com/launchs-org/paas-v3/src/registry/model"
+
 	"github.com/launchs-org/paas-v3/src/base/secretbox"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
 	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
@@ -73,6 +75,8 @@ type WorkloadService struct {
 	templates TemplateInfo
 	// clock は、今の時刻(使用量の期間に使う)。
 	clock func() time.Time
+	// registry は、PaaS のレジストリ。
+	registry *registrymodel.Registry
 }
 
 // Settings は、サービスの設定(暗号化の道具と、公開 URL の形)。
@@ -84,9 +88,11 @@ type Settings struct {
 	URLScheme string
 	// Templates は、テンプレートの定義。
 	Templates TemplateInfo
+	// Registry は、PaaS のレジストリ(イメージを取る認証情報を足す)。無ければ nil。
+	Registry *registrymodel.Registry
 }
 
 // NewWorkloadService は、サービスを作る。
 func NewWorkloadService(projects ProjectGuard, api WorkloadAPI, store WorkloadStore, gate quotamodel.Gate, settings Settings) *WorkloadService {
-	return &WorkloadService{projects: projects, runtime: api, store: store, gate: gate, box: settings.Box, urlScheme: settings.URLScheme, templates: settings.Templates, clock: settings.Clock}
+	return &WorkloadService{projects: projects, runtime: api, store: store, gate: gate, box: settings.Box, urlScheme: settings.URLScheme, templates: settings.Templates, clock: settings.Clock, registry: settings.Registry}
 }

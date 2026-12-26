@@ -49,6 +49,9 @@ func (svc *PipelineService) Update(ctx context.Context, userID string, projectID
 	if findError != nil {
 		return PipelineView{}, findError
 	}
+	if pipeline.Builtin() {
+		return PipelineView{}, builtinError()
+	}
 	if applyError := svc.apply(ctx, &pipeline, input); applyError != nil {
 		return PipelineView{}, applyError
 	}
@@ -122,6 +125,39 @@ func (svc *PipelineService) Delete(ctx context.Context, userID string, projectID
 	if findError != nil {
 		return findError
 	}
+	if pipeline.Builtin() {
+		return builtinError()
+	}
+	return svc.remove(ctx, project, pipeline)
+}
+
+// CreateBuiltin は、組み込みの定義を作る(platformbuild が、持ち主を確かめた後に呼ぶ)。
+func (svc *PipelineService) CreateBuiltin(ctx context.Context, pipeline model.Pipeline) error {
+	if createError := svc.store.Create(ctx, pipeline); createError != nil {
+		return convert(createError)
+	}
+	return nil
+}
+
+// RemoveBuiltin は、組み込みの定義を消す(ビルドの登録の解除)。利用者の定義は消せない(404)。
+func (svc *PipelineService) RemoveBuiltin(ctx context.Context, userID string, projectID string, pipelineID string) error {
+	project, pipeline, findError := svc.find(ctx, userID, projectID, pipelineID)
+	if findError != nil {
+		return findError
+	}
+	if !pipeline.Builtin() {
+		return apperror.NotFound()
+	}
+	return svc.remove(ctx, project, pipeline)
+}
+
+// builtinError は、組み込みの定義を変えようとしたときのエラー。
+func builtinError() error {
+	return apperror.Conflict("builtin_pipeline", "組み込みのパイプラインは、変更も削除もできません")
+}
+
+// remove は、定義と記録を消す。runtime に残っている実行があれば、先に消す。
+func (svc *PipelineService) remove(ctx context.Context, project projectmodel.Project, pipeline model.Pipeline) error {
 	for attempt := 0; attempt < 2; attempt++ {
 		deleteError := svc.store.Delete(ctx, pipeline.ID)
 		if !errors.Is(deleteError, repository.ErrRunsLeft) {

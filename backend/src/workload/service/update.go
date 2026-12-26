@@ -60,7 +60,10 @@ func (svc *WorkloadService) Mutate(ctx context.Context, userID string, projectID
 		if keepError := svc.keepBeforeSend(ctx, workloadID, spec); keepError != nil {
 			return keepError
 		}
-		result, sendError := svc.runtime.CreateSpec(ctx, workloadID, spec)
+		// 認証情報は、送る写しにだけ足す(保存する控えには入れない)。
+		send := spec
+		svc.registry.Attach(project.ID, &send)
+		result, sendError := svc.runtime.CreateSpec(ctx, workloadID, send)
 		if sendError != nil {
 			return sendError
 		}

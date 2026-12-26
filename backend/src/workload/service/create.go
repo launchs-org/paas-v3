@@ -55,7 +55,10 @@ func (svc *WorkloadService) Create(ctx context.Context, userID string, projectID
 			return sealError
 		}
 		count := shape.Count
-		workload, createError := svc.runtime.CreateWorkload(ctx, project.TenantID, runtime.CreateWorkloadRequest{Name: input.Name, Type: "long_running", Count: &count, Spec: input.Spec})
+		// 認証情報は、送る写しにだけ足す(保存する控えには入れない)。
+		send := input.Spec
+		svc.registry.Attach(project.ID, &send)
+		workload, createError := svc.runtime.CreateWorkload(ctx, project.TenantID, runtime.CreateWorkloadRequest{Name: input.Name, Type: "long_running", Count: &count, Spec: send})
 		if createError != nil {
 			return createError
 		}

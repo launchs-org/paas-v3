@@ -175,6 +175,7 @@ func (svc *JobService) deleteQuietly(ctx context.Context, workloadID string) {
 
 // createOrAdopt は、runtime に job を作る。同じ名前がすでにあれば(前の試みで作った後に落ちた)、それを使う。
 func (svc *JobService) createOrAdopt(ctx context.Context, tenantID string, run model.Run, spec runtime.SpecInput) (runtime.Workload, error) {
+	svc.registry.Attach(run.ProjectID, &spec)
 	request := runtime.CreateWorkloadRequest{Name: model.RuntimeName(run.ID), Type: "job", Spec: spec}
 	workload, createError := svc.runtime.CreateWorkload(ctx, tenantID, request)
 	var runtimeError *runtime.Error

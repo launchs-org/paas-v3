@@ -7,6 +7,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/launchs-org/paas-v3/src/platformbuild"
+	buildcontroller "github.com/launchs-org/paas-v3/src/platformbuild/controller"
+	buildservice "github.com/launchs-org/paas-v3/src/platformbuild/service"
+	registrycontroller "github.com/launchs-org/paas-v3/src/registry/controller"
+	registrymodel "github.com/launchs-org/paas-v3/src/registry/model"
+
 	"gorm.io/gorm"
 
 	admincontroller "github.com/launchs-org/paas-v3/src/admin/controller"
@@ -72,6 +78,8 @@ type App struct {
 	Jobs *jobservice.JobService
 	// Pipelines は、実行の見回りを持つパイプラインの service。
 	Pipelines *pipelineservice.PipelineService
+	// Builds は、ビルドの結果を spec にする見回りを持つ。
+	Builds *buildservice.BuildService
 	// Applies は、適用の記録(起動のときに、途中のものを終わらせる)。
 	Applies *templaterepository.ApplyRepository
 	// GitHub は、GitHub 連携の見回りを持つ。
@@ -79,6 +87,8 @@ type App struct {
 }
 
 // Wire は、部品を作ってつなぐ(手で組み立てる DI)。background は、サーバーが止まるまで有効な context。
+//
+//nolint:funlen // 手で組み立てる DI は、部品の数だけ長くなる(分けると、何が何に依るかを追いにくくなる)
 func Wire(background context.Context, settings config.Config, database *gorm.DB, clock func() time.Time) (*App, error) {
 	box, boxError := secretbox.New(settings.SecretKey)
 	if boxError != nil {
@@ -90,6 +100,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	}
 	client := runtime.NewClient(settings.RuntimeURL, settings.RuntimeAPIKey)
 	ledger := quotarepository.NewLedgerRepository(database, clock)
+	images := newRegistry(settings, clock)
 
 	authStore := authrepository.NewAuthRepository(database)
 	authService, authError := authservice.NewAuthService(authStore, settings.SignupMode, clock)
@@ -103,7 +114,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	projectStore := projectrepository.NewProjectRepository(database, clock)
 	projects := projectservice.NewProjectService(projectStore, ledger, client)
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
-	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry, Clock: clock})
+	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry, Clock: clock, Registry: images})
 	specs := specservice.NewSpecService(projects, specrepository.NewSpecRepository(database, clock), workloads, box)
 	drafts := draftservice.NewDraftService(projects, draftrepository.NewDraftRepository(database, clock), box)
 	volumes := volumeservice.NewVolumeService(projects, client, volumerepository.NewVolumeRepository(database), ledger, workloads)
@@ -113,9 +124,11 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	applies := templaterepository.NewApplyRepository(database, clock)
 	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Limits: ledger, Box: box})
 
-	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Specs: specs, Projects: projects, Lookup: projectStore, Gate: ledger}, clock)
+	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Specs: specs, Projects: projects, Lookup: projectStore, Gate: ledger, Registry: images}, clock)
+	buildStore, planner := platformbuild.Wire(database, images, settings.Registry)
 	pipelines := pipelineservice.NewPipelineService(pipelineservice.Parts{Store: pipelinerepository.NewPipelineRepository(database, clock), Runtime: client, Specs: specs,
-		Projects: projects, Lookup: projectStore, Gate: ledger, Box: box}, clock)
+		Projects: projects, Lookup: projectStore, Gate: ledger, Box: box, Builtin: planner, Registry: images}, clock)
+	builds := buildservice.NewBuildService(buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Projects: projects, Registry: images}, clock)
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Specs: specs, Jobs: jobs, Volumes: volumes, Routes: routes, Limits: ledger})
 
@@ -136,7 +149,18 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		github.Connection, github.Links, github.Hooks,
 		jobcontroller.NewJobController(jobs),
 		pipelinecontroller.NewPipelineController(pipelines),
+		buildcontroller.NewBuildController(builds),
+		registrycontroller.NewTokenController(images),
 		admincontroller.NewAdminController(admins, clientIP),
 	)
-	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Pipelines: pipelines, Applies: applies, GitHub: github}, nil
+	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Pipelines: pipelines, Builds: builds, Applies: applies, GitHub: github}, nil
+}
+
+// newRegistry は、PaaS のレジストリを作る。基盤でのビルドの設定が無ければ nil で、その機能だけが止まる。
+func newRegistry(settings config.Config, clock func() time.Time) *registrymodel.Registry {
+	if !settings.Registry.Enabled() {
+		return nil
+	}
+	return registrymodel.New(settings.Registry.PushHost, settings.Registry.PullHost, settings.Registry.Service,
+		registrymodel.Keys{Token: settings.Registry.TokenKey, Password: settings.SecretKey}, clock)
 }

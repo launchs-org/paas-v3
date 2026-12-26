@@ -36,7 +36,11 @@ type fakeRuntime struct {
 	// logs は、Workload ごとのログ(Workload を消しても残す。runtime が保存期間の間、ログを持つのと同じ)。
 	logs map[string][]runtime.LogEntry
 	// pipelines は、作ったパイプライン。pipelineRequests は、受け取った要求。
-	pipelines        map[string]*runtime.Pipeline
+	pipelines map[string]*runtime.Pipeline
+	// stepOutputs は、step の名前ごとに返す output(無ければ out-名前)。
+	stepOutputs map[string]string
+	// pullAuth は、最後に受け取った image_pull_auth。
+	pullAuth         *runtime.ImagePullAuth
 	pipelineRequests []runtime.CreatePipelineRequest
 }
 
@@ -240,6 +244,10 @@ func (fake *fakeRuntime) createRoute(writer http.ResponseWriter, request *http.R
 func (fake *fakeRuntime) createWorkload(writer http.ResponseWriter, request *http.Request, tenantID string) {
 	var body runtime.CreateWorkloadRequest
 	decode(request, &body)
+	// 認証情報は、本物の runtime と同じく、応答には返さない。
+	if body.Spec.ImagePullAuth != nil {
+		fake.pullAuth, body.Spec.ImagePullAuth = body.Spec.ImagePullAuth, nil
+	}
 	for _, workload := range fake.workloads {
 		if workload.TenantID == tenantID && workload.Name == body.Name {
 			fail(writer, http.StatusConflict, "name_taken", "同じ名前があります")

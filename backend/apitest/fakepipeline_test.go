@@ -83,6 +83,9 @@ func (fake *fakeRuntime) finishStep(pipelineID string, exitCode int, lines ...st
 			continue
 		}
 		finished, output := time.Now(), "out-"+step.Name
+		if fixed := fake.stepOutputs[step.Name]; fixed != "" {
+			output = fixed
+		}
 		step.Status, step.ExitCode, step.FinishedAt, step.Output = "succeeded", &exitCode, &finished, &output
 		for _, line := range lines {
 			fake.logs[step.WorkloadID] = append(fake.logs[step.WorkloadID], runtime.LogEntry{Time: time.Now(), Stream: "stdout", Message: line, Instance: "pod"})

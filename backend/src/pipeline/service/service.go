@@ -12,8 +12,23 @@ import (
 	"github.com/launchs-org/paas-v3/src/pipeline/repository"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
 	quotamodel "github.com/launchs-org/paas-v3/src/quota/model"
+	registrymodel "github.com/launchs-org/paas-v3/src/registry/model"
 	"github.com/launchs-org/paas-v3/src/runtime"
 )
+
+// Plan は、1 回の実行の内容: runtime に送る要求、step の記録、確保する量。
+type Plan struct {
+	Request     runtime.CreatePipelineRequest
+	Steps       []model.RunStep
+	CPUMillis   int
+	MemoryMB    int
+	WorkspaceMB int
+}
+
+// BuiltinPlanner は、組み込みの定義の実行の内容を組み立てる(platformbuild が満たす)。
+type BuiltinPlanner interface {
+	Plan(ctx context.Context, pipeline model.Pipeline) (Plan, error)
+}
 
 // Store は、定義と実行の保存先(repository が満たす)。
 type Store interface {
@@ -78,6 +93,9 @@ type PipelineService struct {
 	box  *secretbox.Box
 	// clock は、今の時刻。
 	clock func() time.Time
+	// builtin は、組み込みの定義の組み立て。registry は、PaaS のレジストリ。
+	builtin  BuiltinPlanner
+	registry *registrymodel.Registry
 }
 
 // Parts は、サービスが使う部品(引数の数を抑えるためにまとめる)。
@@ -90,12 +108,15 @@ type Parts struct {
 	Lookup   ProjectLookup
 	Gate     quotamodel.Gate
 	Box      *secretbox.Box
+	// Builtin は、組み込みの定義の組み立て。Registry は、PaaS のレジストリ。どちらも、基盤でのビルドが無ければ nil。
+	Builtin  BuiltinPlanner
+	Registry *registrymodel.Registry
 }
 
 // NewPipelineService は、サービスを作る。
 func NewPipelineService(parts Parts, clock func() time.Time) *PipelineService {
 	return &PipelineService{store: parts.Store, runtime: parts.Runtime, specs: parts.Specs, projects: parts.Projects, lookup: parts.Lookup,
-		gate: parts.Gate, box: parts.Box, clock: clock}
+		gate: parts.Gate, box: parts.Box, builtin: parts.Builtin, registry: parts.Registry, clock: clock}
 }
 
 // convert は、保存先のエラーを、利用者に返すエラーにする。

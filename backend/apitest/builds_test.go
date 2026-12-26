@@ -1,0 +1,168 @@
+//go:build apitest
+
+package apitest
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/launchs-org/paas-v3/src/runtime"
+)
+
+// buildEnvironment は、基盤でのビルドを使える設定。
+func buildEnvironment(test *testing.T) map[string]string {
+	test.Helper()
+	key, keyError := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if keyError != nil {
+		test.Fatal(keyError)
+	}
+	encoded, marshalError := x509.MarshalPKCS8PrivateKey(key)
+	if marshalError != nil {
+		test.Fatal(marshalError)
+	}
+	return map[string]string{"REGISTRY_PUSH_HOST": "registry.svc:5000", "REGISTRY_PULL_HOST": "localhost:30501", "REGISTRY_INSECURE": "true",
+		"REGISTRY_TOKEN_KEY": base64.StdEncoding.EncodeToString(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encoded}))}
+}
+
+// TestBuilds_ビルドしてspecを作り認証情報を付けて起動する は、秘密が push の step にだけ渡ることと、結果が spec になることを確かめる。
+func TestBuilds_ビルドしてspecを作り認証情報を付けて起動する(test *testing.T) {
+	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	digest := "sha256:" + strings.Repeat("a", 64)
+	harness.fake.stepOutputs = map[string]string{"push": digest + " " + strings.Repeat("b", 40)}
+	user := harness.signup("build-owner")
+	projectID := user.newProject("p")
+	base := "/api/v1/projects/" + projectID
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "port": 8080})
+	build, _ := created["build"].(map[string]any)
+	run, _ := created["run"].(map[string]any)
+	buildID := text(build, "id")
+
+	checkBuildSteps(test, harness.fake.pipelineRequests[0])
+
+	// 組み込みは、変えることも消すこともできない。
+	pipeline := base + "/pipelines/" + buildID
+	user.must(http.StatusConflict, "DELETE", pipeline, nil)
+	user.must(http.StatusConflict, "PUT", pipeline, map[string]any{"name": "x", "steps": []any{}})
+
+	// 他人には、登録も実行も見えない。
+	other := harness.signup("build-other")
+	other.must(http.StatusNotFound, "GET", base+"/builds", nil)
+	other.must(http.StatusNotFound, "DELETE", base+"/builds/"+buildID, nil)
+	other.must(http.StatusNotFound, "GET", pipeline+"/runs/"+text(run, "id"), nil)
+
+	// 3 つの step を終わらせると、spec ができる。
+	runtimeID := ""
+	for id := range harness.fake.pipelines {
+		runtimeID = id
+	}
+	for range 3 {
+		harness.fake.finishStep(runtimeID, 0)
+	}
+	user.must(http.StatusOK, "GET", pipeline+"/runs/"+text(run, "id"), nil)
+	harness.app.Builds.Publish(context.Background())
+	listed := items(user.must(http.StatusOK, "GET", base+"/builds", nil))
+	specID := text(listed[0], "spec_id")
+	spec := user.must(http.StatusOK, "GET", base+"/specs/"+specID, nil)
+	want := "localhost:30501/" + projectID + "/" + buildID + "@" + digest
+	if text(spec, "image") != want || text(spec, "name") != "web" {
+		test.Fatalf("spec が違います: %v", spec)
+	}
+
+	// 起動すると、そのプロジェクトの pull の認証情報が付く。応答には出ない。
+	workload := user.must(http.StatusAccepted, "POST", base+"/specs/"+specID+"/launch", map[string]any{"name": "web", "count": 1})
+	auth := harness.fake.pullAuth
+	if auth == nil || auth.Username != "p-"+projectID || auth.Password == "" {
+		test.Fatal("認証情報が付いていません")
+	}
+	if encoded, _ := json.Marshal(workload); strings.Contains(string(encoded), auth.Password) || strings.Contains(harness.logs.String(), auth.Password) {
+		test.Fatal("パスワードが漏れています")
+	}
+	checkTokenEndpoint(test, harness, projectID+"/"+buildID, auth)
+
+	user.must(http.StatusNoContent, "DELETE", base+"/builds/"+buildID, nil)
+	user.must(http.StatusOK, "GET", base+"/specs/"+specID, nil)
+}
+
+// checkBuildSteps は、profile と秘密が、決まった step にだけ付くことを確かめる。
+func checkBuildSteps(test *testing.T, sent runtime.CreatePipelineRequest) {
+	test.Helper()
+	if len(sent.Steps) != 3 || sent.Steps[1].Spec.Profile != "rootless_build" || sent.Steps[0].Spec.Profile != "" || sent.Steps[2].Spec.Profile != "" {
+		test.Fatalf("step が違います: %+v", sent.Steps)
+	}
+	// 利用者のコードが動く build と、fetch には、ファイル(秘密)を渡さない。
+	if len(sent.Steps[0].Spec.Files)+len(sent.Steps[1].Spec.Files) != 0 || len(sent.Steps[2].Spec.Files) != 1 || !sent.Steps[2].Spec.Files[0].Secret {
+		test.Fatalf("秘密の渡し方が違います: %+v", sent.Steps)
+	}
+	for _, step := range sent.Steps {
+		if step.Spec.Retries == nil || *step.Spec.Retries != 0 {
+			test.Fatalf("やり直さないはずです: %+v", step)
+		}
+	}
+}
+
+// checkTokenEndpoint は、token の口が、正しいパスワードにだけ、自分のリポジトリの pull を返すことを確かめる。
+func checkTokenEndpoint(test *testing.T, harness *harness, own string, auth *runtime.ImagePullAuth) {
+	test.Helper()
+	ask := func(method string, secret string, repository string) (int, string) {
+		request, requestError := http.NewRequestWithContext(context.Background(), method, harness.server.URL+"/api/v1/registry/token?service=paas-registry&scope=repository:"+repository+":pull,push", nil)
+		if requestError != nil {
+			test.Fatal(requestError)
+		}
+		request.SetBasicAuth(auth.Username, secret)
+		response, doError := http.DefaultClient.Do(request)
+		if doError != nil {
+			test.Fatal(doError)
+		}
+		defer func() { _ = response.Body.Close() }()
+		payload, _ := io.ReadAll(response.Body)
+		return response.StatusCode, string(payload)
+	}
+	claimsOf := func(payload string) string {
+		var body struct {
+			Token string `json:"token"`
+		}
+		_ = json.Unmarshal([]byte(payload), &body)
+		parts := strings.Split(body.Token, ".")
+		if len(parts) != 3 {
+			test.Fatalf("token の形が違います: %s", payload)
+		}
+		claims, _ := base64.RawURLEncoding.DecodeString(parts[1])
+		return string(claims)
+	}
+	if status, _ := ask("GET", "wrong", own); status != http.StatusUnauthorized {
+		test.Fatalf("誤ったパスワードが通りました: %d", status)
+	}
+	// containerd は先に POST を試すので、403 ではなく 405 を返す。
+	if status, _ := ask("POST", auth.Password, own); status != http.StatusMethodNotAllowed {
+		test.Fatalf("POST は 405 のはずです: %d", status)
+	}
+	status, payload := ask("GET", auth.Password, own)
+	if claims := claimsOf(payload); status != http.StatusOK || !strings.Contains(claims, `"actions":["pull"]`) || strings.Contains(claims, "push") {
+		test.Fatalf("自分の pull が違います: %d %s", status, claims)
+	}
+	if _, payload := ask("GET", auth.Password, "someone/else"); !strings.Contains(claimsOf(payload), `"access":[]`) {
+		test.Fatal("他のプロジェクトの権限が出ました")
+	}
+}
+
+// TestBuilds_設定が無ければ使えない は、レジストリの設定が無い PaaS では、登録できないことを確かめる。
+func TestBuilds_設定が無ければ使えない(test *testing.T) {
+	harness := newHarness(test, "open")
+	user := harness.signup("build-none")
+	base := "/api/v1/projects/" + user.newProject("p")
+	if user.must(http.StatusOK, "GET", base+"/builds", nil)["available"] != false {
+		test.Fatal("使えないはずです")
+	}
+	user.must(http.StatusConflict, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web"})
+	user.must(http.StatusNotFound, "GET", "/api/v1/registry/token", nil)
+}
