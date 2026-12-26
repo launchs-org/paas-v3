@@ -126,6 +126,10 @@ spec:
                 name: paas-backend
             - secretRef:
                 name: paas-backend
+            # 基盤でのビルドの設定(deploy/registry/apply.sh の paas.env から作る)。無ければ、この機能だけが止まる。
+            - secretRef:
+                name: paas-registry
+                optional: true
           securityContext: &locked
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
