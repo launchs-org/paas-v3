@@ -6466,7 +6466,9 @@ paths:
                 context: {type: string, default: "."}
                 method: {type: string, enum: [dockerfile, railpack], default: dockerfile, description: "組み立て方。railpack はソースを見て自動で決める(dockerfile は見ない)"}
                 dockerfile: {type: string, default: Dockerfile}
-                port: {type: integer, description: spec に書くポート(0 は書かない)}
+                ports: {type: array, maxItems: 10, items: {$ref: "#/components/schemas/ServicePort"}, description: できる spec に書くサービス}
+                publish: {type: boolean, description: "最初にビルドできたら、起動して公開する(http のサービスが要る)"}
+                alias: {type: string, description: 公開するときに足す URL の名前}
       responses:
         "201":
           description: 登録と、始めた実行
@@ -6520,9 +6522,16 @@ components:
       in: "cookie"
       name: "launchs_session"
   schemas:
+    ServicePort:
+      type: object
+      required: [name, port, protocol]
+      properties:
+        name: {type: string}
+        port: {type: integer}
+        protocol: {type: string, enum: [http, tcp, udp]}
     Build:
       type: object
-      required: [id, name, repository, branch, context, method, dockerfile, port, spec_id, publish_error]
+      required: [id, name, repository, branch, context, method, dockerfile, ports, publish, alias, spec_id, publish_error]
       properties:
         id: {type: string, description: 組み込みのパイプラインの ID と同じ}
         name: {type: string}
@@ -6531,7 +6540,9 @@ components:
         context: {type: string}
         method: {type: string, enum: [dockerfile, railpack]}
         dockerfile: {type: string}
-        port: {type: integer}
+        ports: {type: array, items: {$ref: "#/components/schemas/ServicePort"}}
+        publish: {type: boolean}
+        alias: {type: string}
         spec_id: {type: string}
         publish_error: {type: string}
     Error:
@@ -7645,6 +7656,7 @@ components:
     LaunchSpecRequest:
       type: "object"
       properties:
+        ports: {type: array, items: {$ref: "#/components/schemas/ServicePort"}, description: "起動するワークロードのサービス。省けば spec のもの(spec は変えない)"}
         name:
           type: "string"
         cpu:

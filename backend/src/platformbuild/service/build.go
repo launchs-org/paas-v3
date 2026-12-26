@@ -15,8 +15,10 @@ import (
 	"github.com/launchs-org/paas-v3/src/platformbuild/repository"
 	projectmodel "github.com/launchs-org/paas-v3/src/project/model"
 	registrymodel "github.com/launchs-org/paas-v3/src/registry/model"
+	routeservice "github.com/launchs-org/paas-v3/src/route/service"
 	"github.com/launchs-org/paas-v3/src/runtime"
 	specservice "github.com/launchs-org/paas-v3/src/spec/service"
+	workloadservice "github.com/launchs-org/paas-v3/src/workload/service"
 )
 
 // BuildStore は、登録の保存先(repository が満たす)。
@@ -41,6 +43,12 @@ type Specs interface {
 	Create(ctx context.Context, userID string, projectID string, name string, content runtime.SpecInput) (specservice.View, error)
 	List(ctx context.Context, userID string, projectID string) ([]specservice.View, error)
 	PushImage(ctx context.Context, userID string, projectID string, specID string, image string) error
+	Launch(ctx context.Context, userID string, projectID string, specID string, input specservice.LaunchInput) (workloadservice.View, error)
+}
+
+// Routes は、公開 URL を作る手順(route の service が満たす)。
+type Routes interface {
+	Create(ctx context.Context, userID string, projectID string, target routeservice.Target) (routeservice.View, error)
 }
 
 // ProjectGuard は、プロジェクトの確認(project の service が満たす)。
@@ -58,6 +66,7 @@ type Parts struct {
 	Store     BuildStore
 	Pipelines Pipelines
 	Specs     Specs
+	Routes    Routes
 	Projects  ProjectGuard
 	// Images は、登録を消す前に、push したイメージを記録する(レジストリが無ければ nil)。
 	Images ImageRecorder
@@ -78,14 +87,16 @@ func NewBuildService(parts Parts, clock func() time.Time) *BuildService {
 
 // View は、登録の応答の形。ID は、組み込みのパイプラインの ID と同じ。
 type View struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Repository string `json:"repository"`
-	Branch     string `json:"branch"`
-	Context    string `json:"context"`
-	Method     string `json:"method"`
-	Dockerfile string `json:"dockerfile"`
-	Port       int    `json:"port"`
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	Repository string       `json:"repository"`
+	Branch     string       `json:"branch"`
+	Context    string       `json:"context"`
+	Method     string       `json:"method"`
+	Dockerfile string       `json:"dockerfile"`
+	Ports      []model.Port `json:"ports"`
+	Publish    bool         `json:"publish"`
+	Alias      string       `json:"alias"`
 	// SpecID は、ビルドで作った spec(まだ無ければ空)。PublishError は、spec にできなかった理由。
 	SpecID       string `json:"spec_id"`
 	PublishError string `json:"publish_error"`
@@ -93,7 +104,8 @@ type View struct {
 
 // viewOf は、登録を応答の形にする。
 func viewOf(build model.Build) View {
-	return View{ID: build.ID, Name: build.Name, Repository: build.Repository, Branch: build.Branch, Context: build.Context, Method: build.Method, Dockerfile: build.Dockerfile, Port: build.Port,
+	return View{ID: build.ID, Name: build.Name, Repository: build.Repository, Branch: build.Branch, Context: build.Context, Method: build.Method, Dockerfile: build.Dockerfile,
+		Ports: append([]model.Port{}, build.Ports...), Publish: build.Publish, Alias: build.Alias,
 		SpecID: build.SpecID, PublishError: build.PublishError}
 }
 
@@ -260,14 +272,15 @@ func (svc *BuildService) publish(ctx context.Context, build model.Build, runID s
 		return svc.parts.Store.Published(ctx, build)
 	}
 	content := runtime.SpecInput{Image: image}
-	if build.Port > 0 {
-		content.Ports = []runtime.Port{{Name: "http", Port: build.Port, Protocol: "tcp"}}
+	for _, port := range build.Ports {
+		content.Ports = append(content.Ports, runtime.Port{Name: port.Name, Port: port.Port, Protocol: port.Protocol})
 	}
 	view, createError := svc.parts.Specs.Create(ctx, build.UserID, build.ProjectID, build.Name, content)
 	var apiError *apperror.Error
 	switch {
 	case createError == nil:
 		build.SpecID = view.ID
+		svc.expose(ctx, &build)
 	case errors.As(createError, &apiError) && apiError.Code == "name_taken":
 		existing, adoptError := svc.adopt(ctx, build, repositoryName)
 		if adoptError != nil {
@@ -281,6 +294,33 @@ func (svc *BuildService) publish(ctx context.Context, build model.Build, runID s
 		return createError
 	}
 	return svc.parts.Store.Published(ctx, build)
+}
+
+// expose は、公開を頼まれた登録を、起動して公開する(spec を初めて作ったときに 1 回だけ)。
+// 失敗してもやり直さない(同じものを二重に起動しないように)。理由を画面に出して、利用者が spec の画面から起動する。
+func (svc *BuildService) expose(ctx context.Context, build *model.Build) {
+	if !build.Publish {
+		return
+	}
+	workload, launchError := svc.parts.Specs.Launch(ctx, build.UserID, build.ProjectID, build.SpecID, specservice.LaunchInput{Name: build.Name})
+	if launchError != nil {
+		slog.WarnContext(ctx, "ビルドしたものを起動できませんでした", "build_id", build.ID, "error", launchError.Error())
+		build.PublishError = "spec はできましたが、起動できませんでした。spec の画面から起動してください" + detailOf(launchError)
+		return
+	}
+	target := routeservice.Target{Path: "/", WorkloadID: workload.ID, Port: build.PublicPort(), Alias: build.Alias}
+	if _, routeError := svc.parts.Routes.Create(ctx, build.UserID, build.ProjectID, target); routeError != nil {
+		slog.WarnContext(ctx, "ビルドしたものを公開できませんでした", "build_id", build.ID, "error", routeError.Error())
+		build.PublishError = "起動しましたが、公開できませんでした。公開 URL の画面から足してください" + detailOf(routeError)
+	}
+}
+
+// detailOf は、利用者に見せてよい失敗の理由を、かっこ書きにする(内部のエラーの文は使わない)。
+func detailOf(err error) string {
+	if apiError, ok := apperror.As(err); ok {
+		return "(" + apiError.Message + ")"
+	}
+	return ""
 }
 
 // adopt は、同じ名前の spec が、このビルドのイメージを指していれば(作った後に記録できずに止まった)、その ID を返す。

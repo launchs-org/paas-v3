@@ -19,6 +19,8 @@ type LaunchInput struct {
 	Count     int
 	// Volumes は、ボリュームをつなぐ場所ごとの、ボリュームの名前。
 	Volumes map[string]string
+	// Ports は、起動するワークロードのサービス(ポート)。nil なら spec のもの。spec は変えない。
+	Ports *[]runtime.Port
 }
 
 // Launch は、spec の今の版から、ワークロードを作る。
@@ -32,6 +34,9 @@ func (svc *SpecService) Launch(ctx context.Context, userID string, projectID str
 		return workloadservice.View{}, openError
 	}
 	content.Resources = &runtime.Resources{CPUMillis: input.CPUMillis, MemoryMiB: input.MemoryMB}
+	if input.Ports != nil {
+		content.Ports = *input.Ports
+	}
 	mounts := content.Mounts
 	content.Mounts = nil
 	for _, mount := range mounts {

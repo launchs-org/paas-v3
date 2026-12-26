@@ -42,13 +42,15 @@ func (ctrl *BuildController) Register(mux *http.ServeMux, requireUser func(http.
 
 // body は、登録の本文。
 type body struct {
-	Name       string `json:"name"`
-	URL        string `json:"url"`
-	Branch     string `json:"branch"`
-	Context    string `json:"context"`
-	Method     string `json:"method"`
-	Dockerfile string `json:"dockerfile"`
-	Port       int    `json:"port"`
+	Name       string       `json:"name"`
+	URL        string       `json:"url"`
+	Branch     string       `json:"branch"`
+	Context    string       `json:"context"`
+	Method     string       `json:"method"`
+	Dockerfile string       `json:"dockerfile"`
+	Ports      []model.Port `json:"ports"`
+	Publish    bool         `json:"publish"`
+	Alias      string       `json:"alias"`
 }
 
 // list は、登録の一覧と、この機能が使えるかを返す。
@@ -74,7 +76,8 @@ func (ctrl *BuildController) create(writer http.ResponseWriter, request *http.Re
 	if decodeError := httpx.DecodeJSON(request, &content); decodeError != nil {
 		return decodeError
 	}
-	input := model.Input{Name: content.Name, URL: content.URL, Branch: content.Branch, Context: content.Context, Method: content.Method, Dockerfile: content.Dockerfile, Port: content.Port}
+	input := model.Input{Name: content.Name, URL: content.URL, Branch: content.Branch, Context: content.Context, Method: content.Method, Dockerfile: content.Dockerfile,
+		Ports: content.Ports, Publish: content.Publish, Alias: content.Alias}
 	created, createError := ctrl.useCase.Create(request.Context(), user.ID, request.PathValue("project_id"), input)
 	if createError != nil {
 		return createError

@@ -152,11 +152,12 @@ func (ctrl *SpecController) launch(writer http.ResponseWriter, request *http.Req
 		MemoryMB int               `json:"memory_mb"`
 		Count    int               `json:"count"`
 		Volumes  map[string]string `json:"volumes"`
+		Ports    *[]runtime.Port   `json:"ports"`
 	}
 	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
 		return decodeError
 	}
-	input := service.LaunchInput{Name: body.Name, CPUMillis: workloadmodel.CoresToMillis(body.CPU), MemoryMB: body.MemoryMB, Count: body.Count, Volumes: body.Volumes}
+	input := service.LaunchInput{Name: body.Name, CPUMillis: workloadmodel.CoresToMillis(body.CPU), MemoryMB: body.MemoryMB, Count: body.Count, Volumes: body.Volumes, Ports: body.Ports}
 	view, launchError := ctrl.useCase.Launch(request.Context(), at.userID, at.projectID, at.specID, input)
 	if launchError != nil {
 		return launchError

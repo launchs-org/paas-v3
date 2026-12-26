@@ -9,10 +9,11 @@ import { useApi, useRefresh } from '@/api/hooks'
 import { ALIAS_PATTERN, routeApi } from '@/api/routes'
 import { useHostSuffix } from '@/api/session'
 import type { SpecTemplate, SpecValues } from '@/api/specs'
-import type { Volume, Workload } from '@/api/types'
+import type { Route, Volume, Workload } from '@/api/types'
 import { ago, envToText, parseEnvLines, workloadNameOk } from '@/lib/format'
 import { Field, ReplicaPicker, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
+import { PortsEditor, portsError, type PortInput } from '@/components/launchs/ports-editor'
 import {
   Callout,
   Card,
@@ -375,8 +376,8 @@ export default function SpecsPage() {
             void run(
               async () => {
                 const created = await api.post<Workload>(`${base}/specs/${spec.id}/launch`, body)
-                const web = spec.ports.find((port) => port.protocol === 'http')
-                if (publish && web) await routeApi(projectId).create({ path: '/', workload_id: created.id, port: web.name, alias: publish.alias })
+                if (publish?.kind === 'new') await routeApi(projectId).create({ path: '/', workload_id: created.id, port: publish.port, alias: publish.alias })
+                if (publish?.kind === 'switch') await routeApi(projectId).retarget(publish.name, publish.pathId, { workload_id: created.id, port: publish.port })
                 router.push(`${base}/workloads/${created.id}`)
               },
             )
@@ -442,7 +443,11 @@ interface LaunchBody {
   memory_mb: number
   count: number
   volumes: Record<string, string>
+  ports: PortInput[]
 }
+
+/** 起動した後の公開のしかた。新しい URL を作るか、今ある URL の届け先を切り替える */
+type Publish = { port: string } & ({ kind: 'new'; alias: string } | { kind: 'switch'; name: string; pathId: string })
 
 function LaunchDialog({
   projectId,
@@ -453,23 +458,39 @@ function LaunchDialog({
   projectId: string
   spec: SpecTemplate
   onClose: () => void
-  onLaunch: (body: LaunchBody, publish: { alias: string } | null) => void
+  onLaunch: (body: LaunchBody, publish: Publish | null) => void
 }) {
   const suffix = useHostSuffix()
   const hasData = spec.data_paths.length > 0
   const { data: volumeList } = useApi<{ items: Volume[] }>(hasData ? `/projects/${projectId}/volumes` : null)
-  const web = spec.ports.find((port) => port.protocol === 'http')
+  const [ports, setPorts] = useState<PortInput[]>(spec.ports)
+  const webPorts = ports.filter((port) => port.protocol === 'http')
+  const { data: routeList } = useApi<{ items: Route[] }>(`/projects/${projectId}/routes`)
+  const targets = (routeList?.items ?? []).flatMap((route) => route.paths.map((path) => ({ name: route.name, path })))
   const [name, setName] = useState(spec.workloads.length === 0 ? spec.name : `${spec.name}-${spec.workloads.length + 1}`)
   const [cpu, setCpu] = useState(0.25)
   const [memoryMb, setMemoryMb] = useState(256)
   const [count, setCount] = useState(1)
-  const [publish, setPublish] = useState(Boolean(web))
+  const [publish, setPublish] = useState<'none' | 'new' | 'switch'>(spec.ports.some((port) => port.protocol === 'http') ? 'new' : 'none')
   const [alias, setAlias] = useState('')
+  const [portName, setPortName] = useState('')
+  const [targetId, setTargetId] = useState('')
   const [chosen, setChosen] = useState<Record<string, string>>({})
   const [touched, setTouched] = useState(false)
 
   const nameError = workloadNameOk(name.trim()) ? '' : '英小文字で始めて、英数字とハイフンで入れてください。'
-  const aliasError = !publish || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字と数字、ハイフンで 40 文字までにしてください。'
+  const port = webPorts.find((item) => item.name === portName) ?? webPorts[0]
+  const mode = port ? publish : 'none'
+  const target = targets.find((item) => item.path.id === targetId)
+  const aliasError = mode !== 'new' || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字と数字、ハイフンで 40 文字までにしてください。'
+  const targetError = mode === 'switch' && !target ? '切り替える URL を選んでください。' : ''
+  const serviceError = portsError(ports)
+
+  function publishing(): Publish | null {
+    if (!port || mode === 'none') return null
+    if (mode === 'new') return { kind: 'new', port: port.name, alias: alias.trim() }
+    return target ? { kind: 'switch', port: port.name, name: target.name, pathId: target.path.id } : null
+  }
   const volumeError = spec.data_paths.some((path) => !chosen[path]) ? 'データのパスごとに、ボリュームを選んでください。' : ''
 
   return (
@@ -489,8 +510,8 @@ function LaunchDialog({
             size="md"
             onClick={() => {
               setTouched(true)
-              if (nameError || aliasError || volumeError) return
-              onLaunch({ name: name.trim(), cpu, memory_mb: memoryMb, count: hasData ? 1 : count, volumes: chosen }, publish ? { alias: alias.trim() } : null)
+              if (nameError || aliasError || volumeError || targetError || serviceError) return
+              onLaunch({ name: name.trim(), cpu, memory_mb: memoryMb, count: hasData ? 1 : count, volumes: chosen, ports }, publishing())
             }}
           >
             起動する
@@ -499,7 +520,7 @@ function LaunchDialog({
       }
     >
       <div className="space-y-3.5">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div>
           <Field label="ワークロードの名前" htmlFor="launch-name" error={touched ? nameError : ''}>
             <input
               id="launch-name"
@@ -510,14 +531,43 @@ function LaunchDialog({
               className={cn(inputClass, 'font-mono text-[13.5px]')}
             />
           </Field>
-          {web && (
-            <div>
-              <label className="flex items-center gap-2 text-[13.5px] font-medium">
-                <input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
-                外に公開する（URL は自動で割り当て）
-              </label>
-              {publish && (
-                <Field label={`好きな名前の URL（任意。後ろに ${suffix}）`} htmlFor="launch-alias" error={touched ? aliasError : ''} className="mt-2">
+        </div>
+
+        <div>
+          <p className="mb-1.5 text-[13.5px] font-medium">サービス(アプリが待ち受けるポート)</p>
+          <PortsEditor ports={ports} onChange={setPorts} />
+          {touched && serviceError && <p className="mt-1 text-[12.5px] text-danger">{serviceError}</p>}
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-[13.5px] font-medium">外への公開</p>
+          {!port ? (
+            <p className="text-[12.5px] text-muted-foreground">公開するには、種類が http のサービスを足してください。</p>
+          ) : (
+            <>
+              <Segmented
+                ariaLabel="外への公開"
+                value={publish}
+                onChange={setPublish}
+                options={[
+                  { value: 'new', label: '新しい URL' },
+                  { value: 'switch', label: '今ある URL を切り替える', disabled: targets.length === 0 },
+                  { value: 'none', label: '公開しない' },
+                ]}
+              />
+              {webPorts.length > 1 && mode !== 'none' && (
+                <Field label="届けるサービス" htmlFor="launch-port">
+                  <Select id="launch-port" value={port.name} onChange={(event) => setPortName(event.target.value)}>
+                    {webPorts.map((item) => (
+                      <option key={item.name} value={item.name}>
+                        {item.name}({item.port})
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {mode === 'new' && (
+                <Field label={`好きな名前の URL（任意。後ろに ${suffix}）`} htmlFor="launch-alias" error={touched ? aliasError : ''}>
                   <input
                     id="launch-alias"
                     value={alias}
@@ -528,7 +578,21 @@ function LaunchDialog({
                   />
                 </Field>
               )}
-            </div>
+              {mode === 'switch' && (
+                <Field label="切り替える URL" htmlFor="launch-target" error={touched ? targetError : ''}>
+                  <Select id="launch-target" value={targetId} onChange={(event) => setTargetId(event.target.value)}>
+                    <option value="">選んでください</option>
+                    {targets.map((item) => (
+                      <option key={item.path.id} value={item.path.id}>
+                        {item.name}
+                        {item.path.path}(今は {item.path.workload_name})
+                      </option>
+                    ))}
+                  </Select>
+                  <p className="mt-1 text-[12.5px] text-muted-foreground">新しいワークロードの起動が終わるまで、この URL はつながらないことがあります。</p>
+                </Field>
+              )}
+            </>
           )}
         </div>
 

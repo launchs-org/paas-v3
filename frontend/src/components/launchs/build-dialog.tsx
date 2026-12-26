@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { BuildInput, BuildMethod } from '@/api/builds'
 import { Field, Segmented } from '@/components/launchs/controls'
 import { Dialog } from '@/components/launchs/dialog'
+import { PortsEditor, portsError, type PortInput } from '@/components/launchs/ports-editor'
+import { ALIAS_PATTERN } from '@/api/routes'
 import { Callout, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -27,13 +29,17 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
   const [method, setMethod] = useState<BuildMethod>('dockerfile')
   const [dockerfile, setDockerfile] = useState('Dockerfile')
   const [context, setContext] = useState('.')
-  const [port, setPort] = useState('')
+  const [ports, setPorts] = useState<PortInput[]>([{ name: 'http', port: 8080, protocol: 'http' }])
+  const [publish, setPublish] = useState(true)
+  const [alias, setAlias] = useState('')
   const [touched, setTouched] = useState(false)
   const name = typedName ?? nameFrom(url)
 
   const urlError = URL_PATTERN.test(url.trim()) ? '' : 'https://github.com/<持ち主>/<名前> の形で入れてください。'
   const nameError = NAME_PATTERN.test(name) ? '' : '英小文字で始め、英小文字・数字・ハイフンの 40 文字以内にしてください。'
-  const portError = port === '' || (Number.isInteger(Number(port)) && Number(port) >= 1 && Number(port) <= 65535) ? '' : '1〜65535 で入れてください。'
+  const serviceError = portsError(ports)
+  const web = ports.some((item) => item.protocol === 'http')
+  const aliasError = !publish || !web || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字と数字、ハイフンで 40 文字までにしてください。'
 
   const field = (id: string, value: string, change: (value: string) => void, placeholder: string) => (
     <input id={id} value={value} spellCheck={false} placeholder={placeholder} onChange={(event) => change(event.target.value)} className={cn(inputClass, 'font-mono text-[13.5px]')} />
@@ -41,8 +47,8 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
 
   function submit() {
     setTouched(true)
-    if (urlError || nameError || portError) return
-    onSave({ name, url: url.trim(), branch: branch.trim(), context: context.trim(), method, dockerfile: dockerfile.trim(), port: Number(port) || 0 })
+    if (urlError || nameError || serviceError || aliasError) return
+    onSave({ name, url: url.trim(), branch: branch.trim(), context: context.trim(), method, dockerfile: dockerfile.trim(), ports, publish: publish && web, alias: publish && web ? alias.trim() : '' })
   }
 
   return (
@@ -97,9 +103,23 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
           <Field label="ビルドするフォルダ" htmlFor="build-context">
             {field('build-context', context, setContext, '.')}
           </Field>
-          <Field label="待ち受けるポート(なければ空)" htmlFor="build-port" error={touched ? portError : ''}>
-            {field('build-port', port, setPort, '8080')}
-          </Field>
+        </div>
+        <div>
+          <p className="mb-1.5 text-[13.5px] font-semibold">サービス(アプリが待ち受けるポート)</p>
+          <PortsEditor ports={ports} onChange={setPorts} />
+          {touched && serviceError && <p className="mt-1 text-[12.5px] text-danger">{serviceError}</p>}
+        </div>
+        <div>
+          <label className="flex items-center gap-2 text-[13.5px] font-medium">
+            <input type="checkbox" checked={publish && web} disabled={!web} onChange={(event) => setPublish(event.target.checked)} />
+            ビルドできたら、起動して外に公開する
+          </label>
+          {!web && <p className="mt-1 text-[12.5px] text-muted-foreground">公開するには、種類が http のサービスを足してください。</p>}
+          {publish && web && (
+            <Field label="好きな名前の URL(任意)" htmlFor="build-alias" error={touched ? aliasError : ''} className="mt-2">
+              {field('build-alias', alias, (value) => setAlias(value.toLowerCase()), '例: my-app')}
+            </Field>
+          )}
         </div>
         <Callout tone="info">ビルドは、このプロジェクトの CPU とメモリの上限を使います。</Callout>
       </div>

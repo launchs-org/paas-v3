@@ -1,6 +1,7 @@
 // リポジトリからのビルドの API を呼ぶ所は、このファイルだけ(backend の /projects/{id}/builds)。
 
 import { api } from "@/api/client"
+import type { PortInput } from "@/components/launchs/ports-editor"
 import type { PipelineRun } from "@/api/pipelines"
 
 /** 組み立て方 */
@@ -15,7 +16,9 @@ export interface Build {
   context: string
   method: BuildMethod
   dockerfile: string
-  port: number
+  ports: PortInput[]
+  publish: boolean
+  alias: string
   spec_id: string
   publish_error: string
 }
@@ -34,7 +37,9 @@ export interface BuildInput {
   context: string
   method: BuildMethod
   dockerfile: string
-  port: number
+  ports: PortInput[]
+  publish: boolean
+  alias: string
 }
 
 /** ビルドの呼び出し */

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -37,6 +38,19 @@ const (
 	StepPush  = "push"
 )
 
+// Port は、できる spec に書くサービス(ポート)。
+type Port struct {
+	Name     string `json:"name"`
+	Port     int    `json:"port"`
+	Protocol string `json:"protocol"`
+}
+
+// maxPorts は、1 つの登録に書けるサービスの数。
+const maxPorts = 10
+
+// portNamePattern は、サービスの名前の形。
+var portNamePattern = regexp.MustCompile(`^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$`)
+
 // Build は、ビルドの登録 1 つ。ID は、組み込みのパイプラインの ID と同じ。
 type Build struct {
 	// ID と ProjectID と UserID は、ID と持ち主。Name は、名前。
@@ -44,13 +58,16 @@ type Build struct {
 	ProjectID string
 	UserID    string
 	Name      string
-	// Repository は「持ち主/名前」。Branch、Context、Dockerfile は、ビルドする場所。Port は、spec に書くポート(0 は書かない)。
+	// Repository は「持ち主/名前」。Branch、Context、Dockerfile は、ビルドする場所。Ports は、spec に書くサービス。
 	Repository string
 	Branch     string
 	Context    string
 	Method     string
 	Dockerfile string
-	Port       int
+	Ports      []Port
+	// Publish は、最初にビルドできたら起動して公開するか。Alias は、そのときに足す URL の名前(空なら足さない)。
+	Publish bool
+	Alias   string
 	// SpecID は、作った spec(まだ無ければ空)。PublishedRunID は、spec への反映を終えた(あきらめた)実行。PublishError は、反映できなかった理由。
 	SpecID         string
 	PublishedRunID string
@@ -96,12 +113,14 @@ type Input struct {
 	Context    string
 	Method     string
 	Dockerfile string
-	Port       int
+	Ports      []Port
+	Publish    bool
+	Alias      string
 }
 
 // New は、入力を確かめて、既定を補った登録を作る(ID と持ち主は呼ぶ側が入れる)。
 func New(input Input) (Build, error) {
-	build := Build{Name: strings.TrimSpace(input.Name), Branch: strings.TrimSpace(input.Branch), Port: input.Port}
+	build := Build{Name: strings.TrimSpace(input.Name), Branch: strings.TrimSpace(input.Branch), Publish: input.Publish}
 	matched := urlPattern.FindStringSubmatch(strings.TrimSpace(input.URL))
 	if matched == nil || matched[2] == "." || matched[2] == ".." {
 		return Build{}, errors.New("リポジトリの URL は https://github.com/<持ち主>/<名前> の形にしてください")
@@ -127,10 +146,52 @@ func New(input Input) (Build, error) {
 	if build.Dockerfile, pathError = dockerfilePath(build.Method, input.Dockerfile); pathError != nil {
 		return Build{}, pathError
 	}
-	if build.Port < 0 || build.Port > 65535 {
-		return Build{}, errors.New("ポートは 1〜65535 にしてください")
+	var portError error
+	if build.Ports, portError = ports(input.Ports); portError != nil {
+		return Build{}, portError
+	}
+	if build.Publish {
+		if build.PublicPort() == "" {
+			return Build{}, errors.New("公開するには、種類が http のサービスを 1 つ以上足してください")
+		}
+		build.Alias = strings.TrimSpace(input.Alias)
 	}
 	return build, nil
+}
+
+// PublicPort は、公開するサービスの名前(種類が http の最初のもの。無ければ空)。
+func (build Build) PublicPort() string {
+	for _, port := range build.Ports {
+		if port.Protocol == "http" {
+			return port.Name
+		}
+	}
+	return ""
+}
+
+// ports は、サービスの指定を確かめる(名前と番号の重複は断る)。
+func ports(inputs []Port) ([]Port, error) {
+	if len(inputs) > maxPorts {
+		return nil, errors.New("サービスは 10 個までにしてください")
+	}
+	result := make([]Port, 0, len(inputs))
+	names, numbers := map[string]bool{}, map[string]bool{}
+	for _, port := range inputs {
+		if !portNamePattern.MatchString(port.Name) || port.Port < 1 || port.Port > 65535 {
+			return nil, errors.New("サービスは、英小文字で始まる名前と、1〜65535 のポートで入れてください")
+		}
+		if port.Protocol != "http" && port.Protocol != "tcp" && port.Protocol != "udp" {
+			return nil, errors.New("通信の種類は http、tcp、udp のどれかにしてください")
+		}
+		// 同じ番号でも、udp と、それ以外は分けられる。
+		number := strconv.Itoa(port.Port) + "/" + strconv.FormatBool(port.Protocol == "udp")
+		if names[port.Name] || numbers[number] {
+			return nil, errors.New("サービスの名前とポートは、重ならないようにしてください")
+		}
+		names[port.Name], numbers[number] = true, true
+		result = append(result, port)
+	}
+	return result, nil
 }
 
 // method は、組み立て方を確かめる(省けば Dockerfile)。

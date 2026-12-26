@@ -42,7 +42,8 @@ func TestBuilds_ビルドしてspecを作り認証情報を付けて起動する
 	user := harness.signup("build-owner")
 	projectID := user.newProject("p")
 	base := "/api/v1/projects/" + projectID
-	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "port": 8080})
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web",
+		"ports": []map[string]any{{"name": "http", "port": 8080, "protocol": "http"}}})
 	build, _ := created["build"].(map[string]any)
 	run, _ := created["run"].(map[string]any)
 	buildID := text(build, "id")
@@ -251,5 +252,57 @@ func TestBuilds_Railpackを選ぶと判定のstepが入る(test *testing.T) {
 	}
 	if strings.Join(names, ",") != "fetch,plan,build,push" || steps[2].Spec.Resources.EphemeralStorageMiB != 6144 {
 		test.Fatalf("step が違います: %v %+v", names, steps[2].Spec.Resources)
+	}
+}
+
+// TestBuilds_公開を頼むとできたら起動して公開する は、最初の成功で、ワークロードと公開 URL が 1 回だけできることと、
+// spec から起動するときに、サービスを変えられることを確かめる。
+func TestBuilds_公開を頼むとできたら起動して公開する(test *testing.T) {
+	harness := newHarnessWith(test, "open", buildEnvironment(test))
+	harness.fake.stepOutputs = map[string]string{"push": "sha256:" + strings.Repeat("a", 64) + " " + strings.Repeat("b", 40)}
+	user := harness.signup("publish-owner")
+	base := "/api/v1/projects/" + user.newProject("p")
+	// http のサービスが無ければ、公開は頼めない。
+	user.must(http.StatusBadRequest, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "publish": true})
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web", "publish": true,
+		"ports": []map[string]any{{"name": "web", "port": 3000, "protocol": "http"}, {"name": "metrics", "port": 9100, "protocol": "tcp"}}})
+	run, _ := created["run"].(map[string]any)
+	build, _ := created["build"].(map[string]any)
+	runtimeID := ""
+	for id := range harness.fake.pipelines {
+		runtimeID = id
+	}
+	for range 3 {
+		harness.fake.finishStep(runtimeID, 0)
+	}
+	user.must(http.StatusOK, "GET", base+"/pipelines/"+text(build, "id")+"/runs/"+text(run, "id"), nil)
+	harness.app.Builds.Publish(context.Background())
+	harness.app.Builds.Publish(context.Background())
+
+	listed := items(user.must(http.StatusOK, "GET", base+"/builds", nil))
+	if text(listed[0], "publish_error") != "" {
+		test.Fatalf("公開できていません: %v", listed[0])
+	}
+	if workloads := items(user.must(http.StatusOK, "GET", base+"/workloads", nil)); len(workloads) != 1 || text(workloads[0], "name") != "web" {
+		test.Fatalf("ワークロードは 1 つのはずです: %v", workloads)
+	}
+	if len(harness.fake.routes) != 1 {
+		test.Fatalf("公開 URL は 1 つのはずです: %v", harness.fake.routes)
+	}
+	for _, route := range harness.fake.routes {
+		if route.Port != "web" {
+			test.Fatalf("http のサービスに届けるはずです: %+v", route)
+		}
+	}
+
+	launched := user.must(http.StatusAccepted, "POST", base+"/specs/"+text(listed[0], "spec_id")+"/launch",
+		map[string]any{"name": "other", "cpu": 0.1, "memory_mb": 64, "count": 1, "ports": []map[string]any{{"name": "api", "port": 4000, "protocol": "http"}}})
+	// 起動で指定したサービスが、runtime に送られる。
+	sent := false
+	for _, versions := range harness.fake.specs {
+		sent = sent || (len(versions[0].Ports) == 1 && versions[0].Ports[0] == runtime.Port{Name: "api", Port: 4000, Protocol: "http"})
+	}
+	if !sent {
+		test.Fatalf("サービスが変わっていません: %v", launched)
 	}
 }

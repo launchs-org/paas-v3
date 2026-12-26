@@ -140,7 +140,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	buildStore, planner := platformbuild.Wire(database, images, settings.Registry)
 	pipelines := pipelineservice.NewPipelineService(pipelineservice.Parts{Store: pipelinerepository.NewPipelineRepository(database, clock), Runtime: client, Specs: specs,
 		Projects: projects, Lookup: projectStore, Gate: ledger, Box: box, Builtin: planner, Registry: images}, clock)
-	buildParts := buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Projects: projects, Registry: images, Images: recorder}
+	buildParts := buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Routes: routes, Projects: projects, Registry: images, Images: recorder}
 	builds := buildservice.NewBuildService(buildParts, clock)
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Specs: specs, Jobs: jobs, Volumes: volumes, Routes: routes, Limits: ledger})

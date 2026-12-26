@@ -25,7 +25,7 @@ func TestNew(test *testing.T) {
 		func(input *Input) { input.Context = "../x" },
 		func(input *Input) { input.Context = "/etc" },
 		func(input *Input) { input.Dockerfile = "a/../../x" },
-		func(input *Input) { input.Port = 70000 },
+		func(input *Input) { input.Ports = []Port{{Name: "http", Port: 70000, Protocol: "http"}} },
 	}
 	for index, change := range bad {
 		input := base
@@ -84,5 +84,30 @@ func TestNew_組み立て方(test *testing.T) {
 	unknown.Method = "nix"
 	if _, err := New(unknown); err == nil {
 		test.Fatal("知らない組み立て方が通りました")
+	}
+}
+
+// TestNew_サービスと公開 は、サービスの重複と、公開に http が要ることを確かめる。
+func TestNew_サービスと公開(test *testing.T) {
+	web := Port{Name: "web", Port: 3000, Protocol: "http"}
+	cases := map[string]struct {
+		ports   []Port
+		publish bool
+		ok      bool
+	}{
+		"公開できる":       {[]Port{web}, true, true},
+		"公開しなければ空でよい": {nil, false, true},
+		"httpが無い":     {[]Port{{Name: "db", Port: 5432, Protocol: "tcp"}}, true, false},
+		"名前の重複":       {[]Port{web, {Name: "web", Port: 3001, Protocol: "http"}}, false, false},
+		"ポートの重複":      {[]Port{web, {Name: "api", Port: 3000, Protocol: "tcp"}}, false, false},
+		"udpは同じ番号でよい": {[]Port{web, {Name: "quic", Port: 3000, Protocol: "udp"}}, false, true},
+		"知らない種類":      {[]Port{{Name: "web", Port: 80, Protocol: "grpc"}}, false, false},
+		"名前の形が違う":     {[]Port{{Name: "Web", Port: 80, Protocol: "http"}}, false, false},
+	}
+	for name, testCase := range cases {
+		_, err := New(Input{Name: "web", URL: "https://github.com/octo/web", Ports: testCase.ports, Publish: testCase.publish})
+		if (err == nil) != testCase.ok {
+			test.Errorf("%s: %v", name, err)
+		}
 	}
 }
