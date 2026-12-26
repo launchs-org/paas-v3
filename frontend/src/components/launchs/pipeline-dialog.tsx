@@ -212,7 +212,7 @@ export function PipelineDialog({
                     </Select>
                   </Field>
                 </div>
-                <Field label="コマンド" htmlFor={id + '-command'} className="mt-3">
+                <Field label="コマンド" htmlFor={id + '-command'} className="mt-3" hint="/dev/termination-log に書いた内容(4 KiB まで)は、実行の画面に「出力」として出ます。">
                   <input
                     id={id + '-command'}
                     value={step.command}
