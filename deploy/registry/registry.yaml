@@ -12,11 +12,13 @@ metadata:
   name: registry
   namespace: paas-registry
 data:
+  # どれを消すかは PaaS が決める。zot には、tag の無い manifest を勝手に消させず(deleteUntagged: false)、指されなくなった中身だけを GC させる。
   # 認証は token(JWT)だけ。PaaS の公開鍵の証明書で確かめる。匿名では何もできない。
   config.json: |
     {
       "distSpecVersion": "1.1.1",
-      "storage": {"rootDirectory": "/var/lib/registry", "dedupe": true, "gc": true, "gcDelay": "2h", "gcInterval": "1h"},
+      "storage": {"rootDirectory": "/var/lib/registry", "dedupe": true, "gc": true, "gcDelay": "2h", "gcInterval": "1h",
+        "retention": {"policies": [{"repositories": ["**"], "deleteReferrers": false, "deleteUntagged": false, "keepTags": [{"patterns": [".*"]}]}]}},
       "http": {"address": "0.0.0.0", "port": "5000", "auth": {"bearer": {"realm": "@REALM@", "service": "@SERVICE@", "cert": "/etc/zot/cert.pem"}}},
       "log": {"level": "info"}
     }
