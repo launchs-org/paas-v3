@@ -49,13 +49,17 @@ type row struct {
 	PublishAttemptRunID *string
 	PublishRetryAt      *time.Time
 	CreatedAt           time.Time
+	RebuildVersion      int
+	RebuildCommit       string
+	PinCommit           string
 }
 
 // toModel は、行を登録にする。
 func (record row) toModel() model.Build {
 	build := model.Build{ID: record.PipelineID, ProjectID: record.ProjectID, UserID: record.UserID, Name: record.Name, Repository: record.Repository, Branch: record.Branch,
 		Context: record.Context, Method: record.Method, Dockerfile: record.Dockerfile, Publish: record.Publish, Alias: record.Alias, PublishError: record.PublishError,
-		PublishAttempts: record.PublishAttempts, CreatedAt: record.CreatedAt.UTC()}
+		PublishAttempts: record.PublishAttempts, CreatedAt: record.CreatedAt.UTC(),
+		RebuildVersion: record.RebuildVersion, RebuildCommit: record.RebuildCommit, PinCommit: record.PinCommit}
 	// 列は、この repository が書いた JSON だけが入る。読めなければ、サービスなしとして扱う。
 	_ = json.Unmarshal([]byte(record.Ports), &build.Ports)
 	if record.SpecID != nil {
@@ -75,7 +79,8 @@ func (record row) toModel() model.Build {
 
 // selectBuilds は、登録を読む文の頭。
 const selectBuilds = `SELECT b.pipeline_id, p.project_id, p.user_id, p.name, b.repository, b.branch, b.context, b.method, b.dockerfile, b.ports::text AS ports, b.publish, b.alias, b.spec_id, b.published_run_id,
-	b.publish_error, b.publish_attempts, b.publish_attempt_run_id, b.publish_retry_at, b.created_at FROM builds b JOIN pipelines p ON p.id = b.pipeline_id`
+	b.publish_error, b.publish_attempts, b.publish_attempt_run_id, b.publish_retry_at, b.created_at,
+	b.rebuild_version, b.rebuild_commit, b.pin_commit FROM builds b JOIN pipelines p ON p.id = b.pipeline_id`
 
 // Create は、登録を足す(パイプラインの行は、先に作っておく)。
 func (repo *BuildRepository) Create(ctx context.Context, build model.Build) error {
@@ -161,6 +166,15 @@ func (repo *BuildRepository) Published(ctx context.Context, build model.Build) e
 		build.PublishAttempts, build.PublishAttemptRunID, retryAt, build.ID).Error
 	if execError != nil {
 		return fmt.Errorf("反映の結果を記録できません: %w", execError)
+	}
+	return nil
+}
+
+// SetRebuild は、作り直しの記録を書く(版 0 は、無し)。
+func (repo *BuildRepository) SetRebuild(ctx context.Context, build model.Build) error {
+	statement := "UPDATE builds SET rebuild_version = ?, rebuild_commit = ?, pin_commit = ? WHERE pipeline_id = ?"
+	if execError := repo.database.WithContext(ctx).Exec(statement, build.RebuildVersion, build.RebuildCommit, build.PinCommit, build.ID).Error; execError != nil {
+		return fmt.Errorf("作り直しの記録を書けません: %w", execError)
 	}
 	return nil
 }

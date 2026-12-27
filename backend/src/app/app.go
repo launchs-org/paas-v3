@@ -139,15 +139,23 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 	templateService := templateservice.NewTemplateService(background, registry, templateservice.Parts{Projects: projects, Store: applies, Creator: templateservice.NewCreator(workloads, volumes, routes), Limits: ledger, Box: box})
 
 	jobs := jobservice.NewJobService(jobservice.Parts{Store: jobrepository.NewJobRepository(database, clock), Runtime: client, Specs: specs, Projects: projects, Lookup: projectStore, Gate: ledger, Registry: images}, clock)
-	buildStore, planner := platformbuild.Wire(database, images, settings.Registry)
+	var capacity buildservice.Capacity
+	if cleanup != nil {
+		capacity = cleanup
+	}
+	buildStore, planner := platformbuild.Wire(database, images, settings.Registry, capacity)
 	pipelines := pipelineservice.NewPipelineService(pipelineservice.Parts{Store: pipelinerepository.NewPipelineRepository(database, clock), Runtime: client, Specs: specs,
 		Projects: projects, Lookup: projectStore, Gate: ledger, Box: box, Builtin: planner, Registry: images}, clock)
 	buildParts := buildservice.Parts{Store: buildStore, Pipelines: pipelines, Specs: specs, Routes: routes, Projects: projects, Registry: images, Images: recorder}
+	if cleanup != nil {
+		buildParts.Usage = cleanup
+	}
 	builds := buildservice.NewBuildService(buildParts, clock)
 	github := githubwire.Wire(githubwire.Parts{Database: database, Clock: clock, Box: box, Settings: settings, SessionCookie: authcontroller.CookieName,
 		Projects: projects, Workloads: workloads, Specs: specs, Jobs: jobs, Volumes: volumes, Routes: routes, Limits: ledger})
 
 	admins := adminservice.NewAdminService(adminrepository.NewAdminRepository(database, clock), authService, ledger, clock)
+	admins.SetRegistryCapacity(settings.Registry.CapacityBytes)
 
 	handler := server.New(authcontroller.OriginGuard(settings.PublicOrigin), authController.RequireUser, server.NewDependencyHealth(database, client),
 		authController,
@@ -195,7 +203,8 @@ func newCleanup(settings config.Config, images *registrymodel.Registry, parts cl
 	}
 	cleanup := registryservice.Parts{Store: registryrepository.NewImageRepository(parts.database, parts.clock), Runtime: parts.client, Box: parts.box,
 		Retention: registrymodel.Retention{Keep: settings.Registry.Keep, Grace: settings.Registry.CleanupGrace},
-		Interval:  settings.Registry.CleanupInterval, PushStep: buildmodel.StepPush}
+		Interval:  settings.Registry.CleanupInterval, PushStep: buildmodel.StepPush,
+		Limits: registryservice.Limits{Image: settings.Registry.MaxImageBytes, Project: settings.Registry.ProjectLimitBytes}}
 	if settings.Registry.APIURL != "" {
 		cleanup.Registry = registryclient.NewZot(settings.Registry.APIURL, images)
 	}

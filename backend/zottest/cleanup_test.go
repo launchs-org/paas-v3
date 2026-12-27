@@ -128,7 +128,8 @@ func (fake *world) PendingRequests(context.Context) ([][]byte, error) { return n
 func (fake *world) Repositories(context.Context) (model.Repositories, error) {
 	return model.Repositories{}, nil
 }
-func (fake *world) ActiveTenants(context.Context) ([]string, error) { return nil, nil }
+func (fake *world) VersionsOf(context.Context, string) ([]string, error) { return nil, nil }
+func (fake *world) ActiveTenants(context.Context) ([]string, error)      { return nil, nil }
 func (fake *world) ListTenants(context.Context) ([]runtime.Tenant, error) {
 	return []runtime.Tenant{{ID: "t"}}, nil
 }

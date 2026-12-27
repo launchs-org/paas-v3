@@ -15,6 +15,8 @@ type Image struct {
 	Digest     string
 	// PushedAt は、push した実行が終わった時刻。
 	PushedAt time.Time
+	// SizeBytes は、圧縮後の大きさ(分からなければ 0)。
+	SizeBytes int64
 }
 
 // digestPattern は、参照の中の digest。
@@ -85,15 +87,52 @@ func (retention Retention) Expired(images []Image, refs *References, repositorie
 		if image.Repository != previous {
 			rank, previous = 0, image.Repository
 		}
+		// 使っているものは、残す数に入れない(使っていないものを、新しい順に Keep 個残す)。
+		if refs.Uses(image) {
+			continue
+		}
 		rank++
 		switch {
 		case repositories.Registered[image.Repository] && rank <= retention.Keep:
 		case repositories.Busy[image.Repository]:
 		case now.Sub(image.PushedAt) < retention.Grace:
-		case refs.Uses(image):
 		default:
 			expired = append(expired, image)
 		}
 	}
 	return expired
+}
+
+// overGrace は、容量のために消すときに、push から待つ時間の上限(反映の前のイメージを消さないため)。
+const overGrace = time.Hour
+
+// Budget は、容量の対象(Prefix で始まるリポジトリ)と、その合計の上限。
+type Budget struct {
+	Prefix string
+	Limit  int64
+}
+
+// Evict は、対象の合計が上限を超える分を、使っていない古いものから選ぶ。残す数の決まりは見ない。
+func (retention Retention) Evict(images []Image, refs *References, repositories Repositories, now time.Time, budget Budget) []Image {
+	var total int64
+	var candidates []Image
+	for _, image := range images {
+		if !strings.HasPrefix(image.Repository, budget.Prefix) {
+			continue
+		}
+		total += image.SizeBytes
+		if !refs.Uses(image) && !repositories.Busy[image.Repository] && now.Sub(image.PushedAt) >= min(retention.Grace, overGrace) {
+			candidates = append(candidates, image)
+		}
+	}
+	slices.SortFunc(candidates, func(left Image, right Image) int { return left.PushedAt.Compare(right.PushedAt) })
+	var evicted []Image
+	for _, image := range candidates {
+		if total <= budget.Limit {
+			break
+		}
+		total -= image.SizeBytes
+		evicted = append(evicted, image)
+	}
+	return evicted
 }

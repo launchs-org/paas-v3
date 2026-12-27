@@ -37,3 +37,28 @@ func TestRetention_Expired_残すものを消さない(test *testing.T) {
 		test.Errorf("消すのは %q のはずが %q でした", want, strings.Join(got, " "))
 	}
 }
+
+// TestRetention_Evict は、容量を超えた分だけ、使っていない古いものから、そのプロジェクトのイメージを選ぶことを確かめる。
+func TestRetention_Evict(test *testing.T) {
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	digest := func(letter string) string { return "sha256:" + strings.Repeat(letter, 64) }
+	image := func(repository string, letter string, age time.Duration) Image {
+		return Image{Repository: repository, Digest: digest(letter), PushedAt: now.Add(-age), SizeBytes: 10}
+	}
+	images := []Image{
+		image("p/a", "1", 50*time.Hour), image("p/a", "2", 40*time.Hour), image("p/b", "3", 30*time.Hour), image("p/b", "4", 2*time.Hour),
+		image("p/b", "5", time.Minute), image("q/a", "6", 90*time.Hour),
+	}
+	refs := NewReferences()
+	refs.Add("registry/p/a@" + digest("1"))
+	retention := Retention{Keep: 5, Grace: 24 * time.Hour}
+	evicted := retention.Evict(images, refs, Repositories{}, now, Budget{Prefix: "p/", Limit: 25})
+	var got []string
+	for _, one := range evicted {
+		got = append(got, one.Digest[7:8])
+	}
+	// p の合計は 50。使っている 1 と、push したばかりの 5 は残し、古い順に 25 以下になるまで選ぶ。
+	if strings.Join(got, "") != "234" {
+		test.Errorf("選んだものが違います: %v", got)
+	}
+}

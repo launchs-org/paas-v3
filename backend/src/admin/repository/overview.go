@@ -17,7 +17,8 @@ func (repo *AdminRepository) Overview(ctx context.Context) (OverviewRow, error) 
 		(SELECT count(*) FROM volumes) AS volumes,
 		(SELECT coalesce(sum(size_mb), 0) FROM volumes) AS volume_total_mb,
 		(SELECT count(*) FROM invitations WHERE used_at IS NULL AND revoked_at IS NULL AND expires_at > ?) AS invitations,
-		(SELECT count(*) FROM blocked_ips WHERE expires_at IS NULL OR expires_at > ?) AS blocked_ips`
+		(SELECT count(*) FROM blocked_ips WHERE expires_at IS NULL OR expires_at > ?) AS blocked_ips,
+		(SELECT COALESCE(sum(size_bytes), 0) FROM registry_images WHERE deleted_at IS NULL) AS registry_bytes`
 	var rows []OverviewRow
 	now := repo.clock()
 	if scanError := repo.database.WithContext(ctx).Raw(statement, now, now).Scan(&rows).Error; scanError != nil || len(rows) == 0 {

@@ -25,6 +25,9 @@ type VersionView struct {
 	EnvNames    []string       `json:"env_names"`
 	FilePaths   []string       `json:"file_paths"`
 	CreatedAt   string         `json:"created_at"`
+	// ImageDeleted は、イメージを掃除で消したか。SizeBytes は、圧縮後の大きさ。
+	ImageDeleted bool  `json:"image_deleted"`
+	SizeBytes    int64 `json:"size_bytes"`
 }
 
 // Versions は、spec の版を新しい順に返す。
@@ -43,7 +46,7 @@ func (svc *SpecService) Versions(ctx context.Context, userID string, projectID s
 		if openError != nil {
 			return nil, openError
 		}
-		view := VersionView{Version: version.Version, Image: content.Image, Source: version.Source, Commit: version.CommitSha, FromVersion: version.FromVersion,
+		view := VersionView{ImageDeleted: version.ImageDeleted, SizeBytes: version.SizeBytes, Version: version.Version, Image: content.Image, Source: version.Source, Commit: version.CommitSha, FromVersion: version.FromVersion,
 			Command: append([]string{}, content.Command...), Args: append([]string{}, content.Args...), Ports: append([]runtime.Port{}, content.Ports...),
 			EnvNames: []string{}, FilePaths: []string{}, CreatedAt: version.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00")}
 		for _, env := range content.Env {
@@ -63,7 +66,7 @@ func (svc *SpecService) Restore(ctx context.Context, userID string, projectID st
 	if loadError != nil {
 		return UpdateResult{}, loadError
 	}
-	content, contentError := svc.versionContent(ctx, spec.ID, version)
+	content, contentError := svc.usableContent(ctx, spec.ID, version)
 	if contentError != nil {
 		return UpdateResult{}, contentError
 	}
@@ -133,6 +136,43 @@ func (svc *SpecService) SetAutoUpdate(ctx context.Context, userID string, projec
 	}
 	if saveError := svc.store.SetState(ctx, state); saveError != nil {
 		return apperror.Internal(saveError)
+	}
+	return nil
+}
+
+// Replacement は、版に入れ直すイメージ。
+type Replacement struct {
+	ProjectID string
+	SpecID    string
+	Version   int
+	Image     string
+}
+
+// ReplaceImage は、作り直したイメージを版に入れる。
+func (svc *SpecService) ReplaceImage(ctx context.Context, target Replacement) error {
+	spec, findError := svc.store.Find(ctx, target.ProjectID, target.SpecID)
+	if findError != nil {
+		return convert(findError)
+	}
+	content, contentError := svc.versionContent(ctx, spec.ID, target.Version)
+	if contentError != nil {
+		return contentError
+	}
+	content.Image = target.Image
+	sealed, _, sealError := svc.seal(content)
+	if sealError != nil {
+		return sealError
+	}
+	if replaceError := svc.store.ReplaceImage(ctx, spec.ID, target.Version, repository.NewVersion{Image: target.Image, Ciphertext: sealed}); replaceError != nil {
+		return apperror.Internal(replaceError)
+	}
+	return nil
+}
+
+// MarkBuilt は、ビルドが作った spec の最初の版に、commit を記録する(後で「もう一度ビルド」できるように)。
+func (svc *SpecService) MarkBuilt(ctx context.Context, specID string, commit string) error {
+	if markError := svc.store.MarkBuilt(ctx, specID, 1, commit); markError != nil {
+		return apperror.Internal(markError)
 	}
 	return nil
 }

@@ -30,10 +30,15 @@ type Version struct {
 	CommitSha   string
 	FromVersion int
 	CreatedAt   time.Time
+	// ImageDeleted は、この版のイメージを掃除で消したか。SizeBytes は、圧縮後の大きさ(分からなければ 0)。
+	ImageDeleted bool
+	SizeBytes    int64
 }
 
 // selectVersions は、版を読む文。
-const selectVersions = "SELECT version, image, ciphertext, source, commit_sha, COALESCE(from_version, 0) AS from_version, created_at FROM spec_versions WHERE spec_id = ?"
+const selectVersions = `SELECT version, image, ciphertext, source, commit_sha, COALESCE(from_version, 0) AS from_version, created_at,
+	COALESCE(i.deleted_at IS NOT NULL, false) AS image_deleted, COALESCE(i.size_bytes, 0) AS size_bytes
+	FROM spec_versions v LEFT JOIN registry_images i ON position(i.repository in v.image) > 0 AND position(i.digest in v.image) > 0 WHERE v.spec_id = ?`
 
 // Versions は、spec の版を新しい順に、limit まで返す。
 func (repo *SpecRepository) Versions(ctx context.Context, specID string, limit int) ([]Version, error) {
@@ -109,6 +114,24 @@ func (repo *SpecRepository) SetState(ctx context.Context, state State) error {
 	statement := "UPDATE workloads SET follow = ?, rolling_version = ?, failed_version = ? WHERE id = ?"
 	if execError := repo.database.WithContext(ctx).Exec(statement, state.Follow, state.RollingVersion, state.FailedVersion, state.WorkloadID).Error; execError != nil {
 		return fmt.Errorf("ワークロードの状態を書けません: %w", execError)
+	}
+	return nil
+}
+
+// ReplaceImage は、版のイメージを入れ直す(「もう一度ビルド」だけが使う。他の中身は変えない)。
+func (repo *SpecRepository) ReplaceImage(ctx context.Context, specID string, version int, next NewVersion) error {
+	statement := "UPDATE spec_versions SET image = ?, ciphertext = ? WHERE spec_id = ? AND version = ?"
+	if execError := repo.database.WithContext(ctx).Exec(statement, next.Image, next.Ciphertext, specID, version).Error; execError != nil {
+		return fmt.Errorf("版のイメージを入れ直せません: %w", execError)
+	}
+	return nil
+}
+
+// MarkBuilt は、ビルドが作った版の、きっかけと commit を記録する。
+func (repo *SpecRepository) MarkBuilt(ctx context.Context, specID string, version int, commit string) error {
+	statement := "UPDATE spec_versions SET source = ?, commit_sha = ? WHERE spec_id = ? AND version = ?"
+	if execError := repo.database.WithContext(ctx).Exec(statement, SourceBuild, commit, specID, version).Error; execError != nil {
+		return fmt.Errorf("版の由来を記録できません: %w", execError)
 	}
 	return nil
 }

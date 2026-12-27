@@ -6,7 +6,12 @@ git --version
 git init -q src
 cd src
 git remote add origin "$REPOSITORY_URL"
-git fetch --depth 1 origin "refs/heads/$BRANCH"
+# COMMIT があるのは「もう一度ビルド」のとき。ブランチの先頭ではなく、その commit を取る。
+if [ -n "${COMMIT:-}" ]; then
+  git fetch --depth 1 origin "$COMMIT"
+else
+  git fetch --depth 1 origin "refs/heads/$BRANCH"
+fi
 echo "== 取り出します"
 git checkout -q FETCH_HEAD
 git rev-parse HEAD > ../commit

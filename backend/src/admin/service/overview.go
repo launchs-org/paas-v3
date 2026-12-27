@@ -26,6 +26,9 @@ type OverviewView struct {
 	// ActiveInvitations は、有効な招待の数。BlockedIPs は、今のブロックの数。
 	ActiveInvitations int `json:"active_invitations"`
 	BlockedIPs        int `json:"blocked_ips"`
+	// RegistryUsedBytes は、残っているイメージの合計。RegistryCapacityBytes は、レジストリのディスクの大きさ。
+	RegistryUsedBytes     int64 `json:"registry_used_bytes"`
+	RegistryCapacityBytes int64 `json:"registry_capacity_bytes"`
 }
 
 // Overview は、全体の概要を返す。
@@ -43,7 +46,8 @@ func (svc *AdminService) Overview(ctx context.Context) (OverviewView, error) {
 		return OverviewView{}, convert(runsError)
 	}
 	view := OverviewView{Users: row.Users, ActiveUsers: row.ActiveUsers, BannedUsers: row.BannedUsers, Admins: row.Admins, Projects: map[string]int{}, Workloads: row.Workloads,
-		Volumes: row.Volumes, VolumeTotalMB: row.VolumeTotalMB, JobRuns24h: map[string]int{}, ActiveInvitations: row.Invitations, BlockedIPs: row.BlockedIPs}
+		Volumes: row.Volumes, VolumeTotalMB: row.VolumeTotalMB, JobRuns24h: map[string]int{}, ActiveInvitations: row.Invitations, BlockedIPs: row.BlockedIPs,
+		RegistryUsedBytes: row.RegistryBytes, RegistryCapacityBytes: svc.registryCapacity}
 	for _, count := range projects {
 		view.Projects[count.State] = count.Count
 	}

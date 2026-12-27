@@ -35,6 +35,10 @@ type Registry struct {
 	Keep            int
 	CleanupGrace    time.Duration
 	CleanupInterval time.Duration
+	// MaxImageBytes は 1 つのイメージ(圧縮後)、ProjectLimitBytes はプロジェクトの合計の上限。CapacityBytes は、レジストリのディスクの大きさ。
+	MaxImageBytes     int64
+	ProjectLimitBytes int64
+	CapacityBytes     int64
 	// CPUMillis と MemoryMB は、build の step の大きさ。TimeoutSeconds は、ビルド全体の制限時間。
 	CPUMillis      int
 	MemoryMB       int
@@ -96,6 +100,10 @@ func loadCleanup(settings *Registry, apiURL string, number func(string, int) int
 	}
 	settings.APIURL = apiURL
 	settings.Keep = number("REGISTRY_KEEP", 5)
+	const mebibyte = 1 << 20
+	settings.MaxImageBytes = int64(number("REGISTRY_IMAGE_LIMIT_MB", 500)) * mebibyte
+	settings.ProjectLimitBytes = int64(number("REGISTRY_PROJECT_LIMIT_MB", 5120)) * mebibyte
+	settings.CapacityBytes = int64(number("REGISTRY_CAPACITY_MB", 30720)) * mebibyte
 	settings.CleanupGrace = time.Duration(number("REGISTRY_CLEANUP_GRACE_SECONDS", 86400)) * time.Second
 	settings.CleanupInterval = time.Duration(number("REGISTRY_CLEANUP_INTERVAL_SECONDS", 3600)) * time.Second
 }

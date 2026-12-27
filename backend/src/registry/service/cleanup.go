@@ -31,6 +31,7 @@ type Store interface {
 	PendingRequests(ctx context.Context) ([][]byte, error)
 	Repositories(ctx context.Context) (model.Repositories, error)
 	ActiveTenants(ctx context.Context) ([]string, error)
+	VersionsOf(ctx context.Context, projectID string) ([]string, error)
 }
 
 // Runtime は、runtime の読み取り(runtime のクライアントが満たす)。
@@ -61,6 +62,15 @@ type Parts struct {
 	Retention model.Retention
 	Interval  time.Duration
 	PushStep  string
+	// Limits は、大きさの上限。
+	Limits Limits
+}
+
+// Limits は、イメージの大きさの上限(圧縮後)。
+type Limits struct {
+	// Image は 1 つ、Project はプロジェクトの合計。
+	Image   int64
+	Project int64
 }
 
 // CleanupService は、イメージの記録と掃除を持つ。
@@ -115,11 +125,24 @@ func (svc *CleanupService) Clean(ctx context.Context) (int, error) {
 	if planError != nil {
 		return 0, fmt.Errorf("使われているものを調べられないので、何も消しません: %w", planError)
 	}
+	return svc.remove(ctx, expired, svc.retained)
+}
+
+// selector は、記録と参照から、消すイメージを選ぶ。
+type selector func([]model.Image, *model.References, model.Repositories) []model.Image
+
+// retained は、決まりの期限を過ぎたものを選ぶ。
+func (svc *CleanupService) retained(images []model.Image, refs *model.References, repositories model.Repositories) []model.Image {
+	return svc.parts.Retention.Expired(images, refs, repositories, svc.clock())
+}
+
+// remove は、選んだイメージを、消す直前に確かめ直しながら消す。
+func (svc *CleanupService) remove(ctx context.Context, expired []model.Image, choose selector) (int, error) {
 	deleted := 0
 	var failures []error
 	for _, image := range expired {
 		// 一覧を作った後に、参照や同じ digest の push が始まりうるので、消す直前に確かめ直す。
-		still, confirmError := svc.confirm(ctx, image)
+		still, confirmError := svc.confirm(ctx, image, choose)
 		if confirmError != nil {
 			failures = append(failures, fmt.Errorf("消す直前の確認ができないので、残りは消しません: %w", confirmError))
 			break
@@ -142,21 +165,21 @@ func (svc *CleanupService) Clean(ctx context.Context) (int, error) {
 // expired は、消してよいイメージを決める。
 // 読む順番に意味がある: 始まる前の実行の内容は runtime に作った後で DB から消えるので、DB を先に、runtime を後に読む。
 func (svc *CleanupService) expired(ctx context.Context) ([]model.Image, error) {
-	return svc.decide(ctx, svc.addRunning)
+	return svc.decide(ctx, svc.addRunning, svc.retained)
 }
 
 // confirm は、image を今も消してよいかを返す。
 // まず全部を読み直し、runtime を読んでいる間に変わりうる DB の内容(push の時刻、ビルドの実行中、spec、始まる前の実行)を、
 // 最後にもう一度読む。どれかで外れるか、push の時刻が変わっていれば、消さない。
-func (svc *CleanupService) confirm(ctx context.Context, image model.Image) (bool, error) {
+func (svc *CleanupService) confirm(ctx context.Context, image model.Image, choose selector) (bool, error) {
 	same := func(other model.Image) bool {
 		return other.Repository == image.Repository && other.Digest == image.Digest && other.PushedAt.Equal(image.PushedAt)
 	}
-	full, fullError := svc.expired(ctx)
+	full, fullError := svc.decide(ctx, svc.addRunning, choose)
 	if fullError != nil || !slices.ContainsFunc(full, same) {
 		return false, fullError
 	}
-	latest, latestError := svc.decide(ctx, nil)
+	latest, latestError := svc.decide(ctx, nil, choose)
 	if latestError != nil {
 		return false, latestError
 	}
@@ -164,7 +187,7 @@ func (svc *CleanupService) confirm(ctx context.Context, image model.Image) (bool
 }
 
 // decide は、記録して読み直した内容から、消してよいイメージを決める。running は runtime の参照を足す(nil なら DB だけを読む)。
-func (svc *CleanupService) decide(ctx context.Context, running func(context.Context, *model.References) error) ([]model.Image, error) {
+func (svc *CleanupService) decide(ctx context.Context, running func(context.Context, *model.References) error, choose selector) ([]model.Image, error) {
 	if recordError := svc.Record(ctx); recordError != nil {
 		return nil, recordError
 	}
@@ -190,7 +213,7 @@ func (svc *CleanupService) decide(ctx context.Context, running func(context.Cont
 			return nil, runtimeError
 		}
 	}
-	return svc.parts.Retention.Expired(images, refs, repositories, svc.clock()), nil
+	return choose(images, refs, repositories), nil
 }
 
 // addPending は、runtime に作る前の実行が指すイメージを足す。開けないものがあれば、指すものが分からないのでエラー。

@@ -79,6 +79,10 @@ type Build struct {
 	PublishAttemptRunID string
 	PublishRetryAt      time.Time
 	CreatedAt           time.Time
+	// RebuildVersion と RebuildCommit は、作り直している spec の版と commit(0 は無し)。PinCommit は、始める実行が取る commit。
+	RebuildVersion int
+	RebuildCommit  string
+	PinCommit      string
 }
 
 // 反映のやり直しの決まり。
@@ -271,8 +275,8 @@ func relativePath(value string, fallback string) (string, error) {
 	return cleaned, nil
 }
 
-// outputPattern は、push の step の output の形(digest と commit)。
-var outputPattern = regexp.MustCompile(`^(sha256:[0-9a-f]{64}) [0-9a-f]{40}\s*$`)
+// outputPattern は、push の step の output の形(digest、commit、大きさ)。大きさは、前の版の script には無い。
+var outputPattern = regexp.MustCompile(`^(sha256:[0-9a-f]{64}) [0-9a-f]{40}( [0-9]+)?\s*$`)
 
 // Digest は、push の step の output から digest を取り出す。利用者のコードが触れる領域を通るので、形を確かめる。
 func Digest(output string) (string, bool) {
@@ -285,7 +289,7 @@ func Digest(output string) (string, bool) {
 
 // Commit は、push の step の output から commit を取り出す(形が違えば空)。
 func Commit(output string) string {
-	if fields := strings.Fields(output); outputPattern.MatchString(output) && len(fields) == 2 {
+	if fields := strings.Fields(output); outputPattern.MatchString(output) {
 		return fields[1]
 	}
 	return ""

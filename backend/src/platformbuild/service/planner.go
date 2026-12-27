@@ -4,6 +4,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"time"
 
 	pipelinemodel "github.com/launchs-org/paas-v3/src/pipeline/model"
@@ -45,6 +46,9 @@ type Settings struct {
 	MemoryMB       int
 	TimeoutSeconds int
 	Insecure       bool
+	// MaxImageBytes は、1 つのイメージの上限(圧縮後)。Capacity は、プロジェクトの空きの確認(nil なら確かめない)。
+	MaxImageBytes int64
+	Capacity      Capacity
 }
 
 // Planner は、ビルドの実行の内容を組み立てる(pipeline の service が使う)。
@@ -53,6 +57,11 @@ type Planner struct {
 	store    BuildStore
 	registry *registrymodel.Registry
 	settings Settings
+}
+
+// Capacity は、ビルドを始める前の、イメージの置き場所の空きの確認(registry の service が満たす)。
+type Capacity interface {
+	Reserve(ctx context.Context, projectID string) error
 }
 
 // NewPlanner は、組み立ての部品を作る。registry が nil なら、ビルドは使えない。
@@ -68,6 +77,11 @@ func (planner *Planner) Plan(ctx context.Context, pipeline pipelinemodel.Pipelin
 	build, findError := planner.store.Find(ctx, pipeline.ID)
 	if findError != nil {
 		return pipelineservice.Plan{}, convert(findError)
+	}
+	if planner.settings.Capacity != nil {
+		if reserveError := planner.settings.Capacity.Reserve(ctx, build.ProjectID); reserveError != nil {
+			return pipelineservice.Plan{}, reserveError
+		}
 	}
 	repository := registrymodel.Repository(build.ProjectID, build.ID)
 	lifetime := time.Duration(planner.settings.TimeoutSeconds)*time.Second + tokenMargin
@@ -85,11 +99,11 @@ func (planner *Planner) Plan(ctx context.Context, pipeline pipelinemodel.Pipelin
 		craneFlags = "--insecure"
 	}
 	fetch := planner.step(planner.settings.FetchImage, []string{"sh", "-c", builder.Fetch}, lightCPUMillis, lightMemoryMB)
-	fetch.Env = []runtime.EnvVarInput{{Name: "REPOSITORY_URL", Value: build.CloneURL()}, {Name: "BRANCH", Value: build.Branch}}
+	fetch.Env = []runtime.EnvVarInput{{Name: "REPOSITORY_URL", Value: build.CloneURL()}, {Name: "BRANCH", Value: build.Branch}, {Name: "COMMIT", Value: build.PinCommit}}
 	compile, middle, label := planner.compile(build)
 	push := planner.step(planner.settings.PushImage, []string{"/busybox/sh", "-c", builder.Push}, lightCPUMillis, lightMemoryMB)
 	push.Env = []runtime.EnvVarInput{{Name: "IMAGE", Value: planner.registry.PushHost + "/" + repository}, {Name: "CRANE_FLAGS", Value: craneFlags},
-		{Name: "DOCKER_CONFIG", Value: dockerConfigDir}}
+		{Name: "DOCKER_CONFIG", Value: dockerConfigDir}, {Name: "MAX_IMAGE_BYTES", Value: strconv.FormatInt(planner.settings.MaxImageBytes, 10)}}
 	push.Files = []runtime.FileInput{{Path: dockerConfigDir + "/config.json", Content: string(dockerConfig), Secret: true}}
 
 	source := build.Repository + "@" + build.Branch

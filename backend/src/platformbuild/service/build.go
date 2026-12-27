@@ -25,6 +25,7 @@ import (
 
 // BuildStore は、登録の保存先(repository が満たす)。
 type BuildStore interface {
+	SetRebuild(ctx context.Context, build model.Build) error
 	Create(ctx context.Context, build model.Build) error
 	Find(ctx context.Context, pipelineID string) (model.Build, error)
 	List(ctx context.Context, projectID string) ([]model.Build, error)
@@ -42,6 +43,9 @@ type Pipelines interface {
 
 // Specs は、結果を反映する spec の手順(spec の service が満たす)。
 type Specs interface {
+	Versions(ctx context.Context, userID string, projectID string, specID string) ([]specservice.VersionView, error)
+	ReplaceImage(ctx context.Context, target specservice.Replacement) error
+	MarkBuilt(ctx context.Context, specID string, commit string) error
 	Create(ctx context.Context, userID string, projectID string, name string, content runtime.SpecInput) (specservice.View, error)
 	List(ctx context.Context, userID string, projectID string) ([]specservice.View, error)
 	PushImage(ctx context.Context, userID string, projectID string, specID string, pushed specmodel.Pushed) error
@@ -74,6 +78,8 @@ type Parts struct {
 	Projects  ProjectGuard
 	// Images は、登録を消す前に、push したイメージを記録する(レジストリが無ければ nil)。
 	Images ImageRecorder
+	// Usage は、イメージの使用量(レジストリが無ければ nil)。
+	Usage UsageReader
 	// Registry は、レジストリ。nil なら、この機能は使えない。
 	Registry *registrymodel.Registry
 }
@@ -268,6 +274,11 @@ func (svc *BuildService) publish(ctx context.Context, build model.Build, runID s
 	}
 	repositoryName := registrymodel.Repository(build.ProjectID, build.ID)
 	image := svc.parts.Registry.PullImage(repositoryName, digest)
+	if rebuilt, rebuildError := svc.finishRebuild(ctx, build, image, model.Commit(output)); rebuildError != nil {
+		return rebuildError
+	} else if rebuilt {
+		return svc.parts.Store.Published(ctx, build)
+	}
 	if build.SpecID != "" {
 		// spec を使うワークロードも、新しいイメージに入れ替わる。
 		if pushError := svc.parts.Specs.PushImage(ctx, build.UserID, build.ProjectID, build.SpecID, specmodel.Pushed{Image: image, Commit: model.Commit(output)}); pushError != nil {
@@ -288,6 +299,9 @@ func (svc *BuildService) publish(ctx context.Context, build model.Build, runID s
 	switch {
 	case createError == nil:
 		build.SpecID = view.ID
+		if markError := svc.parts.Specs.MarkBuilt(ctx, view.ID, model.Commit(output)); markError != nil {
+			slog.WarnContext(ctx, "版の commit を記録できませんでした", "build_id", build.ID, "error", markError.Error())
+		}
 		svc.expose(ctx, &build)
 	case errors.As(createError, &apiError) && apiError.Code == "name_taken":
 		existing, adoptError := svc.adopt(ctx, build, repositoryName)

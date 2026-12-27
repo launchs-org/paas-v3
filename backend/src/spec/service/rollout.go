@@ -29,9 +29,21 @@ func (svc *SpecService) versionContent(ctx context.Context, specID string, versi
 	return svc.open(repository.Spec{Ciphertext: stored.Ciphertext})
 }
 
+// usableContent は、起動に使う版の中身を返す。イメージを消した版は断る。
+func (svc *SpecService) usableContent(ctx context.Context, specID string, version int) (runtime.SpecInput, error) {
+	stored, findError := svc.store.FindVersion(ctx, specID, version)
+	if findError != nil {
+		return runtime.SpecInput{}, convert(findError)
+	}
+	if stored.ImageDeleted {
+		return runtime.SpecInput{}, apperror.Conflict("image_deleted", "この版のイメージは削除されています。版の一覧から、もう一度ビルドしてください")
+	}
+	return svc.open(repository.Spec{Ciphertext: stored.Ciphertext})
+}
+
 // replace は、ワークロードを版の内容にして(上書きは残す)、結び付けを記録する。
 func (svc *SpecService) replace(ctx context.Context, next rollout, workloadID string) (workloadservice.View, error) {
-	wanted, wantedError := svc.versionContent(ctx, next.specID, next.version)
+	wanted, wantedError := svc.usableContent(ctx, next.specID, next.version)
 	if wantedError != nil {
 		return workloadservice.View{}, wantedError
 	}

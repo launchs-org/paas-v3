@@ -33,6 +33,8 @@ type Store interface {
 	State(ctx context.Context, projectID string, workloadID string) (repository.State, error)
 	Unsettled(ctx context.Context) ([]repository.State, error)
 	SetState(ctx context.Context, state repository.State) error
+	ReplaceImage(ctx context.Context, specID string, version int, next repository.NewVersion) error
+	MarkBuilt(ctx context.Context, specID string, version int, commit string) error
 	Users(ctx context.Context, projectID string) ([]repository.User, error)
 	Delete(ctx context.Context, specID string) error
 	Link(ctx context.Context, workloadID string, specID string, specVersion int, runtimeVersion int) error

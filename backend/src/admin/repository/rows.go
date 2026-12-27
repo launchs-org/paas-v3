@@ -123,6 +123,7 @@ type OverviewRow struct {
 	VolumeTotalMB int
 	Invitations   int
 	BlockedIPs    int
+	RegistryBytes int64
 }
 
 // StateCount は、状態ごとの数。

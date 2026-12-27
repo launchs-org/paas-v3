@@ -59,6 +59,7 @@ func (world *fakeWorld) PendingRequests(context.Context) ([][]byte, error) {
 func (world *fakeWorld) Repositories(context.Context) (model.Repositories, error) {
 	return model.Repositories{Busy: map[string]bool{"p/b": world.busy}}, world.check("repositories")
 }
+func (world *fakeWorld) VersionsOf(context.Context, string) ([]string, error) { return nil, nil }
 func (world *fakeWorld) ActiveTenants(context.Context) ([]string, error) {
 	return world.active, world.check("active")
 }

@@ -389,3 +389,59 @@ func TestBuilds_公開を頼むとできたら起動して公開する(test *tes
 		test.Fatalf("サービスが変わっていません: %v", launched)
 	}
 }
+
+// TestBuilds_消えたイメージはもう一度ビルドで同じ版に入る は、大きさの記録、削除した版の適用の拒否、同じ commit での作り直し、容量の上限を確かめる。
+func TestBuilds_消えたイメージはもう一度ビルドで同じ版に入る(test *testing.T) {
+	environment := buildEnvironment(test)
+	environment["REGISTRY_PROJECT_LIMIT_MB"] = "1000"
+	harness := newHarnessWith(test, "open", environment)
+	first, commit := "sha256:"+strings.Repeat("a", 64), strings.Repeat("b", 40)
+	harness.fake.stepOutputs = map[string]string{"push": first + " " + commit + " 104857600"}
+	user := harness.signup("rebuild-owner")
+	base := "/api/v1/projects/" + user.newProject("p")
+	created := user.must(http.StatusCreated, "POST", base+"/builds", map[string]any{"name": "web", "url": "https://github.com/octo/web"})
+	buildID := text(created["build"].(map[string]any), "id")
+	finishRunning(harness, user, base, buildID, text(created["run"].(map[string]any), "id"))
+	specPath := base + "/specs/" + text(items(user.must(http.StatusOK, "GET", base+"/builds", nil))[0], "spec_id")
+	workload := user.must(http.StatusAccepted, "POST", specPath+"/launch", map[string]any{"name": "web-1"})
+
+	harness.fake.stepOutputs = map[string]string{"push": "sha256:" + strings.Repeat("c", 64) + " " + strings.Repeat("d", 40) + " 104857600"}
+	run := user.must(http.StatusAccepted, "POST", base+"/pipelines/"+buildID+"/runs", nil)
+	finishRunning(harness, user, base, buildID, text(run, "id"))
+	if usage := user.must(http.StatusOK, "GET", base+"/image-usage", nil); usage["used_bytes"] != float64(209715200) {
+		test.Fatalf("使用量が違います: %v", usage)
+	}
+	harness.exec("UPDATE registry_images SET deleted_at = now() WHERE digest = '" + first + "'")
+	user.must(http.StatusConflict, "POST", specPath+"/apply", map[string]any{"workload_id": text(workload, "id"), "version": 1})
+
+	rebuilt := "sha256:" + strings.Repeat("e", 64)
+	harness.fake.stepOutputs = map[string]string{"push": rebuilt + " " + commit + " 104857600"}
+	user.must(http.StatusAccepted, "POST", specPath+"/versions/1/rebuild", nil)
+	sent := harness.fake.pipelineRequests[len(harness.fake.pipelineRequests)-1]
+	if encoded, _ := json.Marshal(sent.Steps[0].Spec.Env); !strings.Contains(string(encoded), commit) {
+		test.Fatalf("同じ commit を取っていません: %s", encoded)
+	}
+	runs := items(user.must(http.StatusOK, "GET", base+"/pipelines/"+buildID+"/runs", nil))
+	finishRunning(harness, user, base, buildID, text(runs[0], "id"))
+	versions := items(user.must(http.StatusOK, "GET", specPath+"/versions", nil))
+	if len(versions) != 2 || !strings.HasSuffix(text(versions[1], "image"), rebuilt) || versions[1]["image_deleted"] != false {
+		test.Fatalf("同じ版に入っていません: %v", versions)
+	}
+
+	// 上限に近いと、使っているものしか無いので、ビルドを断る。
+	harness.exec("UPDATE registry_images SET size_bytes = 900000000")
+	user.must(http.StatusConflict, "POST", base+"/pipelines/"+buildID+"/runs", nil)
+}
+
+// finishRunning は、動いているビルドの step を成功で終わらせて、spec に反映する。
+func finishRunning(harness *harness, user *client, base string, buildID string, runID string) {
+	for _, pipeline := range harness.fake.livePipelines() {
+		if pipeline.Status == "running" {
+			for range 3 {
+				harness.fake.finishStep(pipeline.ID, 0)
+			}
+		}
+	}
+	user.must(http.StatusOK, "GET", base+"/pipelines/"+buildID+"/runs/"+runID, nil)
+	harness.app.Builds.Publish(context.Background())
+}

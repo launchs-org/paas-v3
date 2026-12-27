@@ -76,12 +76,17 @@ type AdminService struct {
 	quotas QuotaReader
 	// clock は、今の時刻。
 	clock func() time.Time
+	// registryCapacity は、レジストリのディスクの大きさ(分からなければ 0)。
+	registryCapacity int64
 }
 
 // NewAdminService は、サービスを作る。
 func NewAdminService(store AdminStore, credentials CredentialMaker, quotas QuotaReader, clock func() time.Time) *AdminService {
 	return &AdminService{store: store, credentials: credentials, quotas: quotas, clock: clock}
 }
+
+// SetRegistryCapacity は、概要に出すレジストリのディスクの大きさを決める(組み立てのときに 1 回だけ呼ぶ)。
+func (svc *AdminService) SetRegistryCapacity(bytes int64) { svc.registryCapacity = bytes }
 
 // convert は、保存先のエラーを、利用者に返すエラーにする。
 func convert(err error) error {

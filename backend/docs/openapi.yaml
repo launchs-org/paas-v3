@@ -2924,6 +2924,25 @@ paths:
       responses:
         "204": {description: "切り替えた"}
         "404": {description: "対象が無い"}
+  "/api/v1/projects/{project_id}/image-usage":
+    get:
+      summary: "プロジェクトのイメージの使用量(圧縮後)"
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "使用量", content: {application/json: {schema: {type: object, properties: {used_bytes: {type: integer}, limit_bytes: {type: integer}, image_limit_bytes: {type: integer}}}}}}
+        "404": {description: "対象が無い"}
+  "/api/v1/projects/{project_id}/specs/{spec_id}/versions/{version}/rebuild":
+    post:
+      summary: "消えたイメージを、同じ commit からもう一度ビルドする(版は増えない)"
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: spec_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: version, in: path, required: true, schema: {type: integer}}
+      responses:
+        "202": {description: "ビルドを始めた"}
+        "404": {description: "対象が無い"}
+        "409": {description: "cannot_rebuild、pipeline_running、image_quota_exceeded"}
   "/api/v1/projects/{project_id}/specs/{spec_id}/values":
     get:
       summary: "環境変数と設定ファイルを、値つきで返す(Cache-Control: no-store)"
@@ -7740,6 +7759,8 @@ components:
         env_names: {type: array, items: {type: string}}
         file_paths: {type: array, items: {type: string}}
         created_at: {type: string, format: date-time}
+        image_deleted: {type: boolean, description: "イメージを掃除で消した"}
+        size_bytes: {type: integer}
     WorkloadSpecState:
       type: object
       properties:
@@ -9866,6 +9887,8 @@ components:
           type: "integer"
         blocked_ips:
           type: "integer"
+        registry_used_bytes: {type: integer}
+        registry_capacity_bytes: {type: integer}
       required:
         - "users"
         - "active_users"
