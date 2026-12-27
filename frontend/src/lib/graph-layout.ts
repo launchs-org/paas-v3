@@ -6,7 +6,8 @@ import type { Route, Service, Volume, Workload } from '@/api/types'
  * 構成図の並べ方。
  * 列は インターネット → 公開 URL → サービス → ワークロード → ボリューム の 5 つ。
  * つながっている相手の位置の平均(重心)の順に並べ替えることで、線の交差を減らす。
- * ジョブと実行中のパイプラインは他の部品と線でつながらないので、列の下に離した別のエリアへ置く。
+ * ボリュームを使うジョブは、ワークロードの列に置いてボリュームと線でつなぐ。
+ * ほかのジョブと実行中のパイプライン(step を左から右へ並べる)は、列の下のエリアへ置く。
  */
 
 export interface Rect {
@@ -16,7 +17,7 @@ export interface Rect {
   h: number
 }
 
-export type EdgeKind = 'internet' | 'route' | 'mount' | 'service' | 'egress'
+export type EdgeKind = 'internet' | 'route' | 'mount' | 'service' | 'egress' | 'step'
 
 export interface GraphEdge {
   id: string
@@ -57,6 +58,7 @@ export interface JobNode {
 
 export interface PipelineNode {
   pipeline: RunningPipeline
+  stepIndex: number
   rect: Rect
 }
 
@@ -99,12 +101,16 @@ const JOBS_PAD = 16
 const JOBS_HEADER = 42
 const JOB_GAP_X = 16
 const JOB_GAP_Y = 14
+/* step の間は、矢印が見える幅を空ける */
+const STEP_GAP = 44
 
 export const nodeKey = {
   route: (name: string) => `route:${name}`,
   workload: (id: string) => `wl:${id}`,
   service: (name: string) => `svc:${name}`,
   volume: (id: string) => `vol:${id}`,
+  job: (id: string) => `job:${id}`,
+  step: (runId: string, index: number) => `step:${runId}:${index}`,
 }
 
 function average(values: number[]): number {
@@ -232,6 +238,20 @@ export function buildGraph(
   }))
   const workloadCenter = new Map(workloadNodes.map((node) => [node.workload.id, node.rect.y + node.rect.h / 2]))
 
+  /* ボリュームを使うジョブ(ボリュームは名前で指定されている)は、ワークロードの下に置く */
+  const volumeByName = new Map(volumes.map((volume) => [volume.name, volume]))
+  const usesVolume = (job: JobDef) => Object.values(job.volumes).some((name) => volumeByName.has(name))
+  let jobTop = workloadNodes.length > 0 ? Math.max(...workloadNodes.map((node) => node.rect.y + node.rect.h)) + ROW_GAP_WORKLOAD : 0
+  const attachedJobs: JobNode[] = jobs.filter(usesVolume).map((job) => {
+    const rect = { x: workloadX, y: jobTop, w: SIZES.workload.w, h: SIZES.job.h }
+    jobTop += SIZES.job.h + ROW_GAP_WORKLOAD
+    return { job, rect }
+  })
+  const jobCenter = (volumeName: string): number | undefined => {
+    const node = attachedJobs.find((item) => Object.values(item.job.volumes).includes(volumeName))
+    return node ? node.rect.y + node.rect.h / 2 : undefined
+  }
+
   /* ルートは、つながっているワークロードの真ん中の高さに置く。重なるときは下へずらす */
   const routeTargets = routeOrder
     .map((route) => {
@@ -296,7 +316,7 @@ export function buildGraph(
         .map((mount) => finalWorkloadIndex.get(mount.workload_id))
         .filter((value): value is number => typeof value === 'number')
       const firstWorkload = rows.length > 0 ? workloadOrder[Math.min(...rows)] : null
-      const center = firstWorkload ? workloadCenter.get(firstWorkload.id) : undefined
+      const center = firstWorkload ? workloadCenter.get(firstWorkload.id) : jobCenter(volume.name)
       return { volume, center: center ?? Number.POSITIVE_INFINITY }
     })
     .sort((first, second) => first.center - second.center)
@@ -411,7 +431,23 @@ export function buildGraph(
     })
   }
 
+  attachedJobs.forEach((node) => {
+    Object.entries(node.job.volumes).forEach(([path, name]) => {
+      const volume = volumeByName.get(name)
+      if (!volume) return
+      edges.push({
+        id: `mount-${node.job.id}-${volume.id}-${path}`,
+        from: nodeKey.job(node.job.id),
+        to: nodeKey.volume(volume.id),
+        kind: 'mount',
+        label: path,
+        flow: node.job.last_run?.state === 'running',
+      })
+    })
+  })
+
   const rects: Record<string, Rect> = {}
+  attachedJobs.forEach((node) => (rects[nodeKey.job(node.job.id)] = node.rect))
   if (internet) rects.internet = internet
   if (egress) rects.egress = egress
   routeNodes.forEach((node) => (rects[nodeKey.route(node.route.name)] = node.rect))
@@ -419,39 +455,58 @@ export function buildGraph(
   workloadNodes.forEach((node) => (rects[nodeKey.workload(node.workload.id)] = node.rect))
   volumeNodes.forEach((node) => (rects[nodeKey.volume(node.volume.id)] = node.rect))
 
-  /* 列の下に、実行中のパイプラインとジョブをまとめた別のエリアを作る(上に部品が無くても出す) */
+  /* 列の下に、実行中のパイプラインと、残りのジョブのエリアを作る(上に部品が無くても出す) */
   const mainRects = Object.values(rects)
   let jobsArea: Rect | null = null
-  const jobNodes: JobNode[] = []
+  const looseJobs = jobs.filter((job) => !usesVolume(job))
+  const jobNodes: JobNode[] = [...attachedJobs]
   const pipelineNodes: PipelineNode[] = []
-  const count = pipelines.length + jobs.length
-  if (count > 0) {
+  if (pipelines.length + looseJobs.length > 0) {
     const mainWidth = Math.max(0, ...mainRects.map((rect) => rect.x + rect.w))
     const mainBottom = mainRects.length > 0 ? Math.max(...mainRects.map((rect) => rect.y + rect.h)) : -JOBS_GAP
-    const minAreaWidth = SIZES.job.w * Math.min(count, 3) + JOB_GAP_X * (Math.min(count, 3) - 1) + JOBS_PAD * 2
-    const areaWidth = Math.max(mainWidth, minAreaWidth)
-    const perRow = Math.max(1, Math.floor((areaWidth - JOBS_PAD * 2 + JOB_GAP_X) / (SIZES.job.w + JOB_GAP_X)))
-    const rowCount = Math.ceil(count / perRow)
+    const rowWidth = (count: number, gap: number) => SIZES.job.w * count + gap * Math.max(0, count - 1) + JOBS_PAD * 2
+    const areaWidth = Math.max(
+      mainWidth,
+      rowWidth(Math.min(looseJobs.length, 3), JOB_GAP_X),
+      ...pipelines.map((item) => rowWidth(item.run.steps.length, STEP_GAP)),
+    )
     const areaY = mainBottom + JOBS_GAP
-    jobsArea = {
-      x: 0,
-      y: areaY,
-      w: areaWidth,
-      h: JOBS_HEADER + rowCount * SIZES.job.h + Math.max(0, rowCount - 1) * JOB_GAP_Y + JOBS_PAD,
-    }
-    const cell = (index: number): Rect => ({
-      x: JOBS_PAD + (index % perRow) * (SIZES.job.w + JOB_GAP_X),
-      y: areaY + JOBS_HEADER + Math.floor(index / perRow) * (SIZES.job.h + JOB_GAP_Y),
-      w: SIZES.job.w,
-      h: SIZES.job.h,
+    let rowY = areaY + JOBS_HEADER
+    // パイプラインは 1 本を 1 行にして、step を実行の順に左から右へ並べる。
+    pipelines.forEach((pipeline) => {
+      pipeline.run.steps.forEach((step, stepIndex) => {
+        const rect = { x: JOBS_PAD + stepIndex * (SIZES.job.w + STEP_GAP), y: rowY, w: SIZES.job.w, h: SIZES.job.h }
+        pipelineNodes.push({ pipeline, stepIndex, rect })
+        rects[nodeKey.step(pipeline.run.id, stepIndex)] = rect
+        if (stepIndex > 0) {
+          edges.push({
+            id: `step-${pipeline.run.id}-${stepIndex}`,
+            from: nodeKey.step(pipeline.run.id, stepIndex - 1),
+            to: nodeKey.step(pipeline.run.id, stepIndex),
+            kind: 'step',
+            label: '',
+            flow: step.state === 'running',
+          })
+        }
+      })
+      rowY += SIZES.job.h + JOB_GAP_Y
     })
-    // いま動いているものが目に入るように、パイプラインを先に置く。
-    pipelines.forEach((pipeline, index) => pipelineNodes.push({ pipeline, rect: cell(index) }))
-    jobs.forEach((job, index) => jobNodes.push({ job, rect: cell(pipelines.length + index) }))
+    const perRow = Math.max(1, Math.floor((areaWidth - JOBS_PAD * 2 + JOB_GAP_X) / (SIZES.job.w + JOB_GAP_X)))
+    looseJobs.forEach((job, index) => {
+      const rect = {
+        x: JOBS_PAD + (index % perRow) * (SIZES.job.w + JOB_GAP_X),
+        y: rowY + Math.floor(index / perRow) * (SIZES.job.h + JOB_GAP_Y),
+        w: SIZES.job.w,
+        h: SIZES.job.h,
+      }
+      jobNodes.push({ job, rect })
+    })
+    const bottom = Math.max(...[...pipelineNodes, ...jobNodes.slice(attachedJobs.length)].map((node) => node.rect.y + node.rect.h))
+    jobsArea = { x: 0, y: areaY, w: areaWidth, h: bottom - areaY + JOBS_PAD }
   }
 
   /* 全体を左上 (0,0) に寄せる */
-  const all = [...mainRects, ...(jobsArea ? [jobsArea] : []), ...jobNodes.map((node) => node.rect), ...pipelineNodes.map((node) => node.rect)]
+  const all = [...mainRects, ...(jobsArea ? [jobsArea] : []), ...jobNodes.slice(attachedJobs.length).map((node) => node.rect), ...pipelineNodes.map((node) => node.rect)]
   if (all.length === 0) {
     return {
       internet: null,

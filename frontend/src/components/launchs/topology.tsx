@@ -68,6 +68,7 @@ const EDGE_COLOR: Record<EdgeKind, string> = {
   mount: 'var(--kind-volume)',
   service: 'var(--kind-service)',
   egress: 'var(--kind-route)',
+  step: 'var(--accent)',
 }
 
 function usePrefersReducedMotion() {
@@ -435,29 +436,28 @@ function JobCard({ node, projectId }: { node: JobNode; projectId: string }) {
 }
 
 function PipelineCard({ node, projectId }: { node: PipelineNode; projectId: string }) {
-  const { pipeline, rect } = node
-  const progress = pipelineProgress(pipeline.run)
-  const name = runningStepName(pipeline)
+  const { pipeline, stepIndex, rect } = node
+  const step = pipeline.run.steps[stepIndex]
+  const name = `${pipeline.name} / ${step.name}`
+  const progress = `パイプライン #${pipeline.run.number}・${stepIndex + 1} / ${pipeline.run.steps.length}`
   return (
     <Link
       href={runningPipelineHref(projectId, pipeline)}
-      aria-label={`${name}（実行中のジョブ・${progress}）`}
-      className={cn(CARD_BASE, 'flex flex-col border-accent px-3 py-2.5')}
+      aria-label={`${name}（パイプラインのジョブ・${progress}）`}
+      className={cn(CARD_BASE, 'flex flex-col px-3 py-2.5', step.state === 'running' ? 'border-accent' : 'border-line')}
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
     >
       <span className="flex items-start gap-2">
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-subtle text-muted-foreground">
           <Timer className="size-3.5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-mono text-[12px] font-semibold tracking-tight text-foreground">
-            {name}
-          </span>
+          <span className="block truncate font-mono text-[12px] font-semibold tracking-tight text-foreground">{name}</span>
           <span className="mt-0.5 block truncate text-[10.5px] text-muted-foreground">{progress}</span>
         </span>
       </span>
-      <span className="mt-auto flex items-center justify-between gap-2">
-        <PipelineStateMark state={pipeline.run.state} className="text-[11px] leading-none" />
+      <span className="mt-auto flex items-center">
+        <PipelineStateMark state={step.state} className="text-[11px] leading-none" />
       </span>
     </Link>
   )
@@ -817,7 +817,7 @@ export function Topology({
 
   /* -------------------------- 表示 -------------------------- */
 
-  const empty = workloads.length === 0 && volumes.length === 0 && routes.length === 0 && pipelines.length === 0
+  const empty = workloads.length === 0 && volumes.length === 0 && routes.length === 0 && jobs.length === 0 && pipelines.length === 0
   const showGraph = phase === 'ready' && !empty
   const reduceMotion = usePrefersReducedMotion()
 
@@ -976,13 +976,12 @@ export function Topology({
           <span className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">
             ジョブ
           </span>
-          <span className="text-[10.5px] text-faint">上の構成とはつながりません</span>
           <span className="h-px flex-1 bg-line-strong" />
         </div>
       )}
 
       {layout.pipelines.map((node) => (
-        <PipelineCard key={node.pipeline.run.id} node={node} projectId={projectId} />
+        <PipelineCard key={`${node.pipeline.run.id}-${node.stepIndex}`} node={node} projectId={projectId} />
       ))}
 
       {layout.jobs.map((node) => (
