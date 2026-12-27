@@ -7,7 +7,7 @@ import { ALIAS_PATTERN, routeApi } from '@/api/routes'
 import { useHostSuffix } from '@/api/session'
 import type { AccessLogs, Route, RoutePath, Workload } from '@/api/types'
 import { AccessLogTable } from '@/components/launchs/access-log'
-import { CopyButton, Field, Select, TermLink } from '@/components/launchs/controls'
+import { Segmented, CopyButton, Field, Select, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import { NewRouteDialog } from '@/components/launchs/topology-dialogs'
 import {
@@ -33,12 +33,49 @@ function portLabel(workloads: Workload[], workloadId: string, portName: string) 
   return port ? `${portName}(${port.port})` : portName
 }
 
+/** 画面で一度に読む件数。これより多いときは、新しい方から表示する */
+const LOG_LIMIT = 2000
+
+type LogRange = '1h' | '6h' | '24h' | '7d'
+
 /** 公開 URL のアクセスログ */
 function RouteLogs({ projectId, route }: { projectId: string; route: Route }) {
-  const { data, error } = useApi<AccessLogs>(`/projects/${projectId}/routes/${encodeURIComponent(route.name)}/access-logs?range=24h&limit=500`)
-  if (!data) return <p className="py-6 text-center text-[13.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+  // 記録は 7 日分を保存しているので、最初は全部を見せる。
+  const [range, setRange] = useState<LogRange>('7d')
+  const { data, error } = useApi<AccessLogs>(
+    `/projects/${projectId}/routes/${encodeURIComponent(route.name)}/access-logs?range=${range}&limit=${LOG_LIMIT}`,
+    // 件数が多いので、ほかの画面より間を空けて読み直す。
+    { refreshInterval: 10000, keepPreviousData: true },
+  )
   const names = new Map(route.paths.map((item) => [item.workload_id, item.workload_name]))
-  return <AccessLogTable entries={data.items} workloadName={(id) => names.get(id) ?? '今は無いワークロード'} />
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented
+          ariaLabel="期間"
+          size="xs"
+          value={range}
+          onChange={setRange}
+          options={[
+            { value: '1h', label: '1 時間' },
+            { value: '6h', label: '6 時間' },
+            { value: '24h', label: '24 時間' },
+            { value: '7d', label: '7 日' },
+          ]}
+        />
+        {data?.has_more && (
+          <span className="text-[12.5px] text-muted-foreground">
+            新しい方から {LOG_LIMIT.toLocaleString('ja-JP')} 件までを表示しています。
+          </span>
+        )}
+      </div>
+      {!data ? (
+        <p className="py-6 text-center text-[13.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+      ) : (
+        <AccessLogTable entries={data.items} workloadName={(id) => names.get(id) ?? '今は無いワークロード'} />
+      )}
+    </div>
+  )
 }
 
 export default function RoutesPage() {

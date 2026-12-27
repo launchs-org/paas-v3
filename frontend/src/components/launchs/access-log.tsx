@@ -8,6 +8,11 @@ import { cn, formatBytes } from '@/lib/utils'
 
 type StatusFilter = 'all' | '2xx' | '3xx' | '4xx' | '5xx'
 
+/** 何日分も並ぶので、日付と秒まで出す */
+function logTime(value: string) {
+  return new Date(value).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
 function statusTone(status: number) {
   if (status >= 500) return 'text-danger font-medium'
   if (status >= 400) return 'text-warning font-medium'
@@ -90,7 +95,7 @@ export function AccessLogTable({
           <table className="w-full border-collapse">
             <thead>
               <tr className="bg-inset/70">
-                <Th className="w-[74px]">時刻</Th>
+                <Th className="w-[118px]">時刻</Th>
                 <Th className="w-[54px]">方法</Th>
                 <Th>パス</Th>
                 <Th className="w-[54px] text-right">状態</Th>
@@ -114,7 +119,7 @@ export function AccessLogTable({
                         open ? 'bg-accent-soft/40' : 'hover:bg-inset/70',
                       )}
                     >
-                      <Td className="text-[13px] text-muted-foreground tnum whitespace-nowrap">{entry.time}</Td>
+                      <Td className="text-[13px] text-muted-foreground tnum whitespace-nowrap">{logTime(entry.time)}</Td>
                       <Td className="font-mono text-[12.5px] font-medium">{entry.method}</Td>
                       <Td className="max-w-[240px]">
                         <span className="block truncate font-mono text-[13px]" title={entry.path}>
@@ -145,7 +150,7 @@ export function AccessLogTable({
                       <tr className="border-t border-line bg-inset/70">
                         <td colSpan={compact ? 7 : 8} className="px-3 py-3">
                           <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-[13px] sm:grid-cols-4">
-                            <Detail label="時刻" value={entry.time} />
+                            <Detail label="時刻" value={logTime(entry.time)} />
                             <Detail label="方法" value={entry.method} mono />
                             <Detail label="ホスト" value={entry.host} mono />
                             <Detail label="パス" value={entry.path} mono />
@@ -177,8 +182,8 @@ export function AccessLogTable({
           新しいものから並んでいます
         </span>
         {limit < filtered.length && (
-          <Button variant="outline" size="xs" onClick={() => setLimit((count) => count + 12)}>
-            あと {Math.min(12, filtered.length - limit)} 件を見る
+          <Button variant="outline" size="xs" onClick={() => setLimit((count) => count + 50)}>
+            あと {Math.min(50, filtered.length - limit)} 件を見る
           </Button>
         )}
       </div>

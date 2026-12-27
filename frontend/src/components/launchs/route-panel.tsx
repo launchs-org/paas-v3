@@ -181,7 +181,7 @@ export function RoutePanel({
 
   /* -------------------------- アクセスログ -------------------------- */
 
-  const [period, setPeriod] = useState<Period>('24h')
+  const [period, setPeriod] = useState<Period>('7d')
   const [result, setResult] = useState<Result>('all')
   const [pathPrefix, setPathPrefix] = useState('')
   const [filterOpen, setFilterOpen] = useState(true)
