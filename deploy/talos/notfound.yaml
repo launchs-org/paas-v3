@@ -1,0 +1,161 @@
+# どの公開 URL にも当たらないアクセスに返す 404 のページ。
+# 利用者のアプリを受ける launchs 専用の Traefik(launchs-ingress)に、いちばん弱い受け皿の Ingress を足す。
+# Traefik 本体の設定は変えない。取り消すときは、ここにある 4 つを消す(Traefik の素の 404 に戻る)。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: paas-notfound
+  namespace: launchs-ingress
+data:
+  # どのパスでも、ステータス 404 のままページを返す
+  default.conf: |
+    server {
+      listen 8080;
+      root /usr/share/nginx/html;
+      error_page 404 /404.html;
+      location = /404.html { internal; add_header Cache-Control "no-store"; }
+      location / { return 404; }
+    }
+  # 見る人はアプリの利用者なので、外の資源を読み込まず、このページだけで完結させる
+  404.html: |
+    <!doctype html>
+    <html lang="ja">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>アプリが見つかりません</title>
+    <style>
+      :root { --bg:#f7f7f5; --surface:#fff; --line:#e4e4df; --strong:#cfcfc8; --text:#1d1d22; --muted:#6b6b73; --route:#2563eb; --danger:#c4322b; --soft:#fcebea; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg:#121317; --surface:#1a1c22; --line:#2a2c34; --strong:#3c3f4a; --text:#ececf0; --muted:#9a9ca6; --route:#6b9bff; --danger:#ff7a72; --soft:#3a2023; }
+      }
+      * { box-sizing: border-box; margin: 0; }
+      body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 40px 16px; text-align: center;
+        background: var(--bg) radial-gradient(var(--strong) 1px, transparent 1px) 0 0 / 20px 20px; color: var(--text);
+        font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+      .graph { display: flex; flex-direction: column; align-items: center; }
+      .card { width: 250px; padding: 12px 14px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+      .card b { display: block; font-size: 13px; }
+      .card span { display: block; margin-top: 3px; font: 11.5px ui-monospace, monospace; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .lost { border: 1px dashed var(--danger); background: var(--soft); }
+      svg { width: 56px; height: 24px; margin: 16px 0; transform: rotate(90deg); overflow: visible; }
+      h1 { margin-top: 40px; font-size: 22px; }
+      p { margin: 10px auto 0; max-width: 34em; font-size: 14px; line-height: 1.8; color: var(--muted); }
+      a { display: inline-block; margin-top: 24px; font-size: 13px; color: var(--route); }
+      @media (min-width: 900px) { .graph { flex-direction: row; } svg { width: 96px; margin: 0; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .flow { display: none; } }
+    </style>
+    </head>
+    <body>
+    <main>
+      <div class="graph">
+        <div class="card"><b>インターネット</b><span>あなたのアクセス</span></div>
+        <svg viewBox="0 0 96 24" aria-hidden="true">
+          <path d="M0,12 H96" stroke="var(--route)" stroke-width="1.5" fill="none"/>
+          <path class="flow" d="M-4.6,-3.1 L3.4,0 L-4.6,3.1 Z" fill="var(--route)"><animateMotion dur="1.9s" repeatCount="indefinite" path="M4,12 H92"/></path>
+        </svg>
+        <div class="card"><b>開いたアドレス</b><span id="address">このアドレス</span></div>
+        <svg viewBox="0 0 96 24" aria-hidden="true">
+          <path d="M0,12 H36" stroke="var(--strong)" stroke-width="1.5" fill="none"/>
+          <path d="M60,12 H96" stroke="var(--strong)" stroke-width="1.5" stroke-dasharray="4 5" fill="none"/>
+          <path d="M42,6 L54,18 M54,6 L42,18" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" fill="none"/>
+        </svg>
+        <div class="card lost"><b>行き先がありません</b><span>404 Not Found</span></div>
+      </div>
+      <h1>アプリが見つかりません</h1>
+      <p>このアドレスで公開しているアプリはありません。アドレスが間違っているか、公開が終了した可能性があります。</p>
+      <a href="https://www.@DOMAIN@/">launchs を開く</a>
+    </main>
+    <script>document.getElementById("address").textContent = location.host + location.pathname;</script>
+    </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paas-notfound
+  namespace: launchs-ingress
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paas-notfound
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: paas-notfound
+        admission.datadoghq.com/enabled: "false"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.29-alpine
+          ports:
+            - name: web
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+            - name: config
+              mountPath: /usr/share/nginx/html/404.html
+              subPath: 404.html
+            - name: temporary
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: paas-notfound
+        - name: temporary
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paas-notfound
+  namespace: launchs-ingress
+spec:
+  selector:
+    app.kubernetes.io/name: paas-notfound
+  ports:
+    - name: web
+      port: 8080
+      targetPort: web
+---
+# host を指定しないので、どの公開 URL の規則にも当たらなかったものだけがここへ来る(優先度も最低にする)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paas-notfound
+  namespace: launchs-ingress
+  annotations:
+    traefik.ingress.kubernetes.io/router.priority: "1"
+spec:
+  ingressClassName: launchs
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paas-notfound
+                port:
+                  name: web

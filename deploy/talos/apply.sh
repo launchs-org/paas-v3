@@ -61,6 +61,12 @@ $KUBECTL -n launchs-paas rollout status statefulset/postgres --timeout=300s
 $KUBECTL -n launchs-paas rollout status deployment/backend --timeout=300s
 $KUBECTL -n launchs-paas rollout status deployment/frontend --timeout=300s
 
+echo "== どの公開 URL にも当たらないときの 404 のページ"
+fill deploy/talos/notfound.yaml | $KUBECTL apply -f -
+# ページは subPath で読むので、ConfigMap を変えただけでは反映されない。作り直す
+$KUBECTL -n launchs-ingress rollout restart deployment/paas-notfound
+$KUBECTL -n launchs-ingress rollout status deployment/paas-notfound --timeout=300s
+
 if ! has_secret paas-admin; then
   echo "== 最初の管理者(名前とパスワードは、Secret launchs-paas/paas-admin に入れる)"
   password=$(openssl rand -hex 12)
