@@ -124,6 +124,30 @@ func (svc *WorkloadService) savedSpec(ctx context.Context, workloadID string, ve
 
 // Rollback は、古い版に戻す。新しい版は作らず、今の版をその番号に向け直す。大きさが変わるので、上限を確かめる。
 func (svc *WorkloadService) Rollback(ctx context.Context, userID string, projectID string, workloadID string, version int) (View, error) {
+	return svc.rollback(ctx, userID, projectID, workloadID, rollbackTarget{version: version, stopFollowing: true})
+}
+
+// Revert は、起動に失敗した自動の入れ替えを戻す。自動の入れ替えは止めない。
+func (svc *WorkloadService) Revert(ctx context.Context, userID string, projectID string, workloadID string, version int) error {
+	_, err := svc.rollback(ctx, userID, projectID, workloadID, rollbackTarget{version: version})
+	return err
+}
+
+// State は、runtime のワークロードの今の状態を返す。
+func (svc *WorkloadService) State(ctx context.Context, userID string, projectID string, workloadID string) (runtime.Workload, error) {
+	_, _, workload, loadError := svc.load(ctx, userID, projectID, workloadID)
+	return workload, loadError
+}
+
+// rollbackTarget は、戻す版と、spec の自動の入れ替えを止めるか。
+type rollbackTarget struct {
+	version       int
+	stopFollowing bool
+}
+
+// rollback は、版を戻す手順。stopFollowing なら、spec の自動の入れ替えも止める。
+func (svc *WorkloadService) rollback(ctx context.Context, userID string, projectID string, workloadID string, to rollbackTarget) (View, error) {
+	version, stopFollowing := to.version, to.stopFollowing
 	project, _, workload, loadError := svc.load(ctx, userID, projectID, workloadID)
 	if loadError != nil {
 		return View{}, loadError
@@ -153,8 +177,10 @@ func (svc *WorkloadService) Rollback(ctx context.Context, userID string, project
 			return rollbackError
 		}
 		rolled = result
-		if followError := ledger.StopFollowing(ctx, entry.ID); followError != nil {
-			return followError
+		if stopFollowing {
+			if followError := ledger.StopFollowing(ctx, entry.ID); followError != nil {
+				return followError
+			}
 		}
 		return ledger.SetWorkloadShape(ctx, entry.ID, cpuMillis, memoryMB, entry.Count)
 	})

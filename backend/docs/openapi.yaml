@@ -2884,6 +2884,46 @@ paths:
                 "$ref": "#/components/schemas/Error"
       security:
         - cookieAuth: []
+  "/api/v1/projects/{project_id}/specs/{spec_id}/versions":
+    get:
+      summary: "spec の版の一覧(新しい順に 100 まで)"
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: spec_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "版の一覧", content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: "#/components/schemas/SpecVersion"}}}}}}}
+        "404": {description: "対象が無い"}
+  "/api/v1/projects/{project_id}/specs/{spec_id}/versions/{version}/restore":
+    post:
+      summary: "古い版の中身で、新しい版を作る"
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: spec_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: version, in: path, required: true, schema: {type: integer}}
+      responses:
+        "202": {description: "作った"}
+        "404": {description: "対象が無い"}
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/spec":
+    get:
+      summary: "ワークロードが使っている spec の版と、上書き"
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: workload_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "版の状態", content: {application/json: {schema: {$ref: "#/components/schemas/WorkloadSpecState"}}}}
+        "404": {description: "対象が無い。spec を使っていないものも 404"}
+  "/api/v1/projects/{project_id}/workloads/{workload_id}/spec/auto-update":
+    put:
+      summary: "spec の新しい版への自動更新を切り替える"
+      parameters:
+        - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: workload_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {enabled: {type: boolean}}, required: [enabled], additionalProperties: false}}}
+      responses:
+        "204": {description: "切り替えた"}
+        "404": {description: "対象が無い"}
   "/api/v1/projects/{project_id}/specs/{spec_id}/values":
     get:
       summary: "環境変数と設定ファイルを、値つきで返す(Cache-Control: no-store)"
@@ -7677,9 +7717,46 @@ components:
       properties:
         workload_id:
           type: "string"
+        version:
+          type: "integer"
+          description: "適用する版(省くと最新)。古い版を適用すると、自動更新はオフになる"
+        reset:
+          type: "boolean"
+          description: "ワークロードの上書きを捨てて、版のとおりにする"
       required:
         - "workload_id"
       additionalProperties: false
+    SpecVersion:
+      type: object
+      properties:
+        version: {type: integer}
+        image: {type: string}
+        source: {type: string, enum: [manual, build]}
+        commit: {type: string}
+        from_version: {type: integer, description: "古い版を元に作ったときの元の番号(0 は無し)"}
+        command: {type: array, items: {type: string}}
+        args: {type: array, items: {type: string}}
+        ports: {type: array, items: {$ref: "#/components/schemas/ServicePort"}}
+        env_names: {type: array, items: {type: string}}
+        file_paths: {type: array, items: {type: string}}
+        created_at: {type: string, format: date-time}
+    WorkloadSpecState:
+      type: object
+      properties:
+        spec_id: {type: string}
+        spec_name: {type: string}
+        applied_version: {type: integer}
+        latest_version: {type: integer}
+        auto_update: {type: boolean}
+        failed_version: {type: integer, description: "起動に失敗して戻した版(0 は無し)"}
+        overrides:
+          type: object
+          properties:
+            env: {type: array, items: {type: string}}
+            files: {type: array, items: {type: string}}
+            ports: {type: array, items: {type: string}}
+            command: {type: boolean}
+            health_check: {type: boolean}
     WizardDraftSummary:
       type: "object"
       properties:

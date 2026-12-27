@@ -26,7 +26,13 @@ type Store interface {
 	List(ctx context.Context, projectID string) ([]repository.Spec, error)
 	Find(ctx context.Context, projectID string, specID string) (repository.Spec, error)
 	Create(ctx context.Context, spec repository.Spec) error
-	AddVersion(ctx context.Context, specID string, image string, ciphertext []byte) (int, error)
+	AddVersion(ctx context.Context, specID string, next repository.NewVersion) (int, error)
+	Versions(ctx context.Context, specID string, limit int) ([]repository.Version, error)
+	FindVersion(ctx context.Context, specID string, version int) (repository.Version, error)
+	AppliedVersion(ctx context.Context, workloadID string, runtimeVersion int) (int, error)
+	State(ctx context.Context, projectID string, workloadID string) (repository.State, error)
+	Unsettled(ctx context.Context) ([]repository.State, error)
+	SetState(ctx context.Context, state repository.State) error
 	Users(ctx context.Context, projectID string) ([]repository.User, error)
 	Delete(ctx context.Context, specID string) error
 	Link(ctx context.Context, workloadID string, specID string, specVersion int, runtimeVersion int) error
@@ -36,6 +42,9 @@ type Store interface {
 type Workloads interface {
 	Create(ctx context.Context, userID string, projectID string, input workloadservice.CreateInput) (workloadservice.View, error)
 	Mutate(ctx context.Context, userID string, projectID string, workloadID string, mutate func(spec *runtime.SpecInput) error) (workloadservice.View, error)
+	State(ctx context.Context, userID string, projectID string, workloadID string) (runtime.Workload, error)
+	Values(ctx context.Context, userID string, projectID string, workloadID string) (runtime.SpecInput, error)
+	Revert(ctx context.Context, userID string, projectID string, workloadID string, version int) error
 }
 
 // SpecService は、spec の手順を持つ。

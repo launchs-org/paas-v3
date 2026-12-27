@@ -21,7 +21,11 @@ type SpecUseCase interface {
 	Update(ctx context.Context, userID string, projectID string, specID string, change func(*runtime.SpecInput) error) (service.UpdateResult, error)
 	Delete(ctx context.Context, userID string, projectID string, specID string) error
 	Launch(ctx context.Context, userID string, projectID string, specID string, input service.LaunchInput) (workloadservice.View, error)
-	Apply(ctx context.Context, userID string, projectID string, specID string, workloadID string) (workloadservice.View, error)
+	Apply(ctx context.Context, userID string, projectID string, specID string, input service.ApplyInput) (workloadservice.View, error)
+	Versions(ctx context.Context, userID string, projectID string, specID string) ([]service.VersionView, error)
+	Restore(ctx context.Context, userID string, projectID string, specID string, version int) (service.UpdateResult, error)
+	OfWorkloadView(ctx context.Context, userID string, projectID string, workloadID string) (service.WorkloadSpec, error)
+	SetAutoUpdate(ctx context.Context, userID string, projectID string, workloadID string, enabled bool) error
 }
 
 // SpecController は、spec の API の入口。
@@ -44,7 +48,7 @@ func (ctrl *SpecController) Register(mux *http.ServeMux, requireUser func(http.H
 			if userError != nil {
 				return userError
 			}
-			return handler(writer, request, target{userID: user.ID, projectID: request.PathValue("project_id"), specID: request.PathValue("spec_id")})
+			return handler(writer, request, target{userID: user.ID, projectID: request.PathValue("project_id"), specID: request.PathValue("spec_id"), workloadID: request.PathValue("workload_id"), version: request.PathValue("version")})
 		})))
 	}
 	route("GET "+base, ctrl.list)
@@ -55,6 +59,11 @@ func (ctrl *SpecController) Register(mux *http.ServeMux, requireUser func(http.H
 	route("GET "+base+"/{spec_id}/values", ctrl.values)
 	route("POST "+base+"/{spec_id}/launch", ctrl.launch)
 	route("POST "+base+"/{spec_id}/apply", ctrl.apply)
+	route("GET "+base+"/{spec_id}/versions", ctrl.versions)
+	route("POST "+base+"/{spec_id}/versions/{version}/restore", ctrl.restore)
+	workload := "/api/v1/projects/{project_id}/workloads/{workload_id}/spec"
+	route("GET "+workload, ctrl.ofWorkload)
+	route("PUT "+workload+"/auto-update", ctrl.autoUpdate)
 }
 
 // target は、要求の利用者とパスの ID。
@@ -62,6 +71,9 @@ type target struct {
 	userID    string
 	projectID string
 	specID    string
+	// workloadID と version は、そのパスがある操作だけ。
+	workloadID string
+	version    string
 }
 
 // list は、spec の一覧を返す。
@@ -169,11 +181,13 @@ func (ctrl *SpecController) launch(writer http.ResponseWriter, request *http.Req
 func (ctrl *SpecController) apply(writer http.ResponseWriter, request *http.Request, at target) error {
 	var body struct {
 		WorkloadID string `json:"workload_id"`
+		Version    int    `json:"version"`
+		Reset      bool   `json:"reset"`
 	}
 	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
 		return decodeError
 	}
-	view, applyError := ctrl.useCase.Apply(request.Context(), at.userID, at.projectID, at.specID, body.WorkloadID)
+	view, applyError := ctrl.useCase.Apply(request.Context(), at.userID, at.projectID, at.specID, service.ApplyInput{WorkloadID: body.WorkloadID, Version: body.Version, Reset: body.Reset})
 	if applyError != nil {
 		return applyError
 	}

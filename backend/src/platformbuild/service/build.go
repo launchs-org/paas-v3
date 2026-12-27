@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	specmodel "github.com/launchs-org/paas-v3/src/spec/model"
+
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/base/ids"
 	pipelinemodel "github.com/launchs-org/paas-v3/src/pipeline/model"
@@ -42,7 +44,7 @@ type Pipelines interface {
 type Specs interface {
 	Create(ctx context.Context, userID string, projectID string, name string, content runtime.SpecInput) (specservice.View, error)
 	List(ctx context.Context, userID string, projectID string) ([]specservice.View, error)
-	PushImage(ctx context.Context, userID string, projectID string, specID string, image string) error
+	PushImage(ctx context.Context, userID string, projectID string, specID string, pushed specmodel.Pushed) error
 	Launch(ctx context.Context, userID string, projectID string, specID string, input specservice.LaunchInput) (workloadservice.View, error)
 }
 
@@ -268,7 +270,7 @@ func (svc *BuildService) publish(ctx context.Context, build model.Build, runID s
 	image := svc.parts.Registry.PullImage(repositoryName, digest)
 	if build.SpecID != "" {
 		// spec を使うワークロードも、新しいイメージに入れ替わる。
-		if pushError := svc.parts.Specs.PushImage(ctx, build.UserID, build.ProjectID, build.SpecID, image); pushError != nil {
+		if pushError := svc.parts.Specs.PushImage(ctx, build.UserID, build.ProjectID, build.SpecID, specmodel.Pushed{Image: image, Commit: model.Commit(output)}); pushError != nil {
 			return pushError
 		}
 		return svc.parts.Store.Published(ctx, build)

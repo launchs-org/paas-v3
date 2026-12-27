@@ -88,6 +88,8 @@ type App struct {
 	Images *registryservice.CleanupService
 	// Applies は、適用の記録(起動のときに、途中のものを終わらせる)。
 	Applies *templaterepository.ApplyRepository
+	// Specs は、spec の版の自動の入れ替えを持つ。
+	Specs *specservice.SpecService
 	// GitHub は、GitHub 連携の見回りを持つ。
 	GitHub *githubwire.Module
 }
@@ -166,7 +168,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		registrycontroller.NewTokenController(images),
 		admincontroller.NewAdminController(admins, clientIP),
 	)
-	return &App{Handler: handler, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Pipelines: pipelines, Builds: builds, Images: cleanup, Applies: applies, GitHub: github}, nil
+	return &App{Handler: handler, Specs: specs, Auth: authService, Projects: projects, Quotas: ledger, Jobs: jobs, Pipelines: pipelines, Builds: builds, Images: cleanup, Applies: applies, GitHub: github}, nil
 }
 
 // newRegistry は、PaaS のレジストリを作る。基盤でのビルドの設定が無ければ nil で、その機能だけが止まる。

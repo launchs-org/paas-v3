@@ -45,6 +45,8 @@ type User struct {
 	Follow bool
 	// Applied は、ワークロードに最後に反映した spec の版(分からなければ 0)。
 	Applied int
+	// FailedVersion は、起動に失敗した版(0 は無し)。
+	FailedVersion int
 }
 
 // SpecRepository は、specs と spec_versions を読み書きする。
@@ -100,12 +102,12 @@ func (repo *SpecRepository) Create(ctx context.Context, spec Spec) error {
 		if result.RowsAffected == 0 {
 			return ErrNameTaken
 		}
-		return repo.insertVersion(transaction, spec.ID, 1, spec.Image, spec.Ciphertext)
+		return repo.insertVersion(transaction, spec.ID, 1, NewVersion{Image: spec.Image, Ciphertext: spec.Ciphertext, Source: SourceManual})
 	})
 }
 
 // AddVersion は、新しい版を作って、今の版にする。版の番号を返す。
-func (repo *SpecRepository) AddVersion(ctx context.Context, specID string, image string, ciphertext []byte) (int, error) {
+func (repo *SpecRepository) AddVersion(ctx context.Context, specID string, next NewVersion) (int, error) {
 	version := 0
 	transactionError := repo.database.WithContext(ctx).Transaction(func(transaction *gorm.DB) error {
 		// 行を更新してから番号を使うので、同時に 2 つ足しても、同じ番号にならない。
@@ -116,15 +118,15 @@ func (repo *SpecRepository) AddVersion(ctx context.Context, specID string, image
 		if version == 0 {
 			return ErrNotFound
 		}
-		return repo.insertVersion(transaction, specID, version, image, ciphertext)
+		return repo.insertVersion(transaction, specID, version, next)
 	})
 	return version, transactionError
 }
 
 // insertVersion は、版の中身を足す。
-func (repo *SpecRepository) insertVersion(transaction *gorm.DB, specID string, version int, image string, ciphertext []byte) error {
-	insert := "INSERT INTO spec_versions (spec_id, version, image, ciphertext, created_at) VALUES (?, ?, ?, ?, ?)"
-	if execError := transaction.Exec(insert, specID, version, image, ciphertext, repo.clock()).Error; execError != nil {
+func (repo *SpecRepository) insertVersion(transaction *gorm.DB, specID string, version int, next NewVersion) error {
+	insert := "INSERT INTO spec_versions (spec_id, version, image, ciphertext, created_at, source, commit_sha, from_version) VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0))"
+	if execError := transaction.Exec(insert, specID, version, next.Image, next.Ciphertext, repo.clock(), next.Source, next.Commit, next.From).Error; execError != nil {
 		return fmt.Errorf("spec の版を作れません: %w", execError)
 	}
 	return nil
@@ -133,7 +135,7 @@ func (repo *SpecRepository) insertVersion(transaction *gorm.DB, specID string, v
 // Users は、プロジェクトの spec を使っているワークロードを返す。
 func (repo *SpecRepository) Users(ctx context.Context, projectID string) ([]User, error) {
 	var users []User
-	query := `SELECT w.spec_id, w.id AS workload_id, w.name, w.follow,
+	query := `SELECT w.spec_id, w.id AS workload_id, w.name, w.follow, w.failed_version,
 		COALESCE((SELECT s.template_version FROM workload_specs s WHERE s.workload_id = w.id AND s.template_version IS NOT NULL ORDER BY s.version DESC LIMIT 1), 0) AS applied
 		FROM workloads w WHERE w.project_id = ? AND w.spec_id IS NOT NULL ORDER BY w.name`
 	if listError := repo.database.WithContext(ctx).Raw(query, projectID).Scan(&users).Error; listError != nil {
@@ -154,9 +156,9 @@ func (repo *SpecRepository) Delete(ctx context.Context, specID string) error {
 	return nil
 }
 
-// Link は、ワークロードを spec に結び付けて、runtime の版が spec の何版かを記録する。自動の入れ替えは、オンにする。
+// Link は、ワークロードを spec に結び付けて、runtime の版が spec の何版かを記録する。
 func (repo *SpecRepository) Link(ctx context.Context, workloadID string, specID string, specVersion int, runtimeVersion int) error {
-	if execError := repo.database.WithContext(ctx).Exec("UPDATE workloads SET spec_id = ?, follow = true WHERE id = ?", specID, workloadID).Error; execError != nil {
+	if execError := repo.database.WithContext(ctx).Exec("UPDATE workloads SET spec_id = ? WHERE id = ?", specID, workloadID).Error; execError != nil {
 		return fmt.Errorf("spec を結び付けられません: %w", execError)
 	}
 	statement := "UPDATE workload_specs SET template_version = ? WHERE workload_id = ? AND version = ?"

@@ -4,7 +4,6 @@ package model
 
 import (
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/launchs-org/paas-v3/src/runtime"
@@ -36,21 +35,6 @@ func Template(spec runtime.SpecInput) runtime.SpecInput {
 	return spec
 }
 
-// Overlay は、今動いている Spec を、ひな形の新しい中身にする。大きさは今のままにし、ボリュームは同じ場所につないでいたものを使う。
-// ひな形に増えた場所は、つなぐボリュームが決まっていないので、つながない。
-func Overlay(template runtime.SpecInput, current runtime.SpecInput) runtime.SpecInput {
-	next := template
-	next.Resources = current.Resources
-	next.Mounts = nil
-	for _, wanted := range template.Mounts {
-		index := slices.IndexFunc(current.Mounts, func(mount runtime.Mount) bool { return mount.Path == wanted.Path })
-		if index >= 0 {
-			next.Mounts = append(next.Mounts, current.Mounts[index])
-		}
-	}
-	return next
-}
-
 // DataPaths は、ひな形がボリュームをつなぐ場所。
 func DataPaths(template runtime.SpecInput) []string {
 	paths := make([]string, 0, len(template.Mounts))
@@ -58,4 +42,10 @@ func DataPaths(template runtime.SpecInput) []string {
 		paths = append(paths, mount.Path)
 	}
 	return paths
+}
+
+// Pushed は、ビルドが作ったイメージと、元の commit(分からなければ空)。
+type Pushed struct {
+	Image  string
+	Commit string
 }

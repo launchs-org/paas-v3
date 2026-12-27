@@ -5,7 +5,6 @@ import (
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/runtime"
-	"github.com/launchs-org/paas-v3/src/spec/model"
 	workloadservice "github.com/launchs-org/paas-v3/src/workload/service"
 )
 
@@ -50,20 +49,38 @@ func (svc *SpecService) Launch(ctx context.Context, userID string, projectID str
 	return svc.workloads.Create(ctx, userID, projectID, workloadservice.CreateInput{Name: input.Name, Spec: content, Count: max(input.Count, 1), SpecID: spec.ID, SpecVersion: spec.Version})
 }
 
-// Apply は、今あるワークロードを、この spec の今の版にする(大きさと台数は、そのまま)。
-func (svc *SpecService) Apply(ctx context.Context, userID string, projectID string, specID string, workloadID string) (workloadservice.View, error) {
+// ApplyInput は、版を適用するときに決めるもの。
+type ApplyInput struct {
+	// WorkloadID は、適用する先。
+	WorkloadID string
+	// Version は、適用する版(0 は最新)。
+	Version int
+	// Reset は、ワークロードの上書きを捨てて、版のとおりにする。
+	Reset bool
+}
+
+// Apply は、ワークロードに版を適用する。古い版を選んだときは、自動の入れ替えを止める(すぐ上書きされないように)。
+func (svc *SpecService) Apply(ctx context.Context, userID string, projectID string, specID string, input ApplyInput) (workloadservice.View, error) {
 	spec, loadError := svc.load(ctx, userID, projectID, specID)
 	if loadError != nil {
 		return workloadservice.View{}, loadError
 	}
-	content, openError := svc.open(spec)
-	if openError != nil {
-		return workloadservice.View{}, openError
+	version := input.Version
+	if version == 0 {
+		version = spec.Version
 	}
-	// 適用は、中身を丸ごと spec のものにする(大きさと、同じ場所のボリュームは、そのまま)。
-	next := rollout{userID: userID, projectID: projectID, specID: spec.ID, version: spec.Version, change: func(current *runtime.SpecInput) error {
-		*current = model.Overlay(content, *current)
-		return nil
-	}}
-	return svc.replace(ctx, next, workloadID)
+	view, replaceError := svc.replace(ctx, rollout{userID: userID, projectID: projectID, specID: spec.ID, version: version, reset: input.Reset}, input.WorkloadID)
+	if replaceError != nil {
+		return workloadservice.View{}, replaceError
+	}
+	state, stateError := svc.store.State(ctx, projectID, input.WorkloadID)
+	if stateError != nil {
+		return workloadservice.View{}, convert(stateError)
+	}
+	state.Follow = state.Follow && version == spec.Version
+	state.RollingVersion, state.FailedVersion = 0, 0
+	if saveError := svc.store.SetState(ctx, state); saveError != nil {
+		return workloadservice.View{}, apperror.Internal(saveError)
+	}
+	return view, nil
 }

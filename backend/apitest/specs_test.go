@@ -3,6 +3,7 @@
 package apitest
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -66,4 +67,57 @@ func TestSpecs_ワークロードを作るとspecができる(test *testing.T) {
 	}
 	stateful := user.must(http.StatusCreated, "POST", base+"/specs", map[string]any{"name": "db", "image": "redis:7", "data_paths": []string{"/data"}})
 	user.must(http.StatusBadRequest, "POST", base+"/specs/"+text(stateful, "id")+"/launch", map[string]any{"name": "db-1"})
+}
+
+// TestSpecs_版と上書きと失敗時の戻し は、版の一覧、上書きが版を替えても残ること、起動に失敗した版を戻して試し直さないことを確かめる。
+func TestSpecs_版と上書きと失敗時の戻し(test *testing.T) {
+	harness := newHarness(test, "open")
+	user := harness.signup("owner")
+	base := "/api/v1/projects/" + user.newProject("p")
+	env := func(name string, value string) map[string]any { return map[string]any{"name": name, "value": value} }
+	spec := user.must(http.StatusCreated, "POST", base+"/specs", map[string]any{"name": "api", "image": "nginx:1", "env": []map[string]any{env("LOG", "info")}})
+	specPath := base + "/specs/" + text(spec, "id")
+	launched := user.must(http.StatusAccepted, "POST", specPath+"/launch", map[string]any{"name": "api-1"})
+	workloadPath := base + "/workloads/" + text(launched, "id")
+	user.must(http.StatusAccepted, "PATCH", workloadPath, map[string]any{"env": []map[string]any{env("MINE", "1")}})
+	harness.app.Specs.Reconcile(context.Background())
+
+	user.must(http.StatusAccepted, "PATCH", specPath, map[string]any{"image": "nginx:2"})
+	state := user.must(http.StatusOK, "GET", workloadPath+"/spec", nil)
+	if state["applied_version"] != float64(2) || state["latest_version"] != float64(2) || !strings.Contains(fmt.Sprint(state["overrides"]), "MINE") {
+		test.Fatalf("版か上書きが違います: %v", state)
+	}
+
+	// 起動に失敗した版は戻して、自動では試し直さない。
+	harness.app.Specs.Reconcile(context.Background())
+	user.must(http.StatusAccepted, "PATCH", specPath, map[string]any{"image": "nginx:broken"})
+	harness.app.Specs.Reconcile(context.Background())
+	harness.app.Specs.Reconcile(context.Background())
+	state = user.must(http.StatusOK, "GET", workloadPath+"/spec", nil)
+	after := user.must(http.StatusOK, "GET", workloadPath, nil)
+	if after["image"] != "nginx:2" || state["failed_version"] != float64(3) || state["auto_update"] != true {
+		test.Fatalf("戻っていません: %v %v", after["image"], state)
+	}
+	// 直した版が出たら、進む。
+	user.must(http.StatusAccepted, "PATCH", specPath, map[string]any{"image": "nginx:4"})
+	if fixed := user.must(http.StatusOK, "GET", workloadPath, nil); fixed["image"] != "nginx:4" {
+		test.Fatalf("次の版に進みません: %v", fixed["image"])
+	}
+
+	// 古い版を元に新しい版を作る。古い版を選んで適用すると、自動更新は止まる。
+	user.must(http.StatusAccepted, "POST", specPath+"/versions/1/restore", nil)
+	versions := items(user.must(http.StatusOK, "GET", specPath+"/versions", nil))
+	if len(versions) != 5 || versions[0]["from_version"] != float64(1) || versions[0]["image"] != "nginx:1" {
+		test.Fatalf("版の一覧が違います: %v", versions)
+	}
+	user.must(http.StatusAccepted, "POST", specPath+"/apply", map[string]any{"workload_id": text(launched, "id"), "version": 2, "reset": true})
+	state = user.must(http.StatusOK, "GET", workloadPath+"/spec", nil)
+	if state["applied_version"] != float64(2) || state["auto_update"] != false || strings.Contains(fmt.Sprint(state["overrides"]), "MINE") {
+		test.Fatalf("古い版の適用が違います: %v", state)
+	}
+	user.must(http.StatusNoContent, "PUT", workloadPath+"/spec/auto-update", map[string]any{"enabled": true})
+	harness.app.Specs.Reconcile(context.Background())
+	if latest := user.must(http.StatusOK, "GET", workloadPath, nil); latest["image"] != "nginx:1" {
+		test.Fatalf("自動更新で最新になりません: %v", latest["image"])
+	}
 }

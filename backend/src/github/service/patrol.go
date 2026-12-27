@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	specmodel "github.com/launchs-org/paas-v3/src/spec/model"
+
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 	"github.com/launchs-org/paas-v3/src/github/client"
 	"github.com/launchs-org/paas-v3/src/github/model"
@@ -360,7 +362,7 @@ func (patrol *Patrol) replaceImage(ctx context.Context, link *model.Link, projec
 // pushImage は、結び付けの spec を新しいイメージにして、使っているものを入れ替える。spec が無ければ、ワークロードだけを入れ替える。
 func (patrol *Patrol) pushImage(ctx context.Context, link *model.Link, projectID string, image string) error {
 	if link.SpecID != "" {
-		return patrol.parts.Specs.PushImage(ctx, link.UserID, projectID, link.SpecID, image)
+		return patrol.parts.Specs.PushImage(ctx, link.UserID, projectID, link.SpecID, specmodel.Pushed{Image: image})
 	}
 	_, mutateError := patrol.parts.Workloads.Mutate(ctx, link.UserID, projectID, link.WorkloadID, func(spec *runtime.SpecInput) error {
 		spec.Image = image

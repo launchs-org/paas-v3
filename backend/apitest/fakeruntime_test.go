@@ -353,6 +353,7 @@ func (fake *fakeRuntime) workloadChildren(writer http.ResponseWriter, request *h
 		workload.SpecVersion = body.Version
 		observed := body.Version
 		workload.ObservedSpecVersion = &observed
+		workload.Status = "running"
 		reply(writer, http.StatusAccepted, workload)
 	case "restart":
 		reply(writer, http.StatusAccepted, workload)
@@ -394,8 +395,13 @@ func (fake *fakeRuntime) specRequests(writer http.ResponseWriter, request *http.
 		decode(request, &spec)
 		fake.specs[workload.ID] = append(specs, spec)
 		workload.SpecVersion = len(fake.specs[workload.ID])
-		observed := workload.SpecVersion
-		workload.ObservedSpecVersion = &observed
+		// イメージに broken を含む版は、起動に失敗したことにする(反映の済んだ版は、進めない)。
+		if strings.Contains(spec.Image, "broken") {
+			workload.Status = "degraded"
+		} else {
+			observed := workload.SpecVersion
+			workload.ObservedSpecVersion = &observed
+		}
 		encoded, _ := json.Marshal(spec)
 		fake.received = append(fake.received, string(encoded))
 		reply(writer, http.StatusAccepted, workload)

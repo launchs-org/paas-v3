@@ -282,3 +282,11 @@ func Digest(output string) (string, bool) {
 	}
 	return matched[1], true
 }
+
+// Commit は、push の step の output から commit を取り出す(形が違えば空)。
+func Commit(output string) string {
+	if fields := strings.Fields(output); outputPattern.MatchString(output) && len(fields) == 2 {
+		return fields[1]
+	}
+	return ""
+}

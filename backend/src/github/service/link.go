@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	specmodel "github.com/launchs-org/paas-v3/src/spec/model"
+
 	"github.com/google/uuid"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
@@ -53,7 +55,7 @@ type ProjectGuard interface {
 
 // Specs は、push されたイメージを spec に反映する(spec の service が満たす)。
 type Specs interface {
-	PushImage(ctx context.Context, userID string, projectID string, specID string, image string) error
+	PushImage(ctx context.Context, userID string, projectID string, specID string, pushed specmodel.Pushed) error
 	OfWorkload(ctx context.Context, projectID string, workloadID string) (string, error)
 	Create(ctx context.Context, userID string, projectID string, name string, content runtime.SpecInput) (specservice.View, error)
 	List(ctx context.Context, userID string, projectID string) ([]specservice.View, error)

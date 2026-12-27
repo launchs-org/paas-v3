@@ -99,6 +99,7 @@ func serve(ctx context.Context, clock func() time.Time) error {
 	go app.Jobs.Run(ctx, jobPatrolInterval)
 	go app.Pipelines.Run(ctx, jobPatrolInterval)
 	go app.Builds.Run(ctx, jobPatrolInterval)
+	go app.Specs.Run(ctx)
 	if app.Images != nil {
 		go app.Images.Run(ctx)
 	}
