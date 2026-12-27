@@ -5,6 +5,7 @@ import { errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
 import { pipelineActive, pipelineErrorText, pipelinesApi, type Pipeline, type PipelineRun } from '@/api/pipelines'
 import { ConfirmDialog, NoticeDialog } from '@/components/launchs/dialog'
+import { BuildFlow } from '@/components/launchs/build-flow'
 import { PipelineConsole } from '@/components/launchs/pipeline-console'
 import { PipelineStateMark } from '@/components/launchs/pipeline-state'
 import { Callout, EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '@/components/launchs/ui'
@@ -80,6 +81,7 @@ export default function PipelineRunPage() {
           </>
         }
       />
+      {build && <BuildFlow projectId={projectId} build={build} run={runs[0]} />}
 
       {build && (
         <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 text-[13.5px] shadow-card">

@@ -5,6 +5,7 @@ import { useApi, useRefresh } from '@/api/hooks'
 import type { Project } from '@/api/types'
 import { Field } from '@/components/launchs/controls'
 import { ConfirmDialog } from '@/components/launchs/dialog'
+import { ImageUsageCard } from '@/components/launchs/image-usage'
 import { Callout, Card, CardHeader, PageHeader, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -102,6 +103,8 @@ export default function ProjectSettingsPage() {
             )}
           </form>
         </Card>
+
+        <ImageUsageCard projectId={projectId} />
 
         <Card className="border-danger-border">
           <CardHeader

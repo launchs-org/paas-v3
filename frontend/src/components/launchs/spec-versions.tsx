@@ -167,9 +167,24 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
     }
   }
 
+  const [started, setStarted] = useState(0)
+
+  async function rebuild(version: number) {
+    setBusy(true)
+    setFailure('')
+    try {
+      await api.post(`/projects/${projectId}/specs/${spec.id}/versions/${version}/rebuild`)
+      setStarted(version)
+    } catch (problem) {
+      setFailure(errorText(problem))
+    }
+    setBusy(false)
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={`${spec.name} の版`} description="版は後から書き換わりません。新しい順に並びます。" width="lg">
       {failure && <p className="mb-2 text-[13.5px] text-danger">{failure}</p>}
+      {started > 0 && <p className="mb-2 text-[13.5px]">v{started} をもう一度ビルドしています。この操作には時間がかかります。進み具合はパイプラインの画面で見られます。</p>}
       {!data ? (
         <LoadingBlock />
       ) : (
@@ -185,15 +200,24 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
                     {`、${ago(version.created_at)}`}
                   </span>
                 </p>
-                {version.version !== spec.version && (
+                {version.image_deleted ? (
+                  version.commit ? (
+                    <Button size="xs" disabled={busy} onClick={() => void rebuild(version.version)}>
+                      もう一度ビルド
+                    </Button>
+                  ) : (
+                    <span className="text-[12.5px] text-muted-foreground">もう一度ビルドできません</span>
+                  )
+                ) : version.version !== spec.version && (
                   <Button size="xs" variant="outline" disabled={busy} onClick={() => void restore(version.version)}>
                     この版の内容で新しい版を作る
                   </Button>
                 )}
               </div>
               <Mono className="mt-1 block text-[12.5px] break-all text-muted-foreground">{version.image}</Mono>
+              {version.image_deleted && <p className="mt-1 text-[12.5px] text-warning">イメージは容量のために削除されています。</p>}
               <p className="mt-1 text-[12.5px] text-muted-foreground">
-                ポート {version.ports.map((port) => `${port.name} ${port.port}`).join('、') || 'なし'}、環境変数 {version.env_names.length} 件、設定ファイル {version.file_paths.length} 件
+                {version.size_bytes > 0 && `大きさ ${Math.round(version.size_bytes / 1048576)} MB、`}ポート {version.ports.map((port) => `${port.name} ${port.port}`).join('、') || 'なし'}、環境変数 {version.env_names.length} 件、設定ファイル {version.file_paths.length} 件
               </p>
             </li>
           ))}

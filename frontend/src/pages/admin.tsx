@@ -175,6 +175,13 @@ export default function AdminPage() {
 
 /* ----------------------------- 概要 ----------------------------- */
 
+function registryNote(used: number, capacity: number): string {
+  if (capacity <= 0) return ''
+  const percent = Math.round((used / capacity) * 100)
+  const note = `ディスク ${Math.round(capacity / 1073741824)} GB の ${percent}%`
+  return percent >= 80 ? `${note}。残りが少なくなっています。ディスクを広げるか、不要なものを削除してください` : note
+}
+
 function OverviewTab() {
   const { data: adminOverview, error } = useSWR(['admin', 'overview'], () => adminApi.overview())
   if (!adminOverview) return <p className="text-center text-[13.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
@@ -183,6 +190,11 @@ function OverviewTab() {
     { label: 'プロジェクト', value: `${adminOverview.projects} 件`, note: '' },
     { label: 'ワークロード', value: `${adminOverview.workloads} 件`, note: '' },
     { label: 'ボリューム', value: `${adminOverview.volumes} 個`, note: `合計 ${adminOverview.volume_total_mb.toLocaleString('ja-JP')} MB` },
+    {
+      label: 'レジストリ',
+      value: `${Math.round(adminOverview.registry_used_bytes / 1048576).toLocaleString('ja-JP')} MB`,
+      note: registryNote(adminOverview.registry_used_bytes, adminOverview.registry_capacity_bytes),
+    },
     { label: '24 時間のジョブの実行', value: `${adminOverview.job_runs_24h} 回`, note: '' },
     { label: '使える招待', value: `${adminOverview.active_invitations} 件`, note: '' },
     { label: 'ブロック中の IP', value: `${adminOverview.blocked_ips} 件`, note: '' },

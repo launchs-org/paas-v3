@@ -35,6 +35,8 @@ export interface SpecVersion {
   env_names: string[]
   file_paths: string[]
   created_at: string
+  image_deleted: boolean
+  size_bytes: number
 }
 
 /** ワークロードが使っている spec の版と、上書き */

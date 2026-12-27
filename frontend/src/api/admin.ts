@@ -33,6 +33,8 @@ export interface AdminOverview {
   job_runs_24h: number
   active_invitations: number
   blocked_ips: number
+  registry_used_bytes: number
+  registry_capacity_bytes: number
 }
 
 /** ユーザー 1 人 */
