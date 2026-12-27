@@ -50,7 +50,7 @@ import type { JobDef } from '@/api/jobs'
 import { PipelineStateMark } from '@/components/launchs/pipeline-state'
 import { pipelineProgress, runningPipelineHref, runningStepName, type RunningPipeline } from '@/components/launchs/running-pipelines'
 import type { Route, Service, Volume, Workload, WorkloadStatus } from '@/api/types'
-import { cn, formatCpu } from '@/lib/utils'
+import { cn, formatCpu, protocolLabel } from '@/lib/utils'
 
 /* ----------------------------- 定数 ----------------------------- */
 
@@ -277,7 +277,7 @@ function ServiceCard({
       type="button"
       data-graph-node
       aria-pressed={selected}
-      aria-label={`${service.name}（サービス・${service.protocol} ${service.port}）`}
+      aria-label={`${service.name}（サービス・${protocolLabel(service.protocol)} ${service.port}）`}
       onClick={onSelect}
       className={cn(CARD_BASE, 'flex flex-col px-3 py-2.5', cardTone(selected, dimmed))}
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
@@ -298,7 +298,7 @@ function ServiceCard({
       <span className="mt-auto flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-ksvc tnum">
           <span className="rounded border border-ksvc/30 bg-ksvc-soft px-1 py-px font-mono text-[9.5px] leading-none uppercase">
-            {service.protocol}
+            {protocolLabel(service.protocol)}
           </span>
           :{service.port}
         </span>
@@ -1252,7 +1252,7 @@ export function Topology({
                       <li key={nodeKey.service(service)} className="rounded-[14px] border border-line bg-surface shadow-card">
                         <button
                           type="button"
-                          aria-label={`${service.name}（サービス・${service.protocol} ${service.port}）`}
+                          aria-label={`${service.name}（サービス・${protocolLabel(service.protocol)} ${service.port}）`}
                           onClick={() => setSelected({ kind: 'service', key: nodeKey.service(service) })}
                           className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left"
                         >
@@ -1267,7 +1267,7 @@ export function Topology({
                               {service.address}
                             </span>
                             <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">
-                              {service.protocol} :{service.port}
+                              {protocolLabel(service.protocol)} :{service.port}
                             </span>
                           </span>
                         </button>

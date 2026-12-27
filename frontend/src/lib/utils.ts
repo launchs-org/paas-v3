@@ -53,3 +53,11 @@ export function randomSuffix(length = 6) {
   for (let index = 0; index < length; index++) out += chars[Math.floor(Math.random() * chars.length)]
   return out
 }
+
+/**
+ * サービスの通信の種類の表示。クラスタの中の実体は TCP か UDP で、
+ * http は「ルートで公開できる TCP のポート」の印なので、TCP と分かるように出す。
+ */
+export function protocolLabel(protocol: string) {
+  return protocol === 'http' ? 'TCP(HTTP)' : protocol.toUpperCase()
+}

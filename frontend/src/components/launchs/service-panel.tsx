@@ -4,7 +4,7 @@ import { CopyButton } from '@/components/launchs/controls'
 import { Mono } from '@/components/launchs/ui'
 import { buttonClass } from '@/components/ui/button'
 import type { Service } from '@/api/types'
-import { cn } from '@/lib/utils'
+import { cn, protocolLabel } from '@/lib/utils'
 
 export function ServicePanel({
   service,
@@ -51,7 +51,7 @@ export function ServicePanel({
               <CopyButton value={service.address} />
             </div>
             <p className="mt-1.5 text-[12.5px] text-muted-foreground tnum">
-              {service.protocol} ・ ポート {service.port}
+              {protocolLabel(service.protocol)} ・ ポート {service.port}
             </p>
             {service.ip && (
               <div className="mt-2 flex items-center gap-1.5">

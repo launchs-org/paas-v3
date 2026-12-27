@@ -10,7 +10,7 @@ import { CopyButton, Field, Select, TermLink } from '@/components/launchs/contro
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import { Callout, EmptyState, Mono, PageHeader, TableWrap, Td, Th, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn, protocolLabel } from '@/lib/utils'
 
 export default function ServicesPage() {
   const projectId = useParams<{ id: string }>().id as string
@@ -120,7 +120,7 @@ export default function ServicesPage() {
                   </Td>
                   <Td>
                     <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[12px] uppercase">
-                      {service.protocol}
+                      {protocolLabel(service.protocol)}
                     </span>
                   </Td>
                   <Td>
