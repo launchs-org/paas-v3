@@ -25,6 +25,8 @@ async function fetchRecent(path: string): Promise<LogEntry[]> {
 export function useRecentLogs(path: string | null, live: boolean) {
   return useSWR(path ? '/api/v1' + path + '#recent' : null, () => fetchRecent(path as string), {
     refreshInterval: live ? LOG_POLL_MS : 0,
+    // 既定の 2 秒のままだと、短い間隔の読み直しが捨てられる。
+    dedupingInterval: LOG_POLL_MS / 2,
     shouldRetryOnError: false,
   })
 }
