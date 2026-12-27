@@ -64,6 +64,12 @@ func InvalidRequest(message string) *Error {
 	return New(http.StatusBadRequest, "invalid_request", message)
 }
 
+// IsInvalidRequest は、入力の誤り(400)として断られたかを返す。同じ入力を送り直しても、結果は変わらない。
+func IsInvalidRequest(err error) bool {
+	var apiError *Error
+	return errors.As(err, &apiError) && apiError.Status == http.StatusBadRequest
+}
+
 // Unauthorized は、ログインが必要か、ログインに失敗した(401)。理由は区別しない。
 func Unauthorized() *Error {
 	return New(http.StatusUnauthorized, "unauthorized", "ログインが必要です")

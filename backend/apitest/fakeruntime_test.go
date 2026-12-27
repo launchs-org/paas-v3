@@ -393,6 +393,11 @@ func (fake *fakeRuntime) specRequests(writer http.ResponseWriter, request *http.
 	case request.Method == http.MethodPost:
 		var spec runtime.SpecInput
 		decode(request, &spec)
+		// イメージに rejected を含む版は、受け付けない。
+		if strings.Contains(spec.Image, "rejected") {
+			fail(writer, http.StatusBadRequest, "invalid_request", "イメージの名前が正しくありません")
+			return
+		}
 		fake.specs[workload.ID] = append(specs, spec)
 		workload.SpecVersion = len(fake.specs[workload.ID])
 		// イメージに broken を含む版は、起動に失敗したことにする(反映の済んだ版は、進めない)。

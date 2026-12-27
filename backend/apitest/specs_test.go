@@ -104,14 +104,24 @@ func TestSpecs_版と上書きと失敗時の戻し(test *testing.T) {
 		test.Fatalf("次の版に進みません: %v", fixed["image"])
 	}
 
+	restoreAndReject(test, harness, user, target{spec: specPath, workload: workloadPath, workloadID: text(launched, "id")})
+}
+
+// target は、確かめる spec とワークロード。
+type target struct{ spec, workload, workloadID string }
+
+// restoreAndReject は、古い版の復元と適用、runtime に断られた版の扱いを確かめる。
+func restoreAndReject(test *testing.T, harness *harness, user *client, at target) {
+	test.Helper()
+	specPath, workloadPath, workloadID := at.spec, at.workload, at.workloadID
 	// 古い版を元に新しい版を作る。古い版を選んで適用すると、自動更新は止まる。
 	user.must(http.StatusAccepted, "POST", specPath+"/versions/1/restore", nil)
 	versions := items(user.must(http.StatusOK, "GET", specPath+"/versions", nil))
 	if len(versions) != 5 || versions[0]["from_version"] != float64(1) || versions[0]["image"] != "nginx:1" {
 		test.Fatalf("版の一覧が違います: %v", versions)
 	}
-	user.must(http.StatusAccepted, "POST", specPath+"/apply", map[string]any{"workload_id": text(launched, "id"), "version": 2, "reset": true})
-	state = user.must(http.StatusOK, "GET", workloadPath+"/spec", nil)
+	user.must(http.StatusAccepted, "POST", specPath+"/apply", map[string]any{"workload_id": workloadID, "version": 2, "reset": true})
+	state := user.must(http.StatusOK, "GET", workloadPath+"/spec", nil)
 	if state["applied_version"] != float64(2) || state["auto_update"] != false || strings.Contains(fmt.Sprint(state["overrides"]), "MINE") {
 		test.Fatalf("古い版の適用が違います: %v", state)
 	}
@@ -119,5 +129,12 @@ func TestSpecs_版と上書きと失敗時の戻し(test *testing.T) {
 	harness.app.Specs.Reconcile(context.Background())
 	if latest := user.must(http.StatusOK, "GET", workloadPath, nil); latest["image"] != "nginx:1" {
 		test.Fatalf("自動更新で最新になりません: %v", latest["image"])
+	}
+
+	// runtime に断られた版は、失敗として記録して、送り直さない。
+	refused := user.must(http.StatusAccepted, "PATCH", specPath, map[string]any{"image": "nginx:rejected"})
+	state = user.must(http.StatusOK, "GET", workloadPath+"/spec", nil)
+	if failed, _ := refused["failed"].([]any); len(failed) != 1 || state["failed_version"] != float64(6) {
+		test.Fatalf("断られた版が記録されません: %v %v", refused["failed"], state)
 	}
 }

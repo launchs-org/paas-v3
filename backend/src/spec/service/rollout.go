@@ -70,6 +70,13 @@ func (svc *SpecService) replace(ctx context.Context, next rollout, workloadID st
 // autoReplace は、自動の入れ替えを 1 つ行い、起動の結果を後で確かめるために、途中の版を記録する。
 func (svc *SpecService) autoReplace(ctx context.Context, next rollout, state repository.State) error {
 	if _, replaceError := svc.replace(ctx, next, state.WorkloadID); replaceError != nil {
+		// 中身が誤りで断られた版は、何度送っても同じなので、失敗として記録して試し直さない。
+		if apperror.IsInvalidRequest(replaceError) {
+			state.FailedVersion, state.RollingVersion = next.version, 0
+			if saveError := svc.store.SetState(ctx, state); saveError != nil {
+				return apperror.Internal(saveError)
+			}
+		}
 		return replaceError
 	}
 	state.RollingVersion = next.version
