@@ -39,6 +39,7 @@ import {
   type EdgeKind,
   type GraphEdge,
   type JobNode,
+  type PipelineNode,
   type Rect,
   type RouteNode,
   type ServiceNode,
@@ -46,6 +47,8 @@ import {
   type WorkloadNode,
 } from '@/lib/graph-layout'
 import type { JobDef } from '@/api/jobs'
+import { PipelineStateMark } from '@/components/launchs/pipeline-state'
+import { pipelineProgress, runningPipelineHref, runningStepName, type RunningPipeline } from '@/components/launchs/running-pipelines'
 import type { Route, Service, Volume, Workload, WorkloadStatus } from '@/api/types'
 import { cn, formatCpu } from '@/lib/utils'
 
@@ -431,6 +434,35 @@ function JobCard({ node, projectId }: { node: JobNode; projectId: string }) {
   )
 }
 
+function PipelineCard({ node, projectId }: { node: PipelineNode; projectId: string }) {
+  const { pipeline, rect } = node
+  const progress = pipelineProgress(pipeline.run)
+  const name = runningStepName(pipeline)
+  return (
+    <Link
+      href={runningPipelineHref(projectId, pipeline)}
+      aria-label={`${name}（実行中のジョブ・${progress}）`}
+      className={cn(CARD_BASE, 'flex flex-col border-accent px-3 py-2.5')}
+      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+    >
+      <span className="flex items-start gap-2">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+          <Timer className="size-3.5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-mono text-[12px] font-semibold tracking-tight text-foreground">
+            {name}
+          </span>
+          <span className="mt-0.5 block truncate text-[10.5px] text-muted-foreground">{progress}</span>
+        </span>
+      </span>
+      <span className="mt-auto flex items-center justify-between gap-2">
+        <PipelineStateMark state={pipeline.run.state} className="text-[11px] leading-none" />
+      </span>
+    </Link>
+  )
+}
+
 function InternetCard({
   rect,
   direction,
@@ -505,6 +537,7 @@ export function Topology({
   volumes,
   services,
   jobs,
+  pipelines,
   phase,
   onRetry,
 }: {
@@ -514,6 +547,7 @@ export function Topology({
   volumes: Volume[]
   services: Service[]
   jobs: JobDef[]
+  pipelines: RunningPipeline[]
   phase: Phase
   onRetry: () => void
 }) {
@@ -537,8 +571,8 @@ export function Topology({
   }, [])
 
   const layout = useMemo(
-    () => buildGraph(workloads, routes, volumes, services, jobs),
-    [workloads, routes, volumes, services, jobs],
+    () => buildGraph(workloads, routes, volumes, services, jobs, pipelines),
+    [workloads, routes, volumes, services, jobs, pipelines],
   )
 
   const selectedKey =
@@ -783,7 +817,7 @@ export function Topology({
 
   /* -------------------------- 表示 -------------------------- */
 
-  const empty = workloads.length === 0 && volumes.length === 0 && routes.length === 0
+  const empty = workloads.length === 0 && volumes.length === 0 && routes.length === 0 && pipelines.length === 0
   const showGraph = phase === 'ready' && !empty
   const reduceMotion = usePrefersReducedMotion()
 
@@ -939,11 +973,17 @@ export function Topology({
             width: layout.jobsArea.w,
           }}
         >
-          <span className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">ジョブ</span>
-          <span className="text-[10.5px] text-faint">決まった時刻に動く仕事・上の構成とはつながりません</span>
+          <span className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">
+            ジョブ
+          </span>
+          <span className="text-[10.5px] text-faint">上の構成とはつながりません</span>
           <span className="h-px flex-1 bg-line-strong" />
         </div>
       )}
+
+      {layout.pipelines.map((node) => (
+        <PipelineCard key={node.pipeline.run.id} node={node} projectId={projectId} />
+      ))}
 
       {layout.jobs.map((node) => (
         <JobCard key={node.job.id} node={node} projectId={projectId} />
@@ -1346,6 +1386,23 @@ export function Topology({
                         </li>
                       )
                     })}
+                  </MobileGroup>
+                )}
+
+                {pipelines.length > 0 && (
+                  <MobileGroup title="実行中のジョブ(パイプライン)">
+                    {pipelines.map((item) => (
+                      <li key={item.run.id} className="rounded-[14px] border border-accent bg-surface shadow-card">
+                        <Link href={runningPipelineHref(projectId, item)} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
+                          <Timer className="size-4 shrink-0 text-accent" aria-hidden />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-mono text-[13px] font-semibold text-foreground">{runningStepName(item)}</span>
+                            <span className="block text-[11.5px] text-muted-foreground">{pipelineProgress(item.run)}</span>
+                          </span>
+                          <PipelineStateMark state={item.run.state} />
+                        </Link>
+                      </li>
+                    ))}
                   </MobileGroup>
                 )}
 

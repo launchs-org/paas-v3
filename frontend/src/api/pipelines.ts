@@ -118,6 +118,10 @@ const base = (projectId: string) => "/projects/" + projectId + "/pipelines"
 
 /** パイプラインの呼び出し */
 export const pipelinesApi = {
+  /** 実行の一覧(新しい順) */
+  runs: (projectId: string, pipelineId: string) => api.get<{ items: PipelineRun[] }>(base(projectId) + "/" + pipelineId + "/runs"),
+  /** 一覧 */
+  list: (projectId: string) => api.get<{ items: Pipeline[] }>(base(projectId)),
   /** 作る */
   create: (projectId: string, input: PipelineInput) => api.post<Pipeline>(base(projectId), input),
   /** 丸ごと置きかえる */

@@ -1,5 +1,5 @@
 import { Check, ChevronDown, LoaderCircle, Play, Plus, Square, Timer, TriangleAlert } from 'lucide-react'
-import { useParams } from '@/lib/router'
+import { Link, useParams } from '@/lib/router'
 import { useState } from 'react'
 import { errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
@@ -8,6 +8,8 @@ import type { SpecTemplate } from '@/api/specs'
 import { dateTime } from '@/lib/format'
 import { Field, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
+import { PipelineStateMark } from '@/components/launchs/pipeline-state'
+import { useStepJobs } from '@/components/launchs/running-pipelines'
 import {
   Callout,
   EmptyState,
@@ -239,8 +241,13 @@ export default function JobsPage() {
     blocked: jobsWithState.filter((item) => item.state === 'blocked').length,
   }
   const visibleJobs = jobsWithState.filter((item) => stateFilter === 'all' || item.state === stateFilter)
-  const sortedRuns = [...runs].sort((first, second) => second.created_at.localeCompare(first.created_at))
-  const visibleRuns = sortedRuns.slice(0, limit)
+  // パイプラインの step もジョブの実行なので、同じ記録に時刻の順で混ぜる。
+  const stepJobs = useStepJobs(projectId)
+  const records = [
+    ...runs.map((run) => ({ createdAt: run.created_at, run, stepJob: null })),
+    ...stepJobs.map((stepJob) => ({ createdAt: stepJob.createdAt, run: null, stepJob })),
+  ].sort((first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime())
+  const visibleRecords = records.slice(0, limit)
 
   /** 操作を送る。うまくいかなければ、次にすることを窓で知らせる */
   async function send(action: () => Promise<unknown>, done?: { title: string; body: string }) {
@@ -446,7 +453,7 @@ export default function JobsPage() {
       )}
 
       <h2 className="mb-2 text-[14px] font-semibold">実行の記録</h2>
-      {sortedRuns.length === 0 ? (
+      {records.length === 0 ? (
         <p className="rounded-card border border-dashed border-line bg-inset px-4 py-8 text-center text-[13.5px] text-muted-foreground">
           まだ実行の記録はありません。
         </p>
@@ -458,7 +465,7 @@ export default function JobsPage() {
                 <tr>
                   <Th className="w-[130px]">いつ</Th>
                   <Th>ジョブ</Th>
-                  <Th className="w-[76px]">きっかけ</Th>
+                  <Th className="w-[140px]">きっかけ</Th>
                   <Th>結果</Th>
                   <Th className="w-[120px]">
                     <span className="sr-only">操作</span>
@@ -466,7 +473,35 @@ export default function JobsPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRuns.map((run) => {
+                {visibleRecords.map(({ run, stepJob }) => {
+                  if (stepJob) {
+                    const { step } = stepJob
+                    return (
+                      <tr key={stepJob.key} className="border-t border-line hover:bg-inset/70">
+                        <Td className="text-[13px] text-muted-foreground tnum">{dateTime(stepJob.createdAt)}</Td>
+                        <Td>
+                          <span className="block font-mono text-[13px] font-medium">{stepJob.name}</span>
+                          <span className="block font-mono text-[12px] text-muted-foreground">{step.spec_name || '組み込み'}</span>
+                        </Td>
+                        <Td className="text-[13px] text-muted-foreground">パイプライン #{stepJob.number}</Td>
+                        <Td>
+                          <PipelineStateMark state={step.state} />
+                          {step.reason && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{step.reason}</p>}
+                          {typeof step.exit_code === 'number' && (
+                            <p className="mt-0.5 text-[12.5px] text-muted-foreground tnum">終了コード {step.exit_code}</p>
+                          )}
+                        </Td>
+                        <Td>
+                          <div className="flex justify-end">
+                            <Link href={stepJob.href} className="text-[12.5px] font-medium text-accent hover:underline">
+                              ログ
+                            </Link>
+                          </div>
+                        </Td>
+                      </tr>
+                    )
+                  }
+                  if (!run) return null
                   const stoppable = run.state === 'queued' || run.state === 'starting' || run.state === 'running'
                   return (
                     <tr key={run.id} className="border-t border-line hover:bg-inset/70">
@@ -501,10 +536,10 @@ export default function JobsPage() {
               </tbody>
             </table>
           </TableWrap>
-          {limit < sortedRuns.length && (
+          {limit < records.length && (
             <div className="mt-2.5 flex justify-center">
               <Button variant="outline" size="sm" onClick={() => setLimit((count) => count + 6)}>
-                もっと見る（残り {sortedRuns.length - limit} 件）
+                もっと見る（残り {records.length - limit} 件）
               </Button>
             </div>
           )}

@@ -1,11 +1,12 @@
 import type { JobDef } from '@/api/jobs'
+import type { RunningPipeline } from '@/components/launchs/running-pipelines'
 import type { Route, Service, Volume, Workload } from '@/api/types'
 
 /**
  * 構成図の並べ方。
  * 列は インターネット → 公開 URL → サービス → ワークロード → ボリューム の 5 つ。
  * つながっている相手の位置の平均(重心)の順に並べ替えることで、線の交差を減らす。
- * ジョブは他の部品と線でつながらないので、列の下に離した別のエリアへ置く。
+ * ジョブと実行中のパイプラインは他の部品と線でつながらないので、列の下に離した別のエリアへ置く。
  */
 
 export interface Rect {
@@ -54,6 +55,11 @@ export interface JobNode {
   rect: Rect
 }
 
+export interface PipelineNode {
+  pipeline: RunningPipeline
+  rect: Rect
+}
+
 export interface GraphLayout {
   internet: Rect | null
   egress: Rect | null
@@ -62,6 +68,7 @@ export interface GraphLayout {
   workloads: WorkloadNode[]
   volumes: VolumeNode[]
   jobs: JobNode[]
+  pipelines: PipelineNode[]
   jobsArea: Rect | null
   edges: GraphEdge[]
   rects: Record<string, Rect>
@@ -134,6 +141,7 @@ export function buildGraph(
   volumes: Volume[],
   services: Service[] = [],
   jobs: JobDef[] = [],
+  pipelines: RunningPipeline[] = [],
 ): GraphLayout {
   const workloadById = new Map(workloads.map((workload) => [workload.id, workload]))
   const serviceByWorkloadId = new Map<string, Service[]>()
@@ -411,17 +419,19 @@ export function buildGraph(
   workloadNodes.forEach((node) => (rects[nodeKey.workload(node.workload.id)] = node.rect))
   volumeNodes.forEach((node) => (rects[nodeKey.volume(node.volume.id)] = node.rect))
 
-  /* 列の下に、ジョブだけをまとめた別のエリアを作る */
+  /* 列の下に、実行中のパイプラインとジョブをまとめた別のエリアを作る(上に部品が無くても出す) */
   const mainRects = Object.values(rects)
   let jobsArea: Rect | null = null
   const jobNodes: JobNode[] = []
-  if (jobs.length > 0 && mainRects.length > 0) {
-    const mainWidth = Math.max(...mainRects.map((rect) => rect.x + rect.w))
-    const mainBottom = Math.max(...mainRects.map((rect) => rect.y + rect.h))
-    const minAreaWidth = SIZES.job.w * Math.min(jobs.length, 3) + JOB_GAP_X * (Math.min(jobs.length, 3) - 1) + JOBS_PAD * 2
+  const pipelineNodes: PipelineNode[] = []
+  const count = pipelines.length + jobs.length
+  if (count > 0) {
+    const mainWidth = Math.max(0, ...mainRects.map((rect) => rect.x + rect.w))
+    const mainBottom = mainRects.length > 0 ? Math.max(...mainRects.map((rect) => rect.y + rect.h)) : -JOBS_GAP
+    const minAreaWidth = SIZES.job.w * Math.min(count, 3) + JOB_GAP_X * (Math.min(count, 3) - 1) + JOBS_PAD * 2
     const areaWidth = Math.max(mainWidth, minAreaWidth)
     const perRow = Math.max(1, Math.floor((areaWidth - JOBS_PAD * 2 + JOB_GAP_X) / (SIZES.job.w + JOB_GAP_X)))
-    const rowCount = Math.ceil(jobs.length / perRow)
+    const rowCount = Math.ceil(count / perRow)
     const areaY = mainBottom + JOBS_GAP
     jobsArea = {
       x: 0,
@@ -429,23 +439,19 @@ export function buildGraph(
       w: areaWidth,
       h: JOBS_HEADER + rowCount * SIZES.job.h + Math.max(0, rowCount - 1) * JOB_GAP_Y + JOBS_PAD,
     }
-    jobs.forEach((job, index) => {
-      const col = index % perRow
-      const row = Math.floor(index / perRow)
-      jobNodes.push({
-        job,
-        rect: {
-          x: JOBS_PAD + col * (SIZES.job.w + JOB_GAP_X),
-          y: areaY + JOBS_HEADER + row * (SIZES.job.h + JOB_GAP_Y),
-          w: SIZES.job.w,
-          h: SIZES.job.h,
-        },
-      })
+    const cell = (index: number): Rect => ({
+      x: JOBS_PAD + (index % perRow) * (SIZES.job.w + JOB_GAP_X),
+      y: areaY + JOBS_HEADER + Math.floor(index / perRow) * (SIZES.job.h + JOB_GAP_Y),
+      w: SIZES.job.w,
+      h: SIZES.job.h,
     })
+    // いま動いているものが目に入るように、パイプラインを先に置く。
+    pipelines.forEach((pipeline, index) => pipelineNodes.push({ pipeline, rect: cell(index) }))
+    jobs.forEach((job, index) => jobNodes.push({ job, rect: cell(pipelines.length + index) }))
   }
 
   /* 全体を左上 (0,0) に寄せる */
-  const all = [...mainRects, ...(jobsArea ? [jobsArea] : []), ...jobNodes.map((node) => node.rect)]
+  const all = [...mainRects, ...(jobsArea ? [jobsArea] : []), ...jobNodes.map((node) => node.rect), ...pipelineNodes.map((node) => node.rect)]
   if (all.length === 0) {
     return {
       internet: null,
@@ -455,6 +461,7 @@ export function buildGraph(
       workloads: [],
       volumes: [],
       jobs: [],
+      pipelines: [],
       jobsArea: null,
       edges: [],
       rects,
@@ -481,6 +488,7 @@ export function buildGraph(
     workloads: workloadNodes,
     volumes: volumeNodes,
     jobs: jobNodes,
+    pipelines: pipelineNodes,
     jobsArea,
     edges,
     rects,
