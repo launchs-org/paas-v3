@@ -55,9 +55,9 @@ export function randomSuffix(length = 6) {
 }
 
 /**
- * サービスの通信の種類の表示。クラスタの中の実体は TCP か UDP で、
- * http は「ルートで公開できる TCP のポート」の印なので、TCP と分かるように出す。
+ * サービスの通信の種類の表示。クラスタの中の実体は TCP か UDP。
+ * http は「ルートで公開できる TCP のポート」の印なので、表示は TCP にする。
  */
 export function protocolLabel(protocol: string) {
-  return protocol === 'http' ? 'TCP(HTTP)' : protocol.toUpperCase()
+  return protocol === 'udp' ? 'UDP' : 'TCP'
 }

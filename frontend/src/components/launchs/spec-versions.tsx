@@ -1,4 +1,5 @@
 // spec の版の表示。ワークロード側(適用、自動更新、上書き)と、spec 側(版の一覧)。
+import { protocolLabel } from '@/lib/utils'
 import { useState } from 'react'
 import { api, errorText } from '@/api/client'
 import { useApi } from '@/api/hooks'
@@ -15,7 +16,7 @@ function lines(version: SpecVersion): string[] {
   return [
     `イメージ ${version.image}`,
     ...(version.command.length + version.args.length > 0 ? [`コマンド ${[...version.command, ...version.args].join(' ')}`] : []),
-    ...version.ports.map((port) => `ポート ${port.name} ${port.port}/${port.protocol}`),
+    ...version.ports.map((port) => `ポート ${port.name} ${port.port}/${protocolLabel(port.protocol)}`),
     ...version.env_names.map((name) => `環境変数 ${name}`),
     ...version.file_paths.map((path) => `設定ファイル ${path}`),
   ]
