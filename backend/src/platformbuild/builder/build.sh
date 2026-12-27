@@ -7,8 +7,10 @@ if [ ! -f "$DOCKERFILE" ]; then
 fi
 echo "== Dockerfile でビルドします: $DOCKERFILE(フォルダ $BUILD_CONTEXT)"
 buildctl --version
-exec buildctl-daemonless.sh build --progress plain --frontend dockerfile.v0 \
+buildctl-daemonless.sh build --progress plain --frontend dockerfile.v0 \
   --local "context=$BUILD_CONTEXT" \
   --local "dockerfile=$(dirname "$DOCKERFILE")" \
   --opt "filename=$(basename "$DOCKERFILE")" \
   --output type=oci,tar=false,dest=/workspace/out/image
+# 次の step は別の Pod で読むので、書き込みをディスクまで出してから終わる。
+sync

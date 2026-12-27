@@ -3,8 +3,10 @@ set -eu
 cd /workspace/src
 echo "== Railpack の計画でビルドします(フォルダ $BUILD_CONTEXT)"
 buildctl --version
-exec buildctl-daemonless.sh build --progress plain --frontend gateway.v0 \
+buildctl-daemonless.sh build --progress plain --frontend gateway.v0 \
   --opt "source=$RAILPACK_FRONTEND" \
   --local "context=$BUILD_CONTEXT" \
   --local "dockerfile=/workspace/plan" \
   --output type=oci,tar=false,dest=/workspace/out/image
+# 次の step は別の Pod で読むので、書き込みをディスクまで出してから終わる。
+sync

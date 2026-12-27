@@ -14,6 +14,11 @@ if [ "$size" -gt "$MAX_IMAGE_BYTES" ]; then
   echo "イメージが大きすぎます: $((size / 1048576)) MB(上限は $((MAX_IMAGE_BYTES / 1048576)) MB、圧縮後)。Dockerfile の段を分けるなどして、小さくしてください" >&2
   exit 1
 fi
+if [ ! -f out/image/index.json ]; then
+  echo "ビルドの出力に index.json がありません。出力の中身:" >&2
+  ls -laR out >&2
+  exit 1
+fi
 echo "== レジストリに保存します: $IMAGE:$commit(圧縮後 $((size / 1048576)) MB)"
 # CRANE_FLAGS は、PaaS が決める(HTTP のレジストリなら --insecure)。
 reference="$(crane push $CRANE_FLAGS out/image "$IMAGE:$commit")"
