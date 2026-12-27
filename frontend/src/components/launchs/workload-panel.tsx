@@ -17,8 +17,8 @@ import {
 import { Link } from '@/lib/router'
 import { useRouter } from '@/lib/router'
 import { useState } from 'react'
-import { api, ApiError, errorText } from '@/api/client'
 import { githubApi } from '@/api/github'
+import { errorText } from '@/api/client'
 import { useRefresh } from '@/api/hooks'
 import type { Mount, Port, Workload } from '@/api/types'
 import { workloadApi, type EnvRow, type FileRow, type WorkloadChange, type WorkloadDetail } from '@/api/workload'
@@ -39,6 +39,7 @@ import { LogViewer } from '@/components/launchs/log-viewer'
 import { MetricsPanel } from '@/components/launchs/metrics'
 import { GithubCard } from '@/components/launchs/github-card'
 import { PanelTabs, Section } from '@/components/launchs/panel-parts'
+import { WorkloadSpecCard } from '@/components/launchs/spec-versions'
 import { Callout, FieldError, Mono, StatusMark, inputClass, textareaClass } from '@/components/launchs/ui'
 import { Button, buttonClass } from '@/components/ui/button'
 import { cn, formatSize } from '@/lib/utils'
@@ -243,10 +244,6 @@ export function WorkloadPanel({
   }
   const hasPortError = draft.ports.some((port, index) => portError(port, index) !== '')
 
-  // 自動の入れ替えを止めているもの(古い版に戻した)は、このワークロードだけを直す。
-  const follows = workload.spec?.workloads.find((used) => used.id === workload.id)?.follow ?? false
-  const otherWorkloads = follows ? (workload.spec?.workloads ?? []).filter((used) => used.id !== workload.id && used.follow).map((used) => used.name) : []
-
   const routeHits = workload.routes.flatMap((route) =>
     route.paths
       .filter((path) => path.workload_id === workload.id)
@@ -258,19 +255,12 @@ export function WorkloadPanel({
     setPortsTouched(false)
   }
 
-  /** 直した項目だけを送る。spec を追っているワークロードは spec を直す(同じ spec を使うものにも反映される) */
+  /** 直した項目だけを送る。ここでの変更はこのワークロードだけのもので、spec は変えない */
   async function applyDraft() {
     setApplyOpen(false)
     const ok = await run(async () => {
       const change = changeOf(base, draft)
-      if (Object.keys(change).length > 0) {
-        if (workload.spec && follows) {
-          const result = await api.patch<{ failed: string[] }>(`/projects/${projectId}/specs/${workload.spec.id}`, change)
-          if (result.failed.length > 0) throw new ApiError(409, 'apply_failed', `次のワークロードは入れ替えられませんでした: ${result.failed.join('、')}`)
-        } else {
-          await actions.update(change)
-        }
-      }
+      if (Object.keys(change).length > 0) await actions.update(change)
       for (const mount of base.mounts) {
         if (!draft.mounts.some((next) => next.volume === mount.volume && next.path === mount.path)) await actions.unmount(mount.volume)
       }
@@ -448,6 +438,10 @@ export function WorkloadPanel({
           </Section>
         )}
 
+        <Section title="spec の版">
+          <WorkloadSpecCard projectId={projectId} workloadId={workload.id} onChanged={() => void refresh()} />
+        </Section>
+
         <Section title="ラベル">
           <LabelEditor labels={workload.labels} onChange={(names) => void run(() => actions.setLabels(names))} />
         </Section>
@@ -461,11 +455,6 @@ export function WorkloadPanel({
                   ? `テンプレート「${workload.origin.template_name}」`
                   : 'イメージ'}
             </ItemList>
-            <ItemList label="スペックの版">
-              <span className="tnum">v{appliedVersion}</span>
-              <span className="ml-1.5 text-[12.5px] text-success">反映中</span>
-              {diffRows.length > 0 && <span className="ml-1.5 text-[12.5px] text-warning">未反映の変更あり</span>}
-            </ItemList>
             <ItemList label="作成">{dateTime(workload.created_at)}</ItemList>
             <ItemList label="最後に反映した日時">{reflectedAt ?? 'まだありません'}</ItemList>
             <ItemList label="環境変数">
@@ -476,15 +465,6 @@ export function WorkloadPanel({
             </ItemList>
             <ItemList label="内部の名前" className="col-span-2">
               <Mono className="break-all">{workload.internal_address}</Mono>
-            </ItemList>
-            <ItemList label="spec" className="col-span-2">
-              {workload.spec ? (
-                <Link href={`/projects/${projectId}/specs`} className="font-mono text-[13px] text-accent underline-offset-4 hover:underline">
-                  {workload.spec.name}
-                </Link>
-              ) : (
-                <span className="text-muted-foreground">使っていません</span>
-              )}
             </ItemList>
           </dl>
         </Section>
@@ -1183,11 +1163,7 @@ export function WorkloadPanel({
         }}
       >
         <p>反映すると、新しいバージョン（v{appliedVersion + 1}）としてコンテナが入れ替わります。</p>
-        {otherWorkloads.length > 0 && (
-          <p className="mt-1.5">
-            同じ spec を使う次のワークロードにも、同じ変更が反映されます: <Mono>{otherWorkloads.join('、')}</Mono>
-          </p>
-        )}
+        {workload.spec && <p className="mt-1.5">この変更はこのワークロードだけの上書きになります。spec は変わりません。</p>}
         {diffRows.length > 0 && (
           <ul className="mt-2 space-y-1 text-[13.5px]">
             {diffRows.map((row, index) => (
@@ -1220,7 +1196,7 @@ export function WorkloadPanel({
           void run(() => actions.rollback(version), { title: `v${version} に戻しています`, body: 'その版の中身を新しい版として反映します。' })
         }}
       >
-        戻すと、いまの設定は新しい版として残ります。戻したあとも、もう一度前へ進められます。
+        戻すと、spec の自動更新はオフになります。戻したあとも、もう一度前へ進められます。
       </ConfirmDialog>
 
       <ConfirmDialog

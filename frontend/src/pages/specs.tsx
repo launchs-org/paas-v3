@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Layers, Plus, Search } from 'lucide-react'
+import { ChevronRight, Layers, Plus, Search } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useParams, useRouter } from '@/lib/router'
 import { useState } from 'react'
@@ -13,6 +13,7 @@ import type { Route, Volume, Workload } from '@/api/types'
 import { ago, envToText, parseEnvLines, workloadNameOk } from '@/lib/format'
 import { Field, ReplicaPicker, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
+import { SpecVersionsDialog } from '@/components/launchs/spec-versions'
 import { PortsEditor, portsError, type PortInput } from '@/components/launchs/ports-editor'
 import {
   Callout,
@@ -46,7 +47,7 @@ export default function SpecsPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [launchTarget, setLaunchTarget] = useState<SpecTemplate | null>(null)
   const [editTarget, setEditTarget] = useState<SpecTemplate | null>(null)
-  const [applyTarget, setApplyTarget] = useState<SpecTemplate | null>(null)
+  const [versionsTarget, setVersionsTarget] = useState<SpecTemplate | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SpecTemplate | null>(null)
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
 
@@ -310,7 +311,7 @@ export default function SpecsPage() {
                                         className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[13px] hover:border-line-strong"
                                       >
                                         {width.name}
-                                        {!width.follow && <span className="text-[11.5px] text-muted-foreground">（自動の入れ替えは停止中）</span>}
+                                        {!width.follow && <span className="text-[11.5px] text-muted-foreground">（自動更新オフ）</span>}
                                       </Link>
                                     </li>
                                   ))}
@@ -330,14 +331,8 @@ export default function SpecsPage() {
                         </div>
 
                         <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setApplyTarget(spec)}
-                            disabled={!used}
-                            title={!used ? '適用できるワークロードがありません' : undefined}
-                          >
-                            適用する
+                          <Button variant="outline" size="sm" onClick={() => setVersionsTarget(spec)}>
+                            版の一覧
                           </Button>
                           <Button variant="outline" size="sm" onClick={() => setEditTarget(spec)}>
                             直す
@@ -405,16 +400,8 @@ export default function SpecsPage() {
         />
       )}
 
-      {applyTarget && (
-        <ApplyDialog
-          spec={applyTarget}
-          onClose={() => setApplyTarget(null)}
-          onApply={(workloadId) => {
-            const spec = applyTarget
-            setApplyTarget(null)
-            void run(() => api.post(`${base}/specs/${spec.id}/apply`, { workload_id: workloadId }), { title: '適用しました', body: '選んだワークロードに、この spec の内容を反映します。' })
-          }}
-        />
+      {versionsTarget && (
+        <SpecVersionsDialog projectId={projectId} spec={versionsTarget} onClose={() => setVersionsTarget(null)} onRestored={() => void refresh()} />
       )}
 
       <ConfirmDialog
@@ -660,7 +647,7 @@ function EditSpecDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={`${spec.name} を直す`}
-      description="直すと、新しい版になります。使っているワークロードは、入れ替えのときに新しい版になります。"
+      description="直すと、新しい版になります。自動更新がオンのワークロードは、新しい版に入れ替わります。ワークロードで上書きした値は残ります。"
       width="lg"
       footer={
         <>
@@ -710,43 +697,6 @@ function EditSpecDialog({
           </Callout>
         )}
       </div>
-    </Dialog>
-  )
-}
-
-function ApplyDialog({ spec, onClose, onApply }: { spec: SpecTemplate; onClose: () => void; onApply: (workloadId: string) => void }) {
-  const [workloadId, setWorkloadId] = useState(spec.workloads[0]?.id ?? '')
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title="この spec を適用する"
-      description="選んだワークロードに、この spec の内容を反映します。"
-      width="md"
-      footer={
-        <>
-          <Button variant="ghost" size="md" onClick={onClose}>
-            キャンセル
-          </Button>
-          <Button variant="primary" size="md" disabled={!workloadId} onClick={() => onApply(workloadId)}>
-            適用する
-          </Button>
-        </>
-      }
-    >
-      <Field label="ワークロード" htmlFor="apply-workload">
-        <Select id="apply-workload" value={workloadId} onChange={(event) => setWorkloadId(event.target.value)}>
-          {spec.workloads.map((width) => (
-            <option key={width.id} value={width.id}>
-              {width.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <p className="mt-3 text-[13px] text-muted-foreground">
-        <Check className="mr-1 inline size-3.5 text-success" aria-hidden />
-        適用すると、選んだワークロードの設定が新しい版に入れ替わります。
-      </p>
     </Dialog>
   )
 }

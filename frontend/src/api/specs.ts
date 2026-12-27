@@ -21,3 +21,29 @@ export interface SpecValues {
   env: { name: string; value: string }[]
   files: { path: string; content: string }[]
 }
+
+/** spec の版 1 つ */
+export interface SpecVersion {
+  version: number
+  image: string
+  source: "manual" | "build"
+  commit: string
+  from_version: number
+  command: string[]
+  args: string[]
+  ports: SpecTemplate["ports"]
+  env_names: string[]
+  file_paths: string[]
+  created_at: string
+}
+
+/** ワークロードが使っている spec の版と、上書き */
+export interface WorkloadSpecState {
+  spec_id: string
+  spec_name: string
+  applied_version: number
+  latest_version: number
+  auto_update: boolean
+  failed_version: number
+  overrides: { env: string[]; files: string[]; ports: string[]; command: boolean; health_check: boolean }
+}
