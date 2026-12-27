@@ -89,6 +89,7 @@ const SIZES = {
 }
 
 const COL_GAP = 80
+const VOLUME_COL_GAP = 152
 const ROW_GAP_ROUTE = 28
 const ROW_GAP_SERVICE = 22
 const ROW_GAP_WORKLOAD = 28
@@ -107,7 +108,8 @@ const STEP_GAP = 44
 export const nodeKey = {
   route: (name: string) => `route:${name}`,
   workload: (id: string) => `wl:${id}`,
-  service: (name: string) => `svc:${name}`,
+  // サービスの名前はワークロードの中でだけ重ならない(どれも http になりがち)ので、持ち主と組にする。
+  service: (service: Pick<Service, 'workload_id' | 'name'>) => `svc:${service.workload_id}/${service.name}`,
   volume: (id: string) => `vol:${id}`,
   job: (id: string) => `job:${id}`,
   step: (runId: string, index: number) => `step:${runId}:${index}`,
@@ -191,10 +193,10 @@ export function buildGraph(
   let routeOrder = [...routes]
 
   for (let pass = 0; pass < 2; pass += 1) {
-    const serviceIndex = new Map(serviceOrder.map((service, index) => [service.name, index]))
+    const serviceIndex = new Map(serviceOrder.map((service, index) => [nodeKey.service(service), index]))
     routeOrder = sortByBarycenter(routeOrder, (route) => {
       const indexes = servicesForRoute(route)
-        .map((service) => serviceIndex.get(service.name))
+        .map((service) => serviceIndex.get(nodeKey.service(service)))
         .filter((value): value is number => typeof value === 'number')
       return indexes.length ? average(indexes) : Number.POSITIVE_INFINITY
     })
@@ -207,11 +209,11 @@ export function buildGraph(
       return indexes.length ? average(indexes) : Number.POSITIVE_INFINITY
     })
 
-    const nextServiceIndex = new Map(serviceOrder.map((service, index) => [service.name, index]))
+    const nextServiceIndex = new Map(serviceOrder.map((service, index) => [nodeKey.service(service), index]))
     workloadOrder = sortByBarycenter(workloadOrder, (workload) => {
       const indexes = serviceOrder
         .filter((service) => service.workload_id === workload.id)
-        .map((service) => nextServiceIndex.get(service.name)!)
+        .map((service) => nextServiceIndex.get(nodeKey.service(service))!)
       return indexes.length ? average(indexes) : Number.POSITIVE_INFINITY
     })
   }
@@ -230,7 +232,8 @@ export function buildGraph(
   const routeX = internetX + SIZES.internet.w + COL_GAP
   const serviceX = routeX + SIZES.route.w + COL_GAP
   const workloadX = serviceX + SIZES.service.w + COL_GAP
-  const volumeX = workloadX + SIZES.workload.w + COL_GAP
+  // ボリュームとの間は、線に乗せるマウント先(最大 116px)がカードに隠れない幅にする。
+  const volumeX = workloadX + SIZES.workload.w + VOLUME_COL_GAP
 
   const workloadNodes: WorkloadNode[] = workloadColumn.map(({ item: workload, rect }) => ({
     workload,
@@ -379,7 +382,7 @@ export function buildGraph(
       edges.push({
         id: `route-${route.name}-${path.id ?? index}`,
         from: nodeKey.route(route.name),
-        to: service ? nodeKey.service(service.name) : nodeKey.workload(path.workload_id),
+        to: service ? nodeKey.service(service) : nodeKey.workload(path.workload_id),
         kind: 'route',
         label: path.path,
         flow: target.status === 'running',
@@ -393,8 +396,8 @@ export function buildGraph(
     const owner = workloadById.get(service.workload_id)
     if (!owner) return
     edges.push({
-      id: `service-${service.name}-owner`,
-      from: nodeKey.service(service.name),
+      id: `service-${service.workload_id}-${service.name}-owner`,
+      from: nodeKey.service(service),
       to: nodeKey.workload(owner.id),
       kind: 'service',
       label: `:${service.port}`,
@@ -451,7 +454,7 @@ export function buildGraph(
   if (internet) rects.internet = internet
   if (egress) rects.egress = egress
   routeNodes.forEach((node) => (rects[nodeKey.route(node.route.name)] = node.rect))
-  serviceNodes.forEach((node) => (rects[nodeKey.service(node.service.name)] = node.rect))
+  serviceNodes.forEach((node) => (rects[nodeKey.service(node.service)] = node.rect))
   workloadNodes.forEach((node) => (rects[nodeKey.workload(node.workload.id)] = node.rect))
   volumeNodes.forEach((node) => (rects[nodeKey.volume(node.volume.id)] = node.rect))
 

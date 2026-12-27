@@ -525,7 +525,7 @@ type Selection =
   | { kind: 'workload'; id: string }
   | { kind: 'volume'; id: string }
   | { kind: 'route'; name: string }
-  | { kind: 'service'; name: string }
+  | { kind: 'service'; key: string }
   | null
 
 type Phase = 'loading' | 'error' | 'ready'
@@ -583,7 +583,7 @@ export function Topology({
         : selected.kind === 'volume'
           ? nodeKey.volume(selected.id)
           : selected.kind === 'service'
-            ? nodeKey.service(selected.name)
+            ? selected.key
             : nodeKey.route(selected.name)
   const panelOpen = selectedKey !== null
 
@@ -803,7 +803,7 @@ export function Topology({
   const selectedWorkload = selected?.kind === 'workload' ? workloads.find((workload) => workload.id === selected.id) : undefined
   const selectedVolume = selected?.kind === 'volume' ? volumes.find((volume) => volume.id === selected.id) : undefined
   const selectedRoute = selected?.kind === 'route' ? routes.find((route) => route.name === selected.name) : undefined
-  const selectedService = selected?.kind === 'service' ? services.find((service) => service.name === selected.name) : undefined
+  const selectedService = selected?.kind === 'service' ? services.find((service) => nodeKey.service(service) === selected.key) : undefined
 
   const panelLabel = selectedWorkload
     ? `${selectedWorkload.name} の中身`
@@ -944,11 +944,11 @@ export function Topology({
 
       {layout.services.map((node) => (
         <ServiceCard
-          key={node.service.name}
+          key={nodeKey.service(node.service)}
           node={node}
-          selected={selectedKey === nodeKey.service(node.service.name)}
-          dimmed={Boolean(selectedKey) && !neighbors.has(nodeKey.service(node.service.name))}
-          onSelect={() => setSelected({ kind: 'service', name: node.service.name })}
+          selected={selectedKey === nodeKey.service(node.service)}
+          dimmed={Boolean(selectedKey) && !neighbors.has(nodeKey.service(node.service))}
+          onSelect={() => setSelected({ kind: 'service', key: nodeKey.service(node.service) })}
         />
       ))}
 
@@ -1249,11 +1249,11 @@ export function Topology({
                 {services.length > 0 && (
                   <MobileGroup title="サービス">
                     {services.map((service) => (
-                      <li key={service.name} className="rounded-[14px] border border-line bg-surface shadow-card">
+                      <li key={nodeKey.service(service)} className="rounded-[14px] border border-line bg-surface shadow-card">
                         <button
                           type="button"
                           aria-label={`${service.name}（サービス・${service.protocol} ${service.port}）`}
-                          onClick={() => setSelected({ kind: 'service', name: service.name })}
+                          onClick={() => setSelected({ kind: 'service', key: nodeKey.service(service) })}
                           className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left"
                         >
                           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ksvc-soft text-ksvc">
