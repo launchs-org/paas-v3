@@ -62,6 +62,12 @@ export interface PipelineNode {
   rect: Rect
 }
 
+/** パイプライン 1 本の囲み。名前は、幅の狭い step のカードではなく、ここに出す */
+export interface PipelineGroup {
+  pipeline: RunningPipeline
+  rect: Rect
+}
+
 export interface GraphLayout {
   internet: Rect | null
   egress: Rect | null
@@ -71,6 +77,7 @@ export interface GraphLayout {
   volumes: VolumeNode[]
   jobs: JobNode[]
   pipelines: PipelineNode[]
+  pipelineGroups: PipelineGroup[]
   jobsArea: Rect | null
   edges: GraphEdge[]
   rects: Record<string, Rect>
@@ -87,6 +94,10 @@ const SIZES = {
   job: { w: 244, h: 96 },
   egress: { w: 208, h: 64 },
 }
+
+/* パイプラインの囲みの、内側の余白と、名前を置く高さ */
+const GROUP_PAD = 14
+const GROUP_HEADER = 36
 
 const COL_GAP = 80
 const VOLUME_COL_GAP = 152
@@ -464,6 +475,7 @@ export function buildGraph(
   const looseJobs = jobs.filter((job) => !usesVolume(job))
   const jobNodes: JobNode[] = [...attachedJobs]
   const pipelineNodes: PipelineNode[] = []
+  const pipelineGroups: PipelineGroup[] = []
   if (pipelines.length + looseJobs.length > 0) {
     const mainWidth = Math.max(0, ...mainRects.map((rect) => rect.x + rect.w))
     const mainBottom = mainRects.length > 0 ? Math.max(...mainRects.map((rect) => rect.y + rect.h)) : -JOBS_GAP
@@ -471,14 +483,24 @@ export function buildGraph(
     const areaWidth = Math.max(
       mainWidth,
       rowWidth(Math.min(looseJobs.length, 3), JOB_GAP_X),
-      ...pipelines.map((item) => rowWidth(item.run.steps.length, STEP_GAP)),
+      ...pipelines.map((item) => rowWidth(item.run.steps.length, STEP_GAP) + GROUP_PAD * 2),
     )
     const areaY = mainBottom + JOBS_GAP
     let rowY = areaY + JOBS_HEADER
-    // パイプラインは 1 本を 1 行にして、step を実行の順に左から右へ並べる。
+    // パイプラインは 1 本を 1 つの囲みにして、step を実行の順に左から右へ並べる。
     pipelines.forEach((pipeline) => {
+      const count = Math.max(1, pipeline.run.steps.length)
+      pipelineGroups.push({
+        pipeline,
+        rect: {
+          x: JOBS_PAD,
+          y: rowY,
+          w: SIZES.job.w * count + STEP_GAP * (count - 1) + GROUP_PAD * 2,
+          h: GROUP_HEADER + SIZES.job.h + GROUP_PAD,
+        },
+      })
       pipeline.run.steps.forEach((step, stepIndex) => {
-        const rect = { x: JOBS_PAD + stepIndex * (SIZES.job.w + STEP_GAP), y: rowY, w: SIZES.job.w, h: SIZES.job.h }
+        const rect = { x: JOBS_PAD + GROUP_PAD + stepIndex * (SIZES.job.w + STEP_GAP), y: rowY + GROUP_HEADER, w: SIZES.job.w, h: SIZES.job.h }
         pipelineNodes.push({ pipeline, stepIndex, rect })
         rects[nodeKey.step(pipeline.run.id, stepIndex)] = rect
         if (stepIndex > 0) {
@@ -492,7 +514,7 @@ export function buildGraph(
           })
         }
       })
-      rowY += SIZES.job.h + JOB_GAP_Y
+      rowY += GROUP_HEADER + SIZES.job.h + GROUP_PAD + JOB_GAP_Y
     })
     const perRow = Math.max(1, Math.floor((areaWidth - JOBS_PAD * 2 + JOB_GAP_X) / (SIZES.job.w + JOB_GAP_X)))
     looseJobs.forEach((job, index) => {
@@ -504,12 +526,12 @@ export function buildGraph(
       }
       jobNodes.push({ job, rect })
     })
-    const bottom = Math.max(...[...pipelineNodes, ...jobNodes.slice(attachedJobs.length)].map((node) => node.rect.y + node.rect.h))
+    const bottom = Math.max(...[...pipelineGroups, ...jobNodes.slice(attachedJobs.length)].map((node) => node.rect.y + node.rect.h))
     jobsArea = { x: 0, y: areaY, w: areaWidth, h: bottom - areaY + JOBS_PAD }
   }
 
   /* 全体を左上 (0,0) に寄せる */
-  const all = [...mainRects, ...(jobsArea ? [jobsArea] : []), ...jobNodes.slice(attachedJobs.length).map((node) => node.rect), ...pipelineNodes.map((node) => node.rect)]
+  const all = [...mainRects, ...(jobsArea ? [jobsArea] : []), ...jobNodes.slice(attachedJobs.length).map((node) => node.rect), ...pipelineNodes.map((node) => node.rect), ...pipelineGroups.map((group) => group.rect)]
   if (all.length === 0) {
     return {
       internet: null,
@@ -520,6 +542,7 @@ export function buildGraph(
       volumes: [],
       jobs: [],
       pipelines: [],
+      pipelineGroups: [],
       jobsArea: null,
       edges: [],
       rects,
@@ -547,6 +570,7 @@ export function buildGraph(
     volumes: volumeNodes,
     jobs: jobNodes,
     pipelines: pipelineNodes,
+    pipelineGroups,
     jobsArea,
     edges,
     rects,

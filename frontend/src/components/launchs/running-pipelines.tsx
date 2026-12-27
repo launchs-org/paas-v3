@@ -1,6 +1,6 @@
 // パイプラインの step は 1 つずつがジョブの実行なので、ジョブの画面と構成図にもジョブとして出すための読み取り。
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { POLL_MS, useApi } from '@/api/hooks'
 import { pipelineActive, pipelinesApi, type Pipeline, type PipelineRun, type PipelineRunStep } from '@/api/pipelines'
@@ -50,6 +50,28 @@ export function pipelineProgress(run: PipelineRun): string {
 
 export const runningPipelineHref = (projectId: string, item: RunningPipeline) =>
   `/projects/${projectId}/pipelines/${item.pipelineId}/runs/${item.run.id}`
+
+/** かかった時間。動いている間は、今までの時間 */
+export function elapsed(step: PipelineRunStep): string {
+  if (!step.started_at) return ''
+  const end = step.finished_at ? new Date(step.finished_at).getTime() : Date.now()
+  const total = Math.max(0, Math.round((end - new Date(step.started_at).getTime()) / 1000))
+  if (total < 60) return `${total} 秒`
+  const minutes = Math.floor(total / 60)
+  return minutes < 60 ? `${minutes} 分 ${total % 60} 秒` : `${Math.floor(minutes / 60)} 時間 ${minutes % 60} 分`
+}
+
+/** step のかかった時間。動いている間は、1 秒ごとに進める(読み取りの間隔より細かく見せるため) */
+export function StepElapsed({ step, className }: { step: PipelineRunStep; className?: string }) {
+  const [, setTick] = useState(0)
+  const running = step.state === 'running'
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => setTick((tick) => tick + 1), 1000)
+    return () => clearInterval(timer)
+  }, [running])
+  return <span className={className}>{elapsed(step)}</span>
+}
 
 /** step の実行 1 つ(ジョブの実行の記録に並べる) */
 export interface StepJob {

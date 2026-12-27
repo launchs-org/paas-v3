@@ -5,6 +5,7 @@ import { useApi } from '@/api/hooks'
 import type { PipelineRun, PipelineRunStep, PipelineStepLogs, PipelineStepState } from '@/api/pipelines'
 import { Toggle } from '@/components/launchs/controls'
 import { PipelineStateMark } from '@/components/launchs/pipeline-state'
+import { elapsed } from '@/components/launchs/running-pipelines'
 import { inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
 import { downloadText } from '@/lib/download'
@@ -23,16 +24,6 @@ const BAR: Record<PipelineStepState, string> = {
   failed: 'bg-danger',
   skipped: 'bg-line',
   cancelled: 'bg-faint',
-}
-
-/** かかった時間。動いている間は、今までの時間 */
-function elapsed(step: PipelineRunStep): string {
-  if (!step.started_at) return ''
-  const end = step.finished_at ? new Date(step.finished_at).getTime() : Date.now()
-  const total = Math.max(0, Math.round((end - new Date(step.started_at).getTime()) / 1000))
-  if (total < 60) return `${total} 秒`
-  const minutes = Math.floor(total / 60)
-  return minutes < 60 ? `${minutes} 分 ${total % 60} 秒` : `${Math.floor(minutes / 60)} 時間 ${minutes % 60} 分`
 }
 
 /** 動いていない step と、まだ始まっていない step はログが無い */

@@ -39,6 +39,7 @@ import {
   type EdgeKind,
   type GraphEdge,
   type JobNode,
+  type PipelineGroup,
   type PipelineNode,
   type Rect,
   type RouteNode,
@@ -48,7 +49,7 @@ import {
 } from '@/lib/graph-layout'
 import type { JobDef } from '@/api/jobs'
 import { PipelineStateMark } from '@/components/launchs/pipeline-state'
-import { pipelineProgress, runningPipelineHref, runningStepName, type RunningPipeline } from '@/components/launchs/running-pipelines'
+import { pipelineProgress, runningPipelineHref, StepElapsed, runningStepName, type RunningPipeline } from '@/components/launchs/running-pipelines'
 import type { Route, Service, Volume, Workload, WorkloadStatus } from '@/api/types'
 import { cn, formatCpu, protocolLabel } from '@/lib/utils'
 
@@ -438,12 +439,12 @@ function JobCard({ node, projectId }: { node: JobNode; projectId: string }) {
 function PipelineCard({ node, projectId }: { node: PipelineNode; projectId: string }) {
   const { pipeline, stepIndex, rect } = node
   const step = pipeline.run.steps[stepIndex]
-  const name = `${pipeline.name} / ${step.name}`
-  const progress = `パイプライン #${pipeline.run.number}・${stepIndex + 1} / ${pipeline.run.steps.length}`
+  // パイプラインの名前は囲みに出すので、カードには step の名前だけを書く。
+  const progress = `ステップ ${stepIndex + 1} / ${pipeline.run.steps.length}`
   return (
     <Link
       href={runningPipelineHref(projectId, pipeline)}
-      aria-label={`${name}（パイプラインのジョブ・${progress}）`}
+      aria-label={`${pipeline.name} / ${step.name}（パイプラインのジョブ・${progress}）`}
       className={cn(CARD_BASE, 'flex flex-col px-3 py-2.5', step.state === 'running' ? 'border-accent' : 'border-line')}
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
     >
@@ -452,14 +453,39 @@ function PipelineCard({ node, projectId }: { node: PipelineNode; projectId: stri
           <Timer className="size-3.5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-mono text-[12px] font-semibold tracking-tight text-foreground">{name}</span>
+          <span className="block truncate font-mono text-[12px] font-semibold tracking-tight text-foreground" title={step.name}>
+            {step.name}
+          </span>
           <span className="mt-0.5 block truncate text-[10.5px] text-muted-foreground">{progress}</span>
         </span>
       </span>
-      <span className="mt-auto flex items-center">
+      <span className="mt-auto flex items-center justify-between gap-2">
         <PipelineStateMark state={step.state} className="text-[11px] leading-none" />
+        <StepElapsed step={step} className="shrink-0 text-[10.5px] leading-none text-muted-foreground tnum" />
       </span>
     </Link>
+  )
+}
+
+/** パイプライン 1 本の囲み。名前から実行の画面へ行ける */
+function PipelineFrame({ group, projectId }: { group: PipelineGroup; projectId: string }) {
+  const { pipeline, rect } = group
+  return (
+    <div
+      className="pointer-events-none absolute rounded-2xl border border-dashed border-line-strong"
+      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+    >
+      <Link
+        href={runningPipelineHref(projectId, pipeline)}
+        className="pointer-events-auto flex h-9 items-center gap-2 px-3.5"
+        title={pipeline.name}
+      >
+        <span className="min-w-0 truncate font-mono text-[12px] font-semibold tracking-tight text-foreground">
+          {pipeline.name}
+        </span>
+        <span className="shrink-0 text-[10.5px] text-muted-foreground">パイプライン #{pipeline.run.number}</span>
+      </Link>
+    </div>
   )
 }
 
@@ -979,6 +1005,10 @@ export function Topology({
           <span className="h-px flex-1 bg-line-strong" />
         </div>
       )}
+
+      {layout.pipelineGroups.map((group) => (
+        <PipelineFrame key={group.pipeline.run.id} group={group} projectId={projectId} />
+      ))}
 
       {layout.pipelines.map((node) => (
         <PipelineCard key={`${node.pipeline.run.id}-${node.stepIndex}`} node={node} projectId={projectId} />
