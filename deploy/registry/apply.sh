@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 SERVICE="${SERVICE:-paas-registry}"
 NODE_PORT="${NODE_PORT:-30501}"
 # 後から大きくはできるが、小さくはできない(増やすには、StorageClass が拡張に対応している必要がある)
-SIZE="${SIZE:-50Gi}"
+SIZE="${SIZE:-30Gi}"
 # backend から zot を呼ぶ URL(掃除に使う)。指定が無ければ、backend がクラスタの中にいる前提の値(後で知らせる)。
 API_URL_GIVEN="${API_URL:-}"
 API_URL="${API_URL:-http://registry.paas-registry.svc:5000}"
