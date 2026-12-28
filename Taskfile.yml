@@ -80,6 +80,20 @@ tasks:
       - docker compose -f ../compose.yaml up -d --wait paas-db
       - go test -race -count=1 ./...
 
+  cli:test:
+    desc: CLI の lint とテスト
+    deps: [tools]
+    dir: cli
+    cmds:
+      - "{{.TOOLS_BIN}}/golangci-lint run --config ../.golangci.yml ./..."
+      - go test -race -count=1 ./...
+
+  cli:build:
+    desc: 手元の CLI を bin/launchs に作る
+    dir: cli
+    cmds:
+      - go build -trimpath -o ../bin/launchs ./src
+
   test:api:
     desc: 偽の runtime と使い捨ての PostgreSQL(paas-db の中に、テストごとに作って消す)に対する API のテスト
     dir: backend
