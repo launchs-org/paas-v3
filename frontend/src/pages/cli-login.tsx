@@ -54,7 +54,7 @@ export default function CliLoginPage() {
           >
             {error && (
               <Callout tone="warn" title="このコードは使えません">
-                期限が切れたか、すでに使われています。ターミナルで `launchs login` をもう一度実行してください。
+                期限が切れたか、すでに使われています。ターミナルで launchs login をもう一度実行してください。
               </Callout>
             )}
             <Field label="確認コード" htmlFor="cli-code">
@@ -78,7 +78,7 @@ export default function CliLoginPage() {
               </p>
             </div>
             <Callout tone="warn" title="自分で始めたときだけ許可してください">
-              `launchs login` を実行した覚えがなければ、「拒否する」を押してください。許可すると、相手があなたとして操作できるようになります。
+              launchs login を実行した覚えがなければ、「拒否する」を押してください。許可すると、相手があなたとして操作できるようになります。
             </Callout>
             <TokenGrantFields state={grant} />
             {failure && (

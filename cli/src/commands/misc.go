@@ -47,9 +47,12 @@ func miscCommands() []cli.Command {
 			return current.run.Print(view, func(out io.Writer) {
 				limits, _ := view["limits"].(map[string]any)
 				usage, _ := view["usage"].(map[string]any)
-				for name, limit := range limits {
-					_, _ = fmt.Fprintf(out, "%s: %s / %s\n", name, cli.Text(usage[name]), cli.Text(limit))
+				// 順番を決めて出す。使用量の無いもの(1 つあたりの上限)は、上限だけを出す。
+				for _, item := range [][2]string{{"projects", "プロジェクト"}, {"workloads", "ワークロード"}, {"volumes", "ボリューム"},
+					{"volume_total_mb", "ボリュームの合計 MB"}, {"cpu_millis", "CPU の合計(1000 = 1 コア)"}, {"memory_mb", "メモリの合計 MB"}} {
+					_, _ = fmt.Fprintf(out, "%s: %s / %s\n", item[1], cli.Text(usage[item[0]]), cli.Text(limits[item[0]]))
 				}
+				_, _ = fmt.Fprintf(out, "ボリューム 1 つの上限 MB: %s\n", cli.Text(limits["volume_mb"]))
 			})
 		})},
 		{Name: "api", Args: "<METHOD> <パス>", Summary: "任意の API を呼ぶ(パスの /api/v1 は省く)", Mutates: true, Flags: []cli.Flag{dataFlag()},
