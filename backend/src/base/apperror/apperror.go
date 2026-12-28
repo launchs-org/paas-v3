@@ -70,6 +70,11 @@ func IsInvalidRequest(err error) bool {
 	return errors.As(err, &apiError) && apiError.Status == http.StatusBadRequest
 }
 
+// Rejected は、400 で、画面や CLI が種類を見分けられる code を持つエラー。
+func Rejected(code string, message string) *Error {
+	return New(http.StatusBadRequest, code, message)
+}
+
 // Unauthorized は、ログインが必要か、ログインに失敗した(401)。理由は区別しない。
 func Unauthorized() *Error {
 	return New(http.StatusUnauthorized, "unauthorized", "ログインが必要です")

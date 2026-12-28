@@ -9,6 +9,7 @@ import { useRouter } from '@/lib/router'
 import { Field, UsageBar } from '@/components/launchs/controls'
 import { Callout, Card, CardHeader, PageHeader, TableWrap, Td, Th, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
+import { ApiTokensCard } from '@/components/launchs/api-tokens'
 
 export default function AccountPage() {
   const [current, setCurrent] = useState('')
@@ -65,6 +66,7 @@ export default function AccountPage() {
       )}
 
       <div className="space-y-4">
+        {!locked && <ApiTokensCard />}
         {quota && (
         <Card>
           <CardHeader

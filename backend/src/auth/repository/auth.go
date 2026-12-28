@@ -168,6 +168,14 @@ func (repo *AuthRepository) DeleteUserSessions(ctx context.Context, userID strin
 	return nil
 }
 
+// DeleteUserTokens は、利用者の API トークンをすべて失効させる(管理者がパスワードを再設定したとき)。
+func (repo *AuthRepository) DeleteUserTokens(ctx context.Context, userID string, now time.Time) error {
+	if revokeError := repo.database.WithContext(ctx).Exec("UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", now, userID).Error; revokeError != nil {
+		return fmt.Errorf("トークンを失効できません: %w", revokeError)
+	}
+	return nil
+}
+
 // DeleteExpiredSessions は、期限が切れたセッションと、古い制限の記録を消す(見回りが呼ぶ)。
 func (repo *AuthRepository) DeleteExpiredSessions(ctx context.Context, now time.Time) error {
 	if deleteError := repo.database.WithContext(ctx).Where("expires_at <= ?", now).Delete(&sessionRow{}).Error; deleteError != nil {

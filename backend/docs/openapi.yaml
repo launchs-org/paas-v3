@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "launchs PaaS backend"
   version: "1.0.0"
-  description: "画面(frontend)が使う API。\n\n認証: ログインかサインアップで Cookie `launchs_session`(HttpOnly、SameSite=Lax、90 日)が付く。以後の要求に付ける。\nCSRF: POST、PUT、PATCH、DELETE は、Origin ヘッダーが PUBLIC_ORIGIN と一致しないと 403。\nエラー: `{\"error\": {\"code\", \"message\", \"details\"}}`。他の利用者のものは、有無によらず 404。\n秘密の値: 環境変数と設定ファイルの値は、一覧と詳細に出ない(名前だけ)。`/values` 系の API だけが返す(no-store)。\n非同期: 作成と変更は 202 で、反映は後から。ワークロードは `reflected`、プロジェクトは `status`、テンプレートは適用の `status` で読む。\n容量はすべて MB で、1024 の倍数。"
+  description: "画面(frontend)が使う API。\n\n認証: ログインかサインアップで Cookie `launchs_session`(HttpOnly、SameSite=Lax、90 日)が付く。以後の要求に付ける。\nCSRF: POST、PUT、PATCH、DELETE は、Origin ヘッダーが PUBLIC_ORIGIN と一致しないと 403。\nCLI: `Authorization: Bearer lkt_…` でも呼べる(Cookie は見ない。Origin も要らない)。読み取りのトークンは GET だけで `/values` は不可。対象を絞ったトークンは、ほかのプロジェクトが 404。トークン、パスワード、ログアウト、GitHub の接続、管理者の API は 403。\nエラー: `{\"error\": {\"code\", \"message\", \"details\"}}`。他の利用者のものは、有無によらず 404。\n秘密の値: 環境変数と設定ファイルの値は、一覧と詳細に出ない(名前だけ)。`/values` 系の API だけが返す(no-store)。\n非同期: 作成と変更は 202 で、反映は後から。ワークロードは `reflected`、プロジェクトは `status`、テンプレートは適用の `status` で読む。\n容量はすべて MB で、1024 の倍数。"
 servers:
   - url: "http://127.0.0.1:18190"
 paths:
@@ -6574,6 +6574,96 @@ paths:
                   expires_in: {type: integer}
         "401": {description: 認証できない}
         "404": {description: この PaaS にレジストリが無い}
+  /api/v1/api-tokens:
+    get:
+      summary: 本人の API トークンの一覧(値は出ない。画面のログインだけ)
+      responses:
+        "200": {description: 成功, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: "#/components/schemas/ApiToken"}}}}}}}
+        "401": {description: ログインが要る, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: API トークンでは使えない, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+      security: [{cookieAuth: []}]
+    post:
+      summary: API トークンを発行する(値は、この応答にだけ出る)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [name, scope], additionalProperties: false, properties: {name: {type: string}, scope: {type: string, enum: [read, write]}, project_ids: {type: array, items: {type: string}, description: 空は全部}, expires_in_days: {type: integer, enum: [0, 30, 90, 365], description: 省くと 90、0 は無期限}}}}}
+      responses:
+        "201": {description: 成功, content: {application/json: {schema: {$ref: "#/components/schemas/ApiToken"}}}}
+        "400": {description: 入力の誤り, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {description: ログインが要る, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: API トークンでは使えない, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: 対象のプロジェクトが無い, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: 20 個まで, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+      security: [{cookieAuth: []}]
+  /api/v1/api-tokens/{token_id}:
+    delete:
+      summary: API トークンを失効させる
+      parameters:
+        - {name: token_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: 失効した}
+        "401": {description: ログインが要る, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: API トークンでは使えない, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: 無い, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+      security: [{cookieAuth: []}]
+  /api/v1/cli/authorizations:
+    post:
+      summary: CLI の認可を始める(認証も Origin も要らない)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: false, properties: {client_name: {type: string}}}}}
+      responses:
+        "201": {description: 成功, content: {application/json: {schema: {type: object, required: [device_code, user_code, verification_url, expires_in, interval], properties: {device_code: {type: string}, user_code: {type: string}, verification_url: {type: string}, expires_in: {type: integer}, interval: {type: integer}}}}}}
+        "400": {description: 入力の誤り, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: 使えない接続元, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {description: 開始が多すぎる, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /api/v1/cli/authorizations/token:
+    post:
+      summary: 許可されたトークンを受け取る(1 回だけ)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [device_code], additionalProperties: false, properties: {device_code: {type: string}}}}}
+      responses:
+        "200": {description: 成功, content: {application/json: {schema: {$ref: "#/components/schemas/ApiToken"}}}}
+        "400": {description: "authorization_pending(待ち)、access_denied(拒否)、expired_token(期限切れ)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: 20 個まで, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /api/v1/cli/authorizations/{user_code}:
+    get:
+      summary: 許可の画面に出す、待っている認可
+      parameters:
+        - {name: user_code, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: 成功, content: {application/json: {schema: {type: object, required: [user_code, client_name, ip, expires_at], properties: {user_code: {type: string}, client_name: {type: string}, ip: {type: string}, expires_at: {type: string, format: date-time}}}}}}
+        "401": {description: ログインが要る, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: API トークンでは使えない, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: 無いか、期限切れか、決定済み, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+      security: [{cookieAuth: []}]
+  /api/v1/cli/authorizations/{user_code}/approve:
+    post:
+      summary: 認可を許可する
+      parameters:
+        - {name: user_code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [scope], additionalProperties: false, properties: {scope: {type: string, enum: [read, write]}, project_ids: {type: array, items: {type: string}, description: 空は全部}, expires_in_days: {type: integer, enum: [0, 30, 90, 365], description: 省くと 90、0 は無期限}}}}}
+      responses:
+        "204": {description: 許可した}
+        "400": {description: 入力の誤り, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {description: ログインが要る, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: API トークンでは使えない, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: 無い, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+      security: [{cookieAuth: []}]
+  /api/v1/cli/authorizations/{user_code}/deny:
+    post:
+      summary: 認可を拒否する
+      parameters:
+        - {name: user_code, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: 拒否した}
+        "401": {description: ログインが要る, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: API トークンでは使えない, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: 無い, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+      security: [{cookieAuth: []}]
 components:
   securitySchemes:
     cookieAuth:
@@ -6581,6 +6671,19 @@ components:
       in: "cookie"
       name: "launchs_session"
   schemas:
+    ApiToken:
+      type: object
+      required: [id, name, prefix, scope, project_ids, expires_at, last_used_at, created_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        prefix: {type: string, description: 一覧で見分けるための先頭}
+        scope: {type: string, enum: [read, write]}
+        project_ids: {type: array, items: {type: string}}
+        expires_at: {type: string, format: date-time, nullable: true, description: null は無期限}
+        last_used_at: {type: string, format: date-time, nullable: true}
+        created_at: {type: string, format: date-time}
+        token: {type: string, description: 発行と受け取りの応答にだけ出る}
     ServicePort:
       type: object
       required: [name, port, protocol]
@@ -6657,6 +6760,15 @@ components:
         must_change_password:
           type: "boolean"
           description: "true の間は、パスワードを変える API 以外が 403 password_change_required"
+        token:
+          type: "object"
+          description: "API トークンで呼んだときだけ入る。expires_at が空なら無期限"
+          required: [name, scope, project_ids, expires_at]
+          properties:
+            name: {type: "string"}
+            scope: {type: "string", enum: ["read", "write"]}
+            project_ids: {type: "array", items: {type: "string"}}
+            expires_at: {type: "string"}
       required:
         - "id"
         - "user_name"

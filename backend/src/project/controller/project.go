@@ -63,6 +63,9 @@ func (ctrl *ProjectController) list(writer http.ResponseWriter, request *http.Re
 	}
 	items := make([]projectBody, 0, len(projects))
 	for _, project := range projects {
+		if !user.Sees(project.ID) {
+			continue
+		}
 		items = append(items, toBody(project))
 	}
 	return httpx.WriteJSON(writer, http.StatusOK, map[string]any{"items": items})

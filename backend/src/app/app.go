@@ -22,6 +22,9 @@ import (
 	admincontroller "github.com/launchs-org/paas-v3/src/admin/controller"
 	adminrepository "github.com/launchs-org/paas-v3/src/admin/repository"
 	adminservice "github.com/launchs-org/paas-v3/src/admin/service"
+	tokencontroller "github.com/launchs-org/paas-v3/src/apitoken/controller"
+	tokenrepository "github.com/launchs-org/paas-v3/src/apitoken/repository"
+	tokenservice "github.com/launchs-org/paas-v3/src/apitoken/service"
 	authcontroller "github.com/launchs-org/paas-v3/src/auth/controller"
 	authrepository "github.com/launchs-org/paas-v3/src/auth/repository"
 	authservice "github.com/launchs-org/paas-v3/src/auth/service"
@@ -127,6 +130,12 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		recorder = cleanup
 	}
 	projects := projectservice.NewProjectService(projectStore, ledger, client, recorder)
+	// 対象に選んだプロジェクトは、本人のものだけにする。
+	tokens := tokenservice.NewTokenService(tokenrepository.NewTokenRepository(database), authStore, func(ctx context.Context, userID string, projectID string) error {
+		_, getError := projects.Get(ctx, userID, projectID)
+		return getError
+	}, settings.PublicOrigin, clock)
+	authController.UseTokens(tokens)
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
 	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry, Clock: clock, Registry: images})
 	specs := specservice.NewSpecService(projects, specrepository.NewSpecRepository(database, clock), workloads, box)
@@ -159,6 +168,7 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 
 	handler := server.New(authcontroller.OriginGuard(settings.PublicOrigin), authController.RequireUser, server.NewDependencyHealth(database, client),
 		authController,
+		tokencontroller.NewTokenController(tokens, clientIP.Of),
 		quotacontroller.NewQuotaController(quotaservice.NewQuotaService(ledger)),
 		projectcontroller.NewProjectController(projects),
 		workloadcontroller.NewWorkloadController(workloads),

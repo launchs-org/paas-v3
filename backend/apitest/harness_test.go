@@ -152,6 +152,8 @@ type client struct {
 	harness *harness
 	http    *http.Client
 	ip      string
+	// token は、空でなければ Authorization: Bearer で送る。
+	token string
 }
 
 // newClient は、ログインしていないクライアントを作る(接続元の IP は、クライアントごとに変える)。
@@ -171,6 +173,9 @@ func (user *client) do(method string, path string, body any, origin string) (int
 	}
 	request, _ := http.NewRequestWithContext(context.Background(), method, user.harness.url+path, reader)
 	request.Header.Set("X-Forwarded-For", user.ip)
+	if user.token != "" {
+		request.Header.Set("Authorization", "Bearer "+user.token)
+	}
 	if origin != "" {
 		request.Header.Set("Origin", origin)
 	}

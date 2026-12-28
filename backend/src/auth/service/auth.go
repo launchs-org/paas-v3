@@ -42,6 +42,7 @@ type AuthStore interface {
 	FindSession(ctx context.Context, tokenHash string) (model.Session, error)
 	DeleteSession(ctx context.Context, tokenHash string) error
 	DeleteUserSessions(ctx context.Context, userID string, keepHash string) error
+	DeleteUserTokens(ctx context.Context, userID string, now time.Time) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
 	LockedUntil(ctx context.Context, lowerName string) (time.Time, error)
 	RegisterFailure(ctx context.Context, lowerName string, maxFailures int, lockFor time.Duration, now time.Time) error

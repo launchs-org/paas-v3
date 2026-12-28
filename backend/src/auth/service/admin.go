@@ -93,6 +93,9 @@ func (svc *AuthService) ResetPassword(ctx context.Context, userName string) (str
 	if deleteError := svc.store.DeleteUserSessions(ctx, user.ID, ""); deleteError != nil {
 		return "", apperror.Internal(deleteError)
 	}
+	if revokeError := svc.store.DeleteUserTokens(ctx, user.ID, svc.clock()); revokeError != nil {
+		return "", apperror.Internal(revokeError)
+	}
 	return temporary, nil
 }
 

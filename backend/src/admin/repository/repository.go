@@ -177,6 +177,9 @@ func (repo *AdminRepository) ReplacePassword(ctx context.Context, userID string,
 		if deleteError := transaction.Exec("DELETE FROM sessions WHERE user_id = ?", userID).Error; deleteError != nil {
 			return fmt.Errorf("セッションを消せません: %w", deleteError)
 		}
+		if revokeError := transaction.Exec("UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", now, userID).Error; revokeError != nil {
+			return fmt.Errorf("トークンを失効できません: %w", revokeError)
+		}
 		if deleteError := transaction.Exec("DELETE FROM login_failures WHERE user_name_lower = ?", strings.ToLower(userName)).Error; deleteError != nil {
 			return fmt.Errorf("ロックを解けません: %w", deleteError)
 		}

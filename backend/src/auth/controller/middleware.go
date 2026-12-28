@@ -70,6 +70,12 @@ func OriginGuard(publicOrigin string) func(http.Handler) http.Handler {
 				next.ServeHTTP(writer, request)
 				return
 			}
+			// CLI の認可の開始と受け取りは、ログインの前の端末が呼ぶ(Cookie を使わない)。
+			// Authorization: Bearer の要求は、Cookie を見ずにトークンで認証する。他のサイトは、このヘッダーを勝手に付けられない(CORS を許していない)。
+			if _, hasToken := bearerToken(request); hasToken || request.URL.Path == "/api/v1/cli/authorizations" || request.URL.Path == "/api/v1/cli/authorizations/token" {
+				next.ServeHTTP(writer, request)
+				return
+			}
 			if request.Header.Get("Origin") != publicOrigin {
 				httpx.WriteError(request.Context(), writer, apperror.Forbidden("この操作は、画面からだけできます"))
 				return
@@ -83,6 +89,11 @@ func OriginGuard(publicOrigin string) func(http.Handler) http.Handler {
 // 一時のパスワードでログインした人は、パスワードを変えるまで、変更とログアウト以外を使えない。
 func (ctrl *AuthController) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		// トークンのヘッダーがある要求は、Cookie を見ない(Origin の確認を外しているため)。
+		if value, hasToken := bearerToken(request); hasToken {
+			ctrl.requireToken(writer, request, value, next)
+			return
+		}
 		cookie, cookieError := request.Cookie(CookieName)
 		if cookieError != nil {
 			httpx.WriteError(request.Context(), writer, apperror.Unauthorized())

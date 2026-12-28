@@ -13,6 +13,7 @@ import { AppShell } from '@/components/launchs/app-shell'
 import { AuthForm } from '@/components/launchs/auth-form'
 import { ThemeProvider } from '@/components/launchs/theme-provider'
 import Account from '@/pages/account'
+import CliLogin from '@/pages/cli-login'
 import Add from '@/pages/add'
 import AddImage from '@/pages/add-image'
 import AddTemplate from '@/pages/add-template'
@@ -54,6 +55,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/', element: <Projects /> },
           { path: '/account', element: <Account /> },
+          { path: '/cli-login', element: <CliLogin /> },
           { path: '/admin', element: <Admin /> },
           { path: '/projects/:id', element: <Topology /> },
           { path: '/projects/:id/workloads', element: <Workloads /> },

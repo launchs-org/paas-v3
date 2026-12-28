@@ -37,6 +37,8 @@ type AuthController struct {
 	clientIP *ClientIP
 	// publicURL は、画面が公開 URL を組み立てるのに使う設定。
 	publicURL PublicURL
+	// tokens は、API トークンの認証。UseTokens で入れる。
+	tokens TokenAuthenticator
 }
 
 // PublicURL は、公開 URL(<名前>-run.<ドメイン>)の組み立てに要る、起動の設定。
@@ -76,6 +78,16 @@ type userBody struct {
 	UserName           string `json:"user_name"`
 	Role               string `json:"role"`
 	MustChangePassword bool   `json:"must_change_password"`
+	// Token は、API トークンで呼んだときだけ入る。
+	Token *tokenAccessBody `json:"token,omitempty"`
+}
+
+// tokenAccessBody は、呼んでいるトークンの範囲。expires_at が空なら無期限。
+type tokenAccessBody struct {
+	Name       string   `json:"name"`
+	Scope      string   `json:"scope"`
+	ProjectIDs []string `json:"project_ids"`
+	ExpiresAt  string   `json:"expires_at"`
 }
 
 // toUserBody は、利用者を応答の形にする。
@@ -134,7 +146,11 @@ func (ctrl *AuthController) me(writer http.ResponseWriter, request *http.Request
 	if userError != nil {
 		return userError
 	}
-	return httpx.WriteSecretJSON(writer, http.StatusOK, userBody{ID: user.ID, UserName: user.Name, Role: user.Role, MustChangePassword: user.MustChangePassword})
+	body := userBody{ID: user.ID, UserName: user.Name, Role: user.Role, MustChangePassword: user.MustChangePassword}
+	if user.Token != nil {
+		body.Token = &tokenAccessBody{Name: user.Token.Name, Scope: user.Token.Scope, ProjectIDs: append([]string{}, user.Token.ProjectIDs...), ExpiresAt: user.Token.ExpiresAt}
+	}
+	return httpx.WriteSecretJSON(writer, http.StatusOK, body)
 }
 
 // changePassword は、パスワードを変える。

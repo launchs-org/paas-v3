@@ -288,7 +288,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unauthorized = error instanceof ApiError && error.status === 401
   const mustChange = Boolean(user?.must_change_password)
   useEffect(() => {
-    if (unauthorized) router.replace('/login?next=' + encodeURIComponent(pathname))
+    // 認可ページのコード(?code=)が、ログインの後も残るように、問い合わせの部分も持ち回る。
+    if (unauthorized) router.replace('/login?next=' + encodeURIComponent(pathname + window.location.search))
   }, [unauthorized, router, pathname])
   useEffect(() => {
     if (mustChange && pathname !== '/account') router.replace('/account')

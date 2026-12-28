@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/launchs-org/paas-v3/src/base/apperror"
 )
@@ -117,6 +118,24 @@ type User struct {
 	Role string
 	// MustChangePassword は、パスワードの変更が要るか。
 	MustChangePassword bool
+	// Token は、API トークンで認証したときの中身。画面のログインなら nil。
+	Token *TokenAccess
+}
+
+// TokenAccess は、API トークンに許された範囲。
+type TokenAccess struct {
+	// Name と Scope は、トークンの名前と権限(read か write)。
+	Name  string
+	Scope string
+	// ProjectIDs は、対象のプロジェクト。空は全部。
+	ProjectIDs []string
+	// ExpiresAt は、期限(RFC 3339)。空は無期限。
+	ExpiresAt string
+}
+
+// Sees は、このプロジェクトを見せてよいか(対象を絞ったトークンには、ほかを出さない)。
+func (user User) Sees(projectID string) bool {
+	return user.Token == nil || len(user.Token.ProjectIDs) == 0 || slices.Contains(user.Token.ProjectIDs, projectID)
 }
 
 // WithUser は、利用者を入れた context を返す。
