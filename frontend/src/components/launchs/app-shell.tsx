@@ -2,6 +2,8 @@ import {
   Activity,
   Check,
   ChevronDown,
+  ChevronLeft,
+  Menu as MenuIcon,
   Boxes,
   Cable,
   CircleUserRound,
@@ -21,7 +23,15 @@ import {
   Waypoints,
   Workflow,
 } from 'lucide-react'
-import { motion } from 'motion/react'
+import Collapse from '@mui/material/Collapse'
+import Drawer from '@mui/material/Drawer'
+import IconButton from '@mui/material/IconButton'
+import List from '@mui/material/List'
+import ListItemButton from '@mui/material/ListItemButton'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import ListItemText from '@mui/material/ListItemText'
+import Tooltip from '@mui/material/Tooltip'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useState } from 'react'
 import { useSWRConfig } from 'swr'
 import { api, ApiError } from '@/api/client'
@@ -38,7 +48,7 @@ export function LaunchsMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-[7px] bg-linear-to-br from-kroute via-kwork to-ksvc text-white',
+        'grid size-6 shrink-0 place-items-center rounded-md bg-[#ffa000] text-white',
         className,
       )}
       aria-hidden
@@ -95,31 +105,104 @@ const globalNav: NavDef[] = [
 // どの画面からでも開けるように、常にサイドバーの下に出す。
 const tokensNav: NavDef = { key: 'tokens', label: 'API トークン', icon: KeyRound, href: '/tokens', match: (pathname) => pathname.startsWith('/tokens') }
 
-/** サイドバーの 1 項目。狭い画面では、下の帯に横へ並ぶ */
-function NavItem({ item, pathname }: { item: NavDef; pathname: string }) {
+// サイドバーは、明るい配色でも紺にする(Firebase の管理画面と同じで、本文との境がはっきりする)。
+const DRAWER_BG = '#051e34'
+const DRAWER_WIDTH = 256
+const RAIL_WIDTH = 68
+const MINI_KEY = 'launchs-nav-mini'
+const CLOSED_KEY = 'launchs-nav-closed'
+
+function readClosed(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]')
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** サイドバーの 1 項目。細くしたときは、名前を吹き出しで出す */
+function NavItem({ item, pathname, mini, onPick }: { item: NavDef; pathname: string; mini: boolean; onPick: () => void }) {
   const active = item.match(pathname)
   const Icon = item.icon
   return (
-    <Link
-      href={item.href}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'relative isolate flex shrink-0 flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[10.5px] leading-tight font-medium whitespace-nowrap transition-colors md:w-full md:flex-row md:gap-2.5 md:py-1.5 md:text-[13.5px] md:leading-6',
-        active ? 'text-foreground' : 'text-muted-foreground hover:bg-subtle hover:text-foreground',
-      )}
-    >
-      <Icon className={cn('size-4', active ? 'text-accent' : 'text-faint')} />
-      {item.label}
-      {/* 選んでいる印は、次の項目へ滑って移る */}
-      {active && (
-        <motion.span
-          layoutId="nav-pill"
-          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-          className="absolute inset-0 -z-10 rounded-lg border border-line bg-surface shadow-raise"
-          aria-hidden
-        />
-      )}
-    </Link>
+    <Tooltip title={mini ? item.label : ''} placement="right">
+      <ListItemButton
+        component={Link}
+        href={item.href}
+        onClick={onPick}
+        selected={active}
+        aria-current={active ? 'page' : undefined}
+        sx={{
+          position: 'relative',
+          minHeight: 40,
+          mr: mini ? 1 : 1.5,
+          ml: mini ? 1 : 0,
+          pl: mini ? 0 : 3,
+          justifyContent: mini ? 'center' : 'flex-start',
+          borderRadius: mini ? 2 : '0 999px 999px 0',
+          color: 'rgba(255,255,255,0.72)',
+          '&:hover': { backgroundColor: 'rgba(255,255,255,0.08)', color: '#fff' },
+          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'rgba(138,180,248,0.18)', color: '#fff' },
+        }}
+      >
+        <ListItemIcon sx={{ minWidth: mini ? 0 : 36, color: active ? '#8ab4f8' : 'inherit', justifyContent: 'center' }}>
+          <Icon className="size-[18px]" />
+        </ListItemIcon>
+        {!mini && <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontSize: 14, fontWeight: active ? 500 : 400, whiteSpace: 'nowrap' } } }} />}
+      </ListItemButton>
+    </Tooltip>
+  )
+}
+
+/** サイドバーの中身。まとまりは見出しを押して畳める */
+function NavList({ groups, pathname, mini, onPick, onToggleMini }: { groups: NavGroup[]; pathname: string; mini: boolean; onPick: () => void; onToggleMini?: () => void }) {
+  const [closed, setClosed] = useState(readClosed)
+  const toggle = (label: string) => {
+    const next = closed.includes(label) ? closed.filter((item) => item !== label) : [...closed, label]
+    localStorage.setItem(CLOSED_KEY, JSON.stringify(next))
+    setClosed(next)
+  }
+  return (
+    <div className="flex h-full flex-col text-white">
+      <Link href="/" title="プロジェクトの一覧へ" className={cn('flex h-16 shrink-0 items-center gap-3 text-[18px] font-medium', mini ? 'justify-center' : 'px-6')}>
+        <LaunchsMark className="size-7" />
+        {!mini && 'launchs'}
+      </Link>
+      <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        {groups.map((group) => {
+          // 細いときは見出しが無いので、全部を出す。
+          const open = mini || !group.label || !closed.includes(group.label)
+          return (
+            <List key={group.label || 'top'} dense disablePadding sx={{ py: 0.5, borderTop: group.label ? '1px solid rgba(255,255,255,0.08)' : 0 }}>
+              {group.label && !mini && (
+                <ListItemButton onClick={() => toggle(group.label)} aria-expanded={open} sx={{ pl: 3, py: 0.5, color: 'rgba(255,255,255,0.5)' }}>
+                  <ListItemText primary={group.label} slotProps={{ primary: { sx: { fontSize: 12, fontWeight: 500 } } }} />
+                  <ChevronDown className={cn('size-4 transition-transform duration-200', !open && '-rotate-90')} aria-hidden />
+                </ListItemButton>
+              )}
+              <Collapse in={open}>
+                {group.items.map((item) => (
+                  <NavItem key={item.key} item={item} pathname={pathname} mini={mini} onPick={onPick} />
+                ))}
+              </Collapse>
+            </List>
+          )
+        })}
+      </div>
+      <div className="shrink-0 border-t border-white/10 py-1.5">
+        <List dense disablePadding>
+          <NavItem item={tokensNav} pathname={pathname} mini={mini} onPick={onPick} />
+        </List>
+        {onToggleMini && (
+          <div className={cn('flex', mini ? 'justify-center' : 'justify-end pr-3')}>
+            <IconButton onClick={onToggleMini} aria-label={mini ? 'メニューを広げる' : 'メニューを細くする'} sx={{ color: 'rgba(255,255,255,0.6)' }}>
+              <ChevronLeft className={cn('size-5 transition-transform duration-200', mini && 'rotate-180')} aria-hidden />
+            </IconButton>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -152,7 +235,7 @@ function ProjectSwitcher({ currentId }: { currentId: string }) {
           type="button"
           aria-haspopup="menu"
           aria-label="プロジェクトを切り替え"
-          className="inline-flex h-7 max-w-[184px] items-center gap-1.5 rounded-lg px-1.5 text-[14px] font-medium text-foreground transition-colors hover:bg-subtle sm:max-w-[260px]"
+          className="inline-flex h-10 max-w-[184px] items-center gap-1.5 rounded-lg px-3 text-[15px] font-medium text-foreground transition-colors hover:bg-subtle sm:max-w-[260px]"
         >
           <span className="truncate">{current?.name ?? 'プロジェクト'}</span>
           {current?.status === 'creating' && <StatusGlyph status="preparing" />}
@@ -214,9 +297,9 @@ function UserMenu({ user, onGuide }: { user: User; onGuide: () => void }) {
           type="button"
           aria-haspopup="menu"
           aria-label={`${user.user_name} さんのメニュー`}
-          className="inline-flex h-7 items-center gap-1.5 rounded-lg px-1 pr-1.5 transition-colors hover:bg-subtle"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full px-1.5 transition-colors hover:bg-subtle"
         >
-          <span className="grid size-6 place-items-center rounded-full bg-kwork-soft text-[12px] font-semibold text-kwork">
+          <span className="grid size-8 place-items-center rounded-full bg-accent text-[14px] font-medium text-[var(--primary-foreground)]">
             {user.user_name.slice(0, 1)}
           </span>
           <ChevronDown className="size-3.5 text-faint" aria-hidden />
@@ -284,6 +367,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: projects } = useProjects()
   // 初めての人には、案内を一度だけ自動で開く。
   const [guide, setGuide] = useState(() => localStorage.getItem(ONBOARDING_KEY) === null)
+  const wide = useMediaQuery('(min-width: 768px)', { noSsr: true })
+  const [mini, setMini] = useState(() => localStorage.getItem(MINI_KEY) === '1')
+  const [drawer, setDrawer] = useState(false)
   const projectMatch = pathname.match(/^\/projects\/([^/]+)/)
   const insideProject = Boolean(projectMatch)
   const projectId = projectMatch?.[1] ?? projects?.items[0]?.id ?? ''
@@ -310,50 +396,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     )
   }
 
+  const railWidth = mini ? RAIL_WIDTH : DRAWER_WIDTH
+  const toggleMini = () => {
+    localStorage.setItem(MINI_KEY, mini ? '0' : '1')
+    setMini(!mini)
+  }
+  const paper = { backgroundColor: DRAWER_BG, border: 0, overflowX: 'hidden' }
+  const navLabel = insideProject ? 'プロジェクトの画面' : '全体の画面'
+
   return (
-    <div className="ls-aurora flex min-h-dvh flex-col md:pl-[208px]">
+    <div className="flex min-h-dvh flex-col transition-[padding] duration-200" style={{ paddingLeft: wide ? railWidth : 0 }}>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[14px] focus:shadow-float"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[1400] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[14px] focus:shadow-float"
       >
         本文へスキップ
       </a>
 
-      {/* 左のサイドバー(狭い画面では下の帯) */}
-      <nav
-        aria-label={insideProject ? 'プロジェクトの画面' : '全体の画面'}
-        className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex h-14 items-center gap-1 overflow-x-auto border-t border-line bg-background/90 px-2 backdrop-blur-xl md:inset-y-0 md:right-auto md:h-auto md:w-[208px] md:flex-col md:items-stretch md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto md:border-t-0 md:border-r md:px-3 md:py-3"
-      >
-        <Link href="/" title="プロジェクトの一覧へ" className="mb-2 hidden items-center gap-2 px-2 text-[15px] font-semibold md:flex">
-          <LaunchsMark />
-          launchs
-        </Link>
-        {groups.map((group) => (
-          <div key={group.label || 'top'} className="contents md:block">
-            {group.label && <p className="hidden px-2.5 pt-3 pb-0.5 text-[11.5px] font-semibold text-faint md:block">{group.label}</p>}
-            {group.items.map((item) => (
-              <NavItem key={item.key} item={item} pathname={pathname} />
-            ))}
-          </div>
-        ))}
-        <span className="hidden flex-1 md:block" />
-        <NavItem item={tokensNav} pathname={pathname} />
+      <nav aria-label={navLabel}>
+        {wide ? (
+          <Drawer variant="permanent" sx={{ '& .MuiDrawer-paper': { ...paper, width: railWidth, zIndex: 40, transition: 'width 200ms' } }}>
+            <NavList groups={groups} pathname={pathname} mini={mini} onPick={() => undefined} onToggleMini={toggleMini} />
+          </Drawer>
+        ) : (
+          <Drawer open={drawer} onClose={() => setDrawer(false)} sx={{ '& .MuiDrawer-paper': { ...paper, width: DRAWER_WIDTH } }}>
+            <NavList groups={groups} pathname={pathname} mini={false} onPick={() => setDrawer(false)} />
+          </Drawer>
+        )}
       </nav>
 
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-background/60 px-3 backdrop-blur-xl lg:px-4">
-        <Link href="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold text-foreground md:hidden">
-          <LaunchsMark />
-          launchs
-        </Link>
-        {projectId && (
-          <>
-            <span className="mx-0.5 text-faint md:hidden" aria-hidden>
-              /
-            </span>
-            <ProjectSwitcher currentId={projectId} />
-          </>
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 md:px-6">
+        {!wide && (
+          <IconButton onClick={() => setDrawer(true)} aria-label="メニューを開く">
+            <MenuIcon className="size-5" aria-hidden />
+          </IconButton>
         )}
-        <div className="ml-auto flex items-center gap-0.5">
+        {projectId ? (
+          <ProjectSwitcher currentId={projectId} />
+        ) : (
+          <span className="text-[16px] font-medium">launchs</span>
+        )}
+        <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           <UserMenu user={user} onGuide={() => setGuide(true)} />
         </div>
@@ -362,8 +445,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* パスワードの変更と、CLI の許可の途中には、案内を重ねない */}
       <Onboarding open={guide && !mustChange && pathname !== '/cli-login'} onOpenChange={setGuide} />
 
-      <main id="main" className="min-w-0 flex-1 pb-14 md:pb-0">
-        {children}
+      <main id="main" className="min-w-0 flex-1">
+        {/* 画面を移ると、中身が下から浮かび上がる。位置がずれないよう、終わったら変形を残さない */}
+        <div key={pathname} className="ls-page">
+          {children}
+        </div>
       </main>
     </div>
   )

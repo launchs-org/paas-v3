@@ -1,5 +1,6 @@
 // 画面の入口。URL と画面の対応を決める。
 
+import '@fontsource-variable/roboto'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-jp'
 import '@fontsource-variable/jetbrains-mono'
@@ -11,6 +12,7 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router'
 
 import { AppShell } from '@/components/launchs/app-shell'
+import { MuiRoot } from '@/components/launchs/mui-root'
 import { AuthForm } from '@/components/launchs/auth-form'
 import { ThemeProvider } from '@/components/launchs/theme-provider'
 import Account from '@/pages/account'
@@ -92,7 +94,9 @@ createRoot(document.getElementById('root')!).render(
     <ThemeProvider>
       {/* 動きを減らす設定の人には、位置と大きさの動きを止める */}
       <MotionConfig reducedMotion="user">
-        <RouterProvider router={router} />
+        <MuiRoot>
+          <RouterProvider router={router} />
+        </MuiRoot>
       </MotionConfig>
     </ThemeProvider>
   </StrictMode>,

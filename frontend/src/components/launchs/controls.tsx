@@ -1,3 +1,7 @@
+import LinearProgress from '@mui/material/LinearProgress'
+import Switch from '@mui/material/Switch'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import { Check, ChevronDown, Copy } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -148,34 +152,28 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   return (
-    <div
-      role="group"
+    <ToggleButtonGroup
+      exclusive
+      size="small"
+      color="primary"
+      value={value}
+      // 押してあるものをもう一度押しても、選択は外さない。
+      onChange={(_event, next: T | null) => next !== null && onChange(next)}
       aria-label={ariaLabel}
-      className={cn('relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-lg border border-line bg-subtle/70 p-0.5 [&>*]:shrink-0', className)}
+      className={cn('no-scrollbar max-w-full overflow-x-auto [&>*]:shrink-0', className)}
     >
-      {options.map((option) => {
-        const active = option.value === value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={active}
-            disabled={option.disabled}
-            title={option.title}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'inline-flex items-center justify-center gap-1 rounded-md font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-40',
-              size === 'xs' ? 'h-6 px-2 text-[12.5px]' : 'h-7 px-2.5 text-[13.5px]',
-              active
-                ? 'bg-surface text-foreground shadow-card'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
+      {options.map((option) => (
+        <ToggleButton
+          key={option.value}
+          value={option.value}
+          disabled={option.disabled}
+          title={option.title}
+          className={cn('gap-1 py-0 leading-none normal-case', size === 'xs' ? 'h-7 px-2.5 text-[12.5px]' : 'h-8.5 px-3.5 text-[13.5px]')}
+        >
+          {option.label}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
   )
 }
 
@@ -211,25 +209,13 @@ export function Toggle({
   disabled?: boolean
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
+    <Switch
+      size="small"
+      checked={checked}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        'relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors disabled:opacity-45',
-        checked ? 'bg-accent' : 'bg-line-strong',
-      )}
-    >
-      <span
-        className={cn(
-          'absolute top-[2px] size-[14px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-transform',
-          checked ? 'translate-x-[16px]' : 'translate-x-[2px]',
-        )}
-      />
-    </button>
+      onChange={(event) => onChange(event.target.checked)}
+      slotProps={{ input: { role: 'switch', 'aria-label': label } }}
+    />
   )
 }
 
@@ -572,7 +558,6 @@ export function UsageBar({
 }) {
   const ratio = max > 0 ? value / max : 1
   const pct = Math.min(100, Math.max(0, Math.round(ratio * 100)))
-  const tone = ratio >= 1 ? 'bg-danger' : ratio >= 0.8 ? 'bg-warning' : 'bg-foreground/70'
   return (
     <div className={className}>
       <div className="flex items-baseline justify-between gap-2">
@@ -583,9 +568,13 @@ export function UsageBar({
           {unit && <span className="ml-1 text-muted-foreground">{unit}</span>}
         </span>
       </div>
-      <div className={cn('mt-1.5 overflow-hidden rounded-full bg-subtle', compact ? 'h-1' : 'h-1.5')}>
-        <div className={cn('h-full rounded-full transition-[width]', tone)} style={{ width: `${pct}%` }} />
-      </div>
+      <LinearProgress
+        variant="determinate"
+        value={pct}
+        color={ratio >= 1 ? 'error' : ratio >= 0.8 ? 'warning' : 'primary'}
+        aria-label={typeof label === 'string' ? label : '使用量'}
+        className={cn('mt-1.5 rounded-full', compact ? 'h-1' : 'h-1.5')}
+      />
     </div>
   )
 }

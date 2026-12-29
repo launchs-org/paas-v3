@@ -1,3 +1,4 @@
+import CircularProgress from '@mui/material/CircularProgress'
 import { ArrowLeft, CircleAlert, Info, LoaderCircle, RotateCw, Square, TriangleAlert } from 'lucide-react'
 import { Link } from '@/lib/router'
 import type { ReactNode } from 'react'
@@ -90,7 +91,7 @@ export function ToneDot({ tone, className }: { tone: 'success' | 'accent' | 'war
 /* ----------------------------- 読み込み ----------------------------- */
 
 export function Spinner({ className }: { className?: string }) {
-  return <LoaderCircle className={cn('size-4 ls-spin text-accent', className)} aria-hidden />
+  return <CircularProgress size={16} className={cn('shrink-0', className)} aria-hidden />
 }
 
 export function LoadingBlock({ label = '読み込んでいます...', className }: { label?: string; className?: string }) {
@@ -373,10 +374,10 @@ export function CountBadge({ children, tone = 'neutral' }: { children: ReactNode
 
 /** ラベルの付いた入力欄の外枠。見た目と読み上げ名をそろえる。 */
 export const inputClass =
-  'h-[34px] w-full rounded-lg border border-line bg-surface px-2.5 text-[14px] text-foreground placeholder:text-faint shadow-[inset_0_1px_2px_rgba(28,29,36,0.04)] transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:bg-subtle disabled:text-muted-foreground'
+  'h-10 w-full rounded-[4px] border border-line-strong bg-surface px-3 text-[14px] text-foreground placeholder:text-faint transition-[border-color,box-shadow] hover:border-foreground focus:border-accent focus:outline-none focus:shadow-[0_0_0_1px_var(--accent)] disabled:bg-subtle disabled:text-muted-foreground'
 
 export const textareaClass =
-  'w-full rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[13px] leading-relaxed text-foreground placeholder:text-faint shadow-[inset_0_1px_2px_rgba(28,29,36,0.04)] transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15'
+  'w-full rounded-[4px] border border-line-strong bg-surface px-3 py-2.5 font-mono text-[13px] leading-relaxed text-foreground placeholder:text-faint transition-[border-color,box-shadow] hover:border-foreground focus:border-accent focus:outline-none focus:shadow-[0_0_0_1px_var(--accent)]'
 
 export const selectClass =
-  'h-[34px] w-full appearance-none rounded-lg border border-line bg-surface pr-8 pl-2.5 text-[14px] text-foreground transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15'
+  'h-10 w-full appearance-none rounded-[4px] border border-line-strong bg-surface pr-8 pl-3 text-[14px] text-foreground transition-[border-color,box-shadow] hover:border-foreground focus:border-accent focus:outline-none focus:shadow-[0_0_0_1px_var(--accent)]'

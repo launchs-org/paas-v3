@@ -51,7 +51,7 @@ export function NotFound() {
   const path = window.location.pathname
   return (
     <div
-      className="grid min-h-[calc(100dvh-48px)] place-items-center px-4 py-10 text-center"
+      className="grid min-h-[calc(100dvh-64px)] place-items-center px-4 py-10 text-center"
       style={{ backgroundImage: 'radial-gradient(var(--border-strong) 1px, transparent 1px)', backgroundSize: '20px 20px' }}
     >
       <div className="flex flex-col items-center">

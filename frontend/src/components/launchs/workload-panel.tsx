@@ -1,3 +1,8 @@
+import List from '@mui/material/List'
+import ListItemButton from '@mui/material/ListItemButton'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import ListItemText from '@mui/material/ListItemText'
+import ListSubheader from '@mui/material/ListSubheader'
 import {
   ArrowLeft,
   Boxes,
@@ -919,7 +924,7 @@ export function WorkloadPanel({
       ...workload.containers.map((container) => ({ id: container.name, ended: false })),
       ...workload.terminated.map((container) => ({ id: container.name, ended: true })),
     ]
-    return <LogViewer fill pods={pods} className={variant === 'page' ? 'h-[calc(100dvh-250px)] min-h-[320px]' : undefined} path={`/projects/${projectId}/workloads/${workload.id}/logs`} />
+    return <LogViewer fill pods={pods} className={variant === 'page' ? 'h-[calc(100dvh-266px)] min-h-[320px]' : undefined} path={`/projects/${projectId}/workloads/${workload.id}/logs`} />
   }
 
   /* -------------------------- スケーリング -------------------------- */
@@ -1208,29 +1213,24 @@ export function WorkloadPanel({
   const tabsRow = (className?: string) => <PanelTabs tabs={TABS} value={tab} onChange={setTab} className={className} />
 
   const sideNav = (className?: string) => (
-    <nav aria-label="ワークロードのメニュー" className={cn('w-44 shrink-0 space-y-5', className)}>
+    <nav aria-label="ワークロードのメニュー" className={cn('w-48 shrink-0', className)}>
       {NAV.map((group) => (
-        <div key={group.label || 'top'}>
-          {group.label && <p className="mb-1.5 px-3 text-[11.5px] font-semibold text-faint">{group.label}</p>}
-          <ul className="space-y-1">
-            {group.items.map((item) => (
-              <li key={item.key}>
-                <button
-                  type="button"
-                  onClick={() => setTab(item.key)}
-                  aria-current={tab === item.key ? 'page' : undefined}
-                  className={cn(
-                    'flex h-9 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-[13.5px] font-medium whitespace-nowrap transition-colors',
-                    tab === item.key ? 'border-line bg-surface text-foreground shadow-card' : 'border-transparent text-muted-foreground hover:bg-subtle hover:text-foreground',
-                  )}
-                >
-                  <item.icon className={cn('size-4 shrink-0', tab === item.key ? 'text-accent' : 'text-faint')} aria-hidden />
-                  {item.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <List key={group.label || 'top'} dense subheader={group.label ? <ListSubheader className="bg-transparent px-3 text-[12px] leading-8">{group.label}</ListSubheader> : undefined}>
+          {group.items.map((item) => (
+            <ListItemButton
+              key={item.key}
+              selected={tab === item.key}
+              onClick={() => setTab(item.key)}
+              aria-current={tab === item.key ? 'page' : undefined}
+              className="rounded-r-full py-1.5 pl-3"
+            >
+              <ListItemIcon className="min-w-8">
+                <item.icon className={cn('size-4.5', tab === item.key ? 'text-accent' : 'text-muted-foreground')} aria-hidden />
+              </ListItemIcon>
+              <ListItemText primary={item.label} className={cn('whitespace-nowrap', tab === item.key && 'text-accent')} />
+            </ListItemButton>
+          ))}
+        </List>
       ))}
     </nav>
   )
@@ -1331,7 +1331,7 @@ export function WorkloadPanel({
           <div className="@xl:hidden">{tabsRow()}</div>
         </header>
         <div className="flex min-h-0 flex-1">
-          {sideNav('scroll-thin hidden overflow-y-auto border-r border-line bg-inset px-2.5 py-4 @xl:block')}
+          {sideNav('scroll-thin hidden overflow-y-auto border-r border-line pr-2 py-2 @xl:block')}
           <div className={cn('scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto px-7 py-7', tab === 'logs' && 'flex flex-col')}>{body}</div>
         </div>
       </div>

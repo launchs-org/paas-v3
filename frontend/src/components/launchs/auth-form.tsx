@@ -11,7 +11,6 @@ import { Field } from '@/components/launchs/controls'
 import { Turnstile } from '@/components/launchs/turnstile'
 import { Callout, inputClass } from '@/components/launchs/ui'
 import { BlurFade } from '@/components/ui/blur-fade'
-import { BorderBeam } from '@/components/ui/border-beam'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -94,7 +93,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
               </p>
             </div>
 
-          <div className="relative rounded-card border border-line bg-surface p-6 shadow-float">
+          <div className="relative rounded-card border border-line bg-surface p-8 shadow-card">
             <form
               className="space-y-3.5"
               noValidate
@@ -161,7 +160,6 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
                 {submitting ? (isSignup ? '登録しています...' : 'ログインしています...') : isSignup ? '登録する' : 'ログインする'}
               </Button>
             </form>
-            <BorderBeam size={90} duration={8} colorFrom="var(--kind-route)" colorTo="var(--kind-service)" />
           </div>
 
             <p className="mt-5 text-center text-[13.5px] text-muted-foreground">

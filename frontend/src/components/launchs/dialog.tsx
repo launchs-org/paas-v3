@@ -1,17 +1,18 @@
+import MuiDialog from '@mui/material/Dialog'
+import IconButton from '@mui/material/IconButton'
 import { X } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useId, useRef, type ReactNode } from 'react'
 import { Button, type ButtonVariant } from '@/components/ui/button'
 import { CopyButton } from '@/components/launchs/controls'
 import { cn } from '@/lib/utils'
 
 const WIDTHS = {
-  sm: 'sm:max-w-[460px]',
-  md: 'sm:max-w-[620px]',
-  lg: 'sm:max-w-[880px]',
-  xl: 'sm:max-w-[1000px]',
-  '2xl': 'sm:max-w-[1100px]',
-  '3xl': 'sm:max-w-[1160px]',
+  sm: 'max-w-[460px]',
+  md: 'max-w-[620px]',
+  lg: 'max-w-[880px]',
+  xl: 'max-w-[1000px]',
+  '2xl': 'max-w-[1100px]',
+  '3xl': 'max-w-[1160px]',
 }
 
 export function Dialog({
@@ -35,97 +36,40 @@ export function Dialog({
 }) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  // 呼び出し側は onOpenChange を描画のたびに作り直すので、ref に持つ。依存に入れると、
-  // 1 文字打つたびに下の effect がやり直されて、フォーカスが最初の欄に戻ってしまう。
-  const openChangeRef = useRef(onOpenChange)
-  useEffect(() => {
-    openChangeRef.current = onOpenChange
-  })
-  const close = useCallback(() => openChangeRef.current(false), [])
 
-  useEffect(() => {
-    if (!open) return
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    const timer = window.setTimeout(() => {
-      const target =
-        panelRef.current?.querySelector<HTMLElement>('[data-autofocus]') ??
-        panelRef.current?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')
-      ;(target ?? panelRef.current)?.focus()
-    }, 30)
+  // 開ききってから、指定の場所か最初の欄にフォーカスを移す。閉じ込めと Esc は MUI がする。
+  const focusFirst = () => {
+    const target =
+      panelRef.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panelRef.current?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')
+    target?.focus()
+  }
 
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        close()
-        return
-      }
-      if (event.key === 'Tab' && panelRef.current) {
-        const nodes = panelRef.current.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )
-        if (nodes.length === 0) return
-        const first = nodes[0]
-        const last = nodes[nodes.length - 1]
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-      }
-    }
-
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = overflow
-      previouslyFocused?.focus?.()
-    }
-  }, [open, close])
-
-  if (!open || typeof document === 'undefined') return null
-
-  return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-[rgba(16,17,22,0.44)] backdrop-blur-[2px] ls-fade dark:bg-black/60" onClick={close} aria-hidden />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className={cn(
-          'relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-float outline-none ls-dialog-in sm:rounded-card',
-          WIDTHS[width],
-        )}
-      >
-        <div className="flex items-start gap-3 px-6 pt-6 pb-5 sm:px-8">
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-[18px] leading-snug font-semibold text-balance">
-              {title}
-            </h2>
-            {description && <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="閉じる"
-            className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-lg text-faint transition-colors hover:bg-subtle hover:text-foreground"
-          >
-            <X className="size-4" aria-hidden />
-          </button>
+  return (
+    <MuiDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      maxWidth={false}
+      aria-labelledby={titleId}
+      slotProps={{
+        paper: { ref: panelRef, className: cn('m-3 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl bg-surface sm:m-6', WIDTHS[width]) },
+        transition: { onEntered: focusFirst },
+      }}
+    >
+      <div className="flex items-start gap-3 px-6 pt-6 pb-5 sm:px-8">
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="text-[20px] leading-snug font-medium text-balance">
+            {title}
+          </h2>
+          {description && <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
         </div>
-        {children && <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-6 pb-7 sm:px-8', bodyClassName)}>{children}</div>}
-        {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line bg-inset px-6 py-4 sm:px-8">{footer}</div>
-        )}
+        <IconButton size="small" onClick={() => onOpenChange(false)} aria-label="閉じる" className="-mt-1 -mr-2">
+          <X className="size-4.5" aria-hidden />
+        </IconButton>
       </div>
-    </div>,
-    document.body,
+      {children && <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-6 pb-7 sm:px-8', bodyClassName)}>{children}</div>}
+      {footer && <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-4 sm:px-8">{footer}</div>}
+    </MuiDialog>
   )
 }
 
@@ -156,7 +100,7 @@ export function ConfirmDialog({
       width="sm"
       footer={
         <>
-          <Button variant="outline" size="md" onClick={() => onOpenChange(false)} data-autofocus>
+          <Button variant="ghost" size="md" onClick={() => onOpenChange(false)} data-autofocus>
             {cancelLabel}
           </Button>
           <Button

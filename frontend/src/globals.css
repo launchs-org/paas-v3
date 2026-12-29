@@ -1,30 +1,32 @@
+/* MUI の見た目は components より下に置き、Tailwind の指定で上書きできるようにする */
+@layer theme, base, mui, components, utilities;
 @import 'tailwindcss';
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
   color-scheme: light;
-  --background: #f7f7f5;
+  --background: #f8f9fa;
   --surface: #ffffff;
-  --surface-subtle: #f1f1ed;
-  --surface-inset: #fafaf8;
-  --foreground: #1c1d24;
-  --muted-foreground: #6b6f7b;
-  --faint-foreground: #8e929d;
-  --border: #e4e4df;
-  --border-strong: #cfcfc8;
-  --primary: #1c1d24;
+  --surface-subtle: #f1f3f4;
+  --surface-inset: #f8f9fa;
+  --foreground: #202124;
+  --muted-foreground: #5f6368;
+  --faint-foreground: #80868b;
+  --border: #e0e3e7;
+  --border-strong: #bdc1c6;
+  --primary: #1a73e8;
   --primary-foreground: #ffffff;
-  --accent: #2563eb;
-  --accent-soft: #eaf0ff;
-  --accent-border: #c3d5ff;
-  --success: #15803d;
-  --success-soft: #e3f2e8;
-  --warning: #b45309;
-  --warning-soft: #fbf0df;
-  --danger: #c2362b;
-  --danger-soft: #fbeae8;
-  --danger-border: #f0c6c1;
+  --accent: #1a73e8;
+  --accent-soft: #e8f0fe;
+  --accent-border: #c6dafc;
+  --success: #188038;
+  --success-soft: #e6f4ea;
+  --warning: #b06000;
+  --warning-soft: #fef7e0;
+  --danger: #d93025;
+  --danger-soft: #fce8e6;
+  --danger-border: #f6c7c3;
   --kind-route: #2563eb;
   --kind-route-soft: #eaf0ff;
   --kind-workload: #4f46e5;
@@ -42,26 +44,26 @@
   --terminal-muted: #8c90a1;
   --terminal-ok: #7fdcae;
   --terminal-danger: #ff9a90;
-  --shadow-card: 0 1px 2px rgba(28, 29, 36, 0.05);
-  --shadow-raise: 0 1px 2px rgba(28, 29, 36, 0.05), 0 6px 16px -8px rgba(28, 29, 36, 0.12);
+  --shadow-card: 0 1px 2px rgba(60, 64, 67, 0.16), 0 1px 3px 1px rgba(60, 64, 67, 0.08);
+  --shadow-raise: 0 1px 3px rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
   --shadow-float: 0 24px 48px -16px rgba(28, 29, 36, 0.24), 0 2px 8px rgba(28, 29, 36, 0.06);
 }
 
 .dark {
   color-scheme: dark;
-  --background: #131417;
-  --surface: #1a1b20;
-  --surface-subtle: #212228;
-  --surface-inset: #16171b;
-  --foreground: #ebecef;
-  --muted-foreground: #9a9eab;
-  --faint-foreground: #73778a;
-  --border: #2a2c34;
-  --border-strong: #3c3f4a;
-  --primary: #f1f1ee;
-  --primary-foreground: #16171b;
-  --accent: #6ea8ff;
-  --accent-soft: #1b2740;
+  --background: #17181a;
+  --surface: #202124;
+  --surface-subtle: #2a2b2e;
+  --surface-inset: #1b1c1f;
+  --foreground: #e8eaed;
+  --muted-foreground: #9aa0a6;
+  --faint-foreground: #80868b;
+  --border: #3c4043;
+  --border-strong: #5f6368;
+  --primary: #8ab4f8;
+  --primary-foreground: #202124;
+  --accent: #8ab4f8;
+  --accent-soft: #1f2b41;
   --accent-border: #2d4874;
   --success: #5cc98a;
   --success-soft: #15291f;
@@ -131,8 +133,8 @@
   --color-terminal-muted: var(--terminal-muted);
   --color-terminal-ok: var(--terminal-ok);
   --color-terminal-danger: var(--terminal-danger);
-  --radius-card: 14px;
-  --font-sans: "Inter Variable", "Noto Sans JP Variable", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 8px;
+  --font-sans: "Roboto Variable", "Noto Sans JP Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Noto Sans JP Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --shadow-card: var(--shadow-card);
   --shadow-raise: var(--shadow-raise);
@@ -458,4 +460,32 @@
 /* 大きさの表記は、途中で折らない */
 .tnum {
   word-break: keep-all;
+}
+
+/* Material の見た目では、背景のにじみと光の帯は使わない */
+.ls-aurora::before,
+.ls-aurora::after {
+  display: none;
+}
+.ls-aurora {
+  background-image: none;
+}
+.ls-sheen::after {
+  display: none;
+}
+
+/* 画面を移ったときの浮かび上がり。fill を残さないので、中の固定表示の位置はずれない */
+.ls-page {
+  animation: ls-page-in 240ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+@keyframes ls-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-page {
+    animation: none;
+  }
 }
