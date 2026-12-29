@@ -901,7 +901,11 @@ export function WorkloadPanel({
   /* -------------------------- ログ -------------------------- */
 
   function renderLogs() {
-    return <LogViewer fill className={variant === 'page' ? 'h-[calc(100dvh-310px)] min-h-[460px]' : undefined} path={`/projects/${projectId}/workloads/${workload.id}/logs`} />
+    const pods = [
+      ...workload.containers.map((container) => ({ id: container.name, ended: false })),
+      ...workload.terminated.map((container) => ({ id: container.name, ended: true })),
+    ]
+    return <LogViewer fill pods={pods} className={variant === 'page' ? 'h-[calc(100dvh-310px)] min-h-[460px]' : undefined} path={`/projects/${projectId}/workloads/${workload.id}/logs`} />
   }
 
   /* -------------------------- スケーリング -------------------------- */

@@ -23,6 +23,7 @@ export function LogViewer({
   className,
   initialLive = true,
   fill = false,
+  pods = [],
 }: {
   /** ログを読む API のパス */
   path: string
@@ -31,6 +32,8 @@ export function LogViewer({
   className?: string
   initialLive?: boolean
   fill?: boolean
+  /** 分かっている Pod(動いているものと、終わったもの)。ログの行にだけある Pod は、自動で足す */
+  pods?: { id: string; ended: boolean }[]
 }) {
   const [source, setSource] = useState('all')
   const [query, setQuery] = useState('')
@@ -44,14 +47,19 @@ export function LogViewer({
   const [exporting, setExporting] = useState(false)
   const [exportFailure, setExportFailure] = useState('')
 
+  /** 選んだ Pod のログを読む API のパス */
+  function pathOf(pod: string) {
+    return pod === 'all' ? path : `${path}?instance=${encodeURIComponent(pod)}`
+  }
+
   /** 保存されている直近 7 日のログを、テキストで保存する(選んでいるワークロードと Pod だけ) */
   async function exportLogs() {
     setExporting(true)
     setExportFailure('')
     try {
-      const all = await fetchAll(path)
+      const all = await fetchAll(pathOf(instance))
       const lines = all
-        .filter((entry) => (source === 'all' || entry.workload_id === source) && (instance === 'all' || entry.instance === instance))
+        .filter((entry) => source === 'all' || entry.workload_id === source)
         .map((entry) => `${entry.time} ${entry.instance} ${entry.stream} ${entry.message}`)
       downloadText('logs.txt', lines.join('\n') + '\n', 'text/plain;charset=utf-8')
     } catch (caught) {
@@ -60,19 +68,26 @@ export function LogViewer({
       setExporting(false)
     }
   }
-  const { data, error } = useRecentLogs(path, live)
+  // Pod の一覧は、絞らない読み出しから作る。選んだ Pod の行はサーバーで絞って読む
+  // (画面で絞ると、よく書く Pod に押し出されて、静かな Pod や終わった Pod の行が出ないため)。
+  const every = useRecentLogs(path, live)
+  const picked = useRecentLogs(instance === 'all' ? null : pathOf(instance), live)
+  const { data, error } = instance === 'all' ? every : picked
   const entries = data ?? []
   const cleared = clearedAt !== ''
 
   const sourceOptions = sources ?? []
-  // 届いた行にある Pod の名前。台数を増やしたときは、1 つを選んで読める。
-  const instances = Array.from(new Set(entries.map((entry) => entry.instance))).sort()
+  // 分かっている Pod と、届いた行にある Pod。終わった Pod は後ろに並べる。
+  const ended = new Set(pods.filter((pod) => pod.ended).map((pod) => pod.id))
+  for (const pod of pods) if (!pod.ended) ended.delete(pod.id)
+  const instances = Array.from(new Set([...pods.map((pod) => pod.id), ...(every.data ?? []).map((entry) => entry.instance)])).sort(
+    (first, second) => Number(ended.has(first)) - Number(ended.has(second)) || first.localeCompare(second),
+  )
   const colorOf = (name: string) => INSTANCE_COLORS[instances.indexOf(name) % INSTANCE_COLORS.length]
   const word = query.trim().toLowerCase()
   const rows = entries.filter(
     (entry) =>
       (source === 'all' || entry.workload_id === source) &&
-      (instance === 'all' || entry.instance === instance) &&
       (!clearedAt || entry.time > clearedAt) &&
       (!word || entry.message.toLowerCase().includes(word) || entry.instance.toLowerCase().includes(word)),
   )
@@ -160,21 +175,6 @@ export function LogViewer({
           )}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {instances.length > 1 && (
-              <Select
-                aria-label="表示する Pod"
-                value={instance}
-                onChange={(event) => setInstance(event.target.value)}
-                className="w-[200px] [&_select]:h-7 [&_select]:text-[13px]"
-              >
-                <option value="all">すべての Pod({instances.length})</option>
-                {instances.map((name) => (
-                  <option key={name} value={name}>
-                    {shortenSource(name)}
-                  </option>
-                ))}
-              </Select>
-            )}
             {sourceOptions.length > 1 && (
               <Select
                 aria-label="表示するワークロード"
@@ -203,6 +203,35 @@ export function LogViewer({
             </div>
           </div>
         </div>
+
+        {/* Pod の選択 */}
+        {instances.length > 0 && (
+          <div role="group" aria-label="表示する Pod" className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line px-2.5 py-1.5">
+            {['all', ...instances].map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={instance === name}
+                title={name === 'all' ? undefined : name}
+                onClick={() => setInstance(name)}
+                className={cn(
+                  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] whitespace-nowrap transition-colors',
+                  instance === name ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line text-muted-foreground hover:bg-subtle hover:text-foreground',
+                )}
+              >
+                {name === 'all' ? (
+                  'すべての Pod'
+                ) : (
+                  <>
+                    <span className={cn('size-2 rounded-full', ended.has(name) ? 'bg-faint' : 'bg-success')} aria-hidden />
+                    <span className="font-mono">{shortenSource(name)}</span>
+                    {ended.has(name) && <span className="text-faint">終了</span>}
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 流れ */}
         <div
