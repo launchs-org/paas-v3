@@ -3,6 +3,7 @@ import {
   ChevronDown,
   CircleUserRound,
   FolderGit2,
+  HelpCircle,
   KeyRound,
   Layers,
   LogOut,
@@ -15,7 +16,7 @@ import {
   Workflow,
 } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSWRConfig } from 'swr'
 import { api, ApiError } from '@/api/client'
 import { useProjects, useUser } from '@/api/session'
@@ -23,6 +24,7 @@ import type { User } from '@/api/types'
 import { Link, usePathname, useRouter } from '@/lib/router'
 import { Dropdown, MenuDivider, MenuLabel, menuItemClass } from '@/components/launchs/menu'
 import { useTheme } from '@/components/launchs/theme-provider'
+import { Onboarding, ONBOARDING_KEY } from '@/components/launchs/onboarding'
 import { StatusGlyph } from '@/components/launchs/ui'
 import { cn } from '@/lib/utils'
 
@@ -177,7 +179,7 @@ function ProjectSwitcher({ currentId }: { currentId: string }) {
   )
 }
 
-function UserMenu({ user }: { user: User }) {
+function UserMenu({ user, onGuide }: { user: User; onGuide: () => void }) {
   const router = useRouter()
   const { mutate } = useSWRConfig()
   const logout = async () => {
@@ -215,6 +217,17 @@ function UserMenu({ user }: { user: User }) {
             <FolderGit2 className="size-4 text-muted-foreground" aria-hidden />
             プロジェクト一覧
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              close()
+              onGuide()
+            }}
+            className={cn(menuItemClass, 'w-full')}
+          >
+            <HelpCircle className="size-4 text-muted-foreground" aria-hidden />
+            使い方
+          </button>
           <Link href="/tokens" onClick={close} className={menuItemClass}>
             <KeyRound className="size-4 text-muted-foreground" aria-hidden />
             API トークン
@@ -252,6 +265,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const { data: user, error } = useUser()
   const { data: projects } = useProjects()
+  // 初めての人には、案内を一度だけ自動で開く。
+  const [guide, setGuide] = useState(() => localStorage.getItem(ONBOARDING_KEY) === null)
   const projectMatch = pathname.match(/^\/projects\/([^/]+)/)
   const insideProject = Boolean(projectMatch)
   const projectId = projectMatch?.[1] ?? projects?.items[0]?.id ?? ''
@@ -315,9 +330,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         <div className="ml-auto flex items-center gap-0.5">
           <ThemeToggle />
-          <UserMenu user={user} />
+          <UserMenu user={user} onGuide={() => setGuide(true)} />
         </div>
       </header>
+
+      {/* パスワードの変更と、CLI の許可の途中には、案内を重ねない */}
+      <Onboarding open={guide && !mustChange && pathname !== '/cli-login'} onOpenChange={setGuide} />
 
       <main id="main" className="min-w-0 flex-1 pb-14 md:pb-0">
         {children}

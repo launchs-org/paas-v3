@@ -25,6 +25,7 @@ import {
   inputClass,
   textareaClass,
 } from '@/components/launchs/ui'
+import { SpecIntro } from '@/components/launchs/spec-intro'
 import { Button, buttonClass } from '@/components/ui/button'
 import { cn, shortImage } from '@/lib/utils'
 
@@ -82,7 +83,7 @@ export default function SpecsPage() {
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
       <PageHeader
         title="spec"
-        description="ワークロードを「こう動かしたい」という設計図です。同じ spec から、いくつものワークロードを起動できます。"
+        description="アプリの起動レシピです。同じ spec から、いくつものワークロードを起動できます。"
         terms={<TermLink term="spec" />}
         actions={
           <Link href={`/projects/${projectId}/add`} className={buttonClass('primary', 'md')}>
@@ -91,6 +92,8 @@ export default function SpecsPage() {
           </Link>
         }
       />
+
+      <SpecIntro />
 
       {(builds.length > 0 || drafts.length > 0) && (
         <Card className="mb-4">
@@ -137,7 +140,7 @@ export default function SpecsPage() {
       ) : specs.length === 0 ? (
         <EmptyState
           title="spec はまだありません。"
-          description="GitHub のリポジトリやイメージから作ると、ここに設計図が残ります。"
+          description="GitHub のリポジトリやイメージから作ると、ここに起動レシピが残ります。"
           action={
             <Link href={`/projects/${projectId}/add`} className={buttonClass('primary', 'md')}>
               <Plus className="size-4" aria-hidden />
