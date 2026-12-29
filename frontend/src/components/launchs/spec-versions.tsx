@@ -1,5 +1,5 @@
 // spec の版の表示。ワークロード側(適用、自動更新、上書き)と、spec 側(版の一覧)。
-import { protocolLabel } from '@/lib/utils'
+import { protocolLabel, shortImage } from '@/lib/utils'
 import { useState } from 'react'
 import { api, errorText } from '@/api/client'
 import { useApi } from '@/api/hooks'
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 /** 版の中身を 1 行ずつにする(差分の表示用) */
 function lines(version: SpecVersion): string[] {
   return [
-    `イメージ ${version.image}`,
+    `イメージ ${shortImage(version.image)}`,
     ...(version.command.length + version.args.length > 0 ? [`コマンド ${[...version.command, ...version.args].join(' ')}`] : []),
     ...version.ports.map((port) => `ポート ${port.name} ${port.port}/${protocolLabel(port.protocol)}`),
     ...version.env_names.map((name) => `環境変数 ${name}`),
@@ -215,7 +215,9 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
                   </Button>
                 )}
               </div>
-              <Mono className="mt-1 block text-[12.5px] break-all text-muted-foreground">{version.image}</Mono>
+              <span title={version.image}>
+                <Mono className="mt-1 block text-[12.5px] break-all text-muted-foreground">{shortImage(version.image)}</Mono>
+              </span>
               {version.image_deleted && <p className="mt-1 text-[12.5px] text-warning">イメージは容量のために削除されています。</p>}
               <p className="mt-1 text-[12.5px] text-muted-foreground">
                 {version.size_bytes > 0 && `大きさ ${Math.round(version.size_bytes / 1048576)} MB、`}ポート {version.ports.map((port) => `${port.name} ${port.port}`).join('、') || 'なし'}、環境変数 {version.env_names.length} 件、設定ファイル {version.file_paths.length} 件

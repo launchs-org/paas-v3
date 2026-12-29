@@ -61,3 +61,14 @@ export function randomSuffix(length = 6) {
 export function protocolLabel(protocol: string) {
   return protocol === 'udp' ? 'UDP' : 'TCP'
 }
+
+/**
+ * 画面に出すイメージの名前。このサービスでビルドしたものは、置き場の中の ID ではなく版の頭だけを出す。
+ * 全体の名前は、title 属性で見られるようにする。
+ */
+export function shortImage(image: string) {
+  const [name, digest] = image.split('@sha256:')
+  const version = digest ? digest.slice(0, 12) : ''
+  if (/^[^/]+\/[0-9a-f]{8}-[0-9a-f-]{27}\//.test(name)) return version ? `ビルドしたイメージ ${version}` : 'ビルドしたイメージ'
+  return version ? `${name}@${version}` : name
+}

@@ -31,6 +31,7 @@ import RoutesPage from '@/pages/routes'
 import Services from '@/pages/services'
 import Settings from '@/pages/settings'
 import Specs from '@/pages/specs'
+import Tokens from '@/pages/tokens'
 import Topology from '@/pages/topology'
 import Volumes from '@/pages/volumes'
 import Workload from '@/pages/workload'
@@ -56,6 +57,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/', element: <Projects /> },
           { path: '/account', element: <Account /> },
+          { path: '/tokens', element: <Tokens /> },
           { path: '/cli-login', element: <CliLogin /> },
           { path: '/admin', element: <Admin /> },
           { path: '/projects/:id', element: <Topology /> },

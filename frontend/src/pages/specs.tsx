@@ -26,7 +26,7 @@ import {
   textareaClass,
 } from '@/components/launchs/ui'
 import { Button, buttonClass } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn, shortImage } from '@/lib/utils'
 
 type SpecFilter = 'all' | 'used' | 'unused'
 
@@ -226,8 +226,8 @@ export default function SpecsPage() {
                               </span>
                             )}
                           </span>
-                          <span className="mt-0.5 block truncate font-mono text-[12.5px] text-muted-foreground">
-                            {spec.image}
+                          <span className="mt-0.5 block truncate font-mono text-[12.5px] text-muted-foreground" title={spec.image}>
+                            {shortImage(spec.image)}
                           </span>
                         </span>
                       </button>
@@ -266,7 +266,7 @@ export default function SpecsPage() {
                           <div className="space-y-2.5">
                             <div>
                               <p className="text-[12px] font-semibold text-muted-foreground">イメージ</p>
-                              <p className="mt-0.5 font-mono text-[13px] break-all text-foreground">{spec.image}</p>
+                              <p className="mt-0.5 font-mono text-[13px] break-all text-foreground" title={spec.image}>{shortImage(spec.image)}</p>
                             </div>
                             {(spec.command.length > 0 || spec.args.length > 0) && (
                               <div>

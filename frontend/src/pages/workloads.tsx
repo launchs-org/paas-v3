@@ -1,10 +1,10 @@
-import { Plus, Search } from 'lucide-react'
+import { Box, Database, ExternalLink, GitBranch, Globe, LayoutTemplate, Plus, Search } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useParams } from '@/lib/router'
 import { useState } from 'react'
 import { errorText } from '@/api/client'
 import { useApi } from '@/api/hooks'
-import type { Project, Route, Workload, WorkloadStatus } from '@/api/types'
+import type { Project, Route, RoutePath, Workload, WorkloadStatus } from '@/api/types'
 import { dateTime } from '@/lib/format'
 import { Segmented, TermLink } from '@/components/launchs/controls'
 import {
@@ -12,16 +12,94 @@ import {
   EmptyState,
   PageHeader,
   StatusMark,
-  TableWrap,
-  Td,
-  Th,
   inputClass,
 } from '@/components/launchs/ui'
+import { ProgressBeam } from '@/components/launchs/progress-beam'
+import { BlurFade } from '@/components/ui/blur-fade'
 import { buttonClass } from '@/components/ui/button'
+import { MagicCard } from '@/components/ui/magic-card'
 import { LabelList } from '@/components/launchs/labels'
-import { cn } from '@/lib/utils'
+import { cn, formatSize, shortImage } from '@/lib/utils'
 
 type Filter = 'all' | WorkloadStatus
+
+/** どこから作ったか。見出しの下に 1 行で出す */
+function originOf(workload: Workload) {
+  if (workload.origin.kind === 'github') return { icon: GitBranch, text: workload.origin.repository }
+  if (workload.origin.kind === 'template') return { icon: LayoutTemplate, text: `テンプレート: ${workload.origin.template_name}` }
+  if (workload.database) return { icon: Database, text: 'データベース' }
+  return { icon: Box, text: 'イメージ' }
+}
+
+/** ワークロード 1 つのカード。全体が詳細へのリンクで、公開 URL だけは、そのサイトを開く */
+function WorkloadCard({ projectId, workload, route, path }: { projectId: string; workload: Workload; route?: Route; path?: RoutePath }) {
+  const origin = originOf(workload)
+  const suffix = path && path.path !== '/' ? path.path : ''
+  const labels = workload.labels.filter((label) => !label.system)
+  return (
+    <MagicCard
+      className="h-full rounded-card shadow-raise"
+      gradientColor="var(--accent-soft)"
+      gradientOpacity={0.6}
+      gradientSize={240}
+      gradientFrom="var(--kind-route)"
+      gradientTo="var(--kind-service)"
+    >
+      <article className="relative flex h-full min-h-[212px] flex-col p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-kwork-soft text-kwork">
+            <origin.icon className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-mono text-[15px] font-semibold text-foreground">
+              {/* after で、カード全体を押せるようにする */}
+              <Link href={`/projects/${projectId}/workloads/${workload.id}`} title={workload.name} className="after:absolute after:inset-0">
+                {workload.name}
+              </Link>
+            </h2>
+            <p className="truncate text-[12.5px] text-muted-foreground">{origin.text}</p>
+          </div>
+          <StatusMark status={workload.status} variant="pill" />
+        </div>
+
+        <p className="mt-3 truncate font-mono text-[12px] text-faint" title={workload.image}>
+          {shortImage(workload.image)}
+        </p>
+
+        <div className="mt-3">
+          {path && route ? (
+            <a
+              href={(route.alias && route.alias_url ? route.alias_url : route.url) + suffix}
+              target="_blank"
+              rel="noreferrer"
+              className="relative z-10 flex items-center gap-2 rounded-lg border border-accent-border bg-accent-soft/60 px-3 py-2 font-mono text-[12.5px] text-accent transition-colors hover:bg-accent-soft"
+            >
+              <Globe className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{(route.alias || route.host) + suffix}</span>
+              <ExternalLink className="ml-auto size-3.5 shrink-0" aria-hidden />
+            </a>
+          ) : (
+            <p className="rounded-lg border border-dashed border-line px-3 py-2 text-[12.5px] text-muted-foreground">外には公開していません</p>
+          )}
+        </div>
+
+        {labels.length > 0 && (
+          <div className="mt-3">
+            <LabelList labels={labels} />
+          </div>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-4 text-[12.5px] text-muted-foreground tnum">
+          <span>
+            {workload.ready_count} / {workload.count} 台、{formatSize(workload.cpu, workload.memory_mb)}
+          </span>
+          <span>{workload.last_reflected_at ? `${dateTime(workload.last_reflected_at)} に反映` : '反映はまだです'}</span>
+        </div>
+      </article>
+      {workload.status === 'preparing' && <ProgressBeam />}
+    </MagicCard>
+  )
+}
 
 export default function WorkloadsPage() {
   const projectId = useParams<{ id: string }>().id as string
@@ -106,64 +184,19 @@ export default function WorkloadsPage() {
               条件に合うワークロードはありません。
             </p>
           ) : (
-            <TableWrap>
-              <table>
-                <thead>
-                  <tr>
-                    <Th>名前</Th>
-                    <Th className="w-[116px]">状態</Th>
-                    <Th>公開 URL</Th>
-                    <Th>中身</Th>
-                    <Th className="w-[120px]">最後の反映</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((workload) => {
-                    const route = routes.find((route) => route.paths.some((item) => item.workload_id === workload.id))
-                    const path = route?.paths.find((item) => item.workload_id === workload.id)
-                    const origin =
-                      workload.origin.kind === 'github'
-                        ? workload.origin.repository
-                        : workload.origin.kind === 'template'
-                          ? `テンプレート: ${workload.origin.template_name}`
-                          : workload.database
-                            ? 'データベース'
-                            : workload.image
-                    return (
-                      <tr key={workload.id} className="border-t border-line transition-colors hover:bg-inset/70">
-                        <Td>
-                          <Link
-                            href={`/projects/${projectId}/workloads/${workload.id}`}
-                            className="font-mono text-[13.5px] font-semibold text-foreground underline-offset-4 hover:underline"
-                          >
-                            {workload.name}
-                          </Link>
-                          <p className="mt-0.5 text-[12.5px] text-muted-foreground">{workload.image}</p>
-                          <div className="mt-1.5">
-                            <LabelList labels={workload.labels} />
-                          </div>
-                        </Td>
-                        <Td>
-                          <StatusMark status={workload.status} />
-                        </Td>
-                        <Td className="text-[13px]">
-                          {path && route ? (
-                            <Link href={`/projects/${projectId}/routes`} className="font-mono text-accent underline-offset-2 hover:underline">
-                              {route.alias || route.host}
-                              {path.path === '/' ? '' : path.path}
-                            </Link>
-                          ) : (
-                            <span className="text-muted-foreground">外には公開していません</span>
-                          )}
-                        </Td>
-                        <Td className="text-[13.5px] text-muted-foreground">{origin}</Td>
-                        <Td className="text-[13px] text-muted-foreground">{workload.last_reflected_at ? dateTime(workload.last_reflected_at) : 'まだありません'}</Td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </TableWrap>
+            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {rows.map((workload, index) => {
+                const route = routes.find((candidate) => candidate.paths.some((item) => item.workload_id === workload.id))
+                const path = route?.paths.find((item) => item.workload_id === workload.id)
+                return (
+                  <li key={workload.id}>
+                    <BlurFade delay={Math.min(index, 8) * 0.05} className="h-full">
+                      <WorkloadCard projectId={projectId} workload={workload} route={route} path={path} />
+                    </BlurFade>
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </>
       )}

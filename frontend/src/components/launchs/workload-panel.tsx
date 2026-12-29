@@ -42,7 +42,7 @@ import { PanelTabs, Section } from '@/components/launchs/panel-parts'
 import { WorkloadSpecCard } from '@/components/launchs/spec-versions'
 import { Callout, FieldError, Mono, StatusMark, inputClass, textareaClass } from '@/components/launchs/ui'
 import { Button, buttonClass } from '@/components/ui/button'
-import { cn, formatSize } from '@/lib/utils'
+import { cn, formatSize, shortImage } from '@/lib/utils'
 
 export type PanelTab = 'overview' | 'run' | 'mounts' | 'files' | 'services' | 'metrics' | 'logs' | 'scaling' | 'versions'
 
@@ -1066,7 +1066,7 @@ export function WorkloadPanel({
                   </span>
                   <span className="text-[12.5px] text-muted-foreground tnum">{dateTime(version.created_at)}</span>
                 </div>
-                <p className="mt-1 font-mono text-[12.5px] text-muted-foreground break-all">{version.image}</p>
+                <p className="mt-1 font-mono text-[12.5px] text-muted-foreground break-all" title={version.image}>{shortImage(version.image)}</p>
                 <p className="mt-1 text-[12.5px] text-muted-foreground tnum">{formatSize(version.cpu, version.memory_mb)}</p>
                 {version.changes.length > 0 && (
                   <ul className="mt-1.5 space-y-0.5">
@@ -1267,7 +1267,7 @@ export function WorkloadPanel({
           <StatusMark status={status} variant="pill" />
           <span className="text-[12.5px] text-muted-foreground tnum">{formatSize(draft.cpu, draft.memory_mb)}</span>
         </div>
-        <p className="mt-0.5 font-mono text-[12px] break-all text-muted-foreground">{workload.image}</p>
+        <p className="mt-0.5 font-mono text-[12px] break-all text-muted-foreground" title={workload.image}>{shortImage(workload.image)}</p>
       </div>
       {variant === 'sheet' && onClose && (
         <button

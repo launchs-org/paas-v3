@@ -22,6 +22,7 @@ import { volumeApi } from '@/api/volumes'
 import { useWorkloadDetail } from '@/api/workload'
 import { NoticeDialog } from '@/components/launchs/dialog'
 import { Link } from '@/lib/router'
+import { EXPLORER_W, TopologyExplorer } from '@/components/launchs/topology-explorer'
 import { FlowPulse } from '@/components/launchs/flow-pulse'
 import { ProgressBeam } from '@/components/launchs/progress-beam'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -53,7 +54,7 @@ import type { JobDef } from '@/api/jobs'
 import { PipelineStateMark } from '@/components/launchs/pipeline-state'
 import { pipelineProgress, runningPipelineHref, StepElapsed, runningStepName, type RunningPipeline } from '@/components/launchs/running-pipelines'
 import type { Route, Service, Volume, Workload, WorkloadStatus } from '@/api/types'
-import { cn, formatCpu, protocolLabel } from '@/lib/utils'
+import { cn, formatCpu, protocolLabel, shortImage } from '@/lib/utils'
 
 /* ----------------------------- 定数 ----------------------------- */
 
@@ -152,7 +153,7 @@ function WorkloadCard({
   const meta = `${workload.ready_count} / ${workload.count} 台・${formatCpu(workload.cpu)} コア・${workload.memory_mb} MB${
     workload.ports[0] ? `・:${workload.ports[0].port}` : ''
   }`
-  const third = workload.internal_address || workload.image
+  const third = workload.internal_address || shortImage(workload.image)
   return (
     <button
       type="button"
@@ -575,6 +576,8 @@ export function Topology({
   const [view, setView] = useState({ x: 0, y: 0, k: 0.85 })
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [routeOpen, setRouteOpen] = useState(false)
+  // 狭めの画面では、図が小さくならないように、最初は一覧を閉じておく。
+  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1280px)').matches)
 
   const frameRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null)
@@ -623,7 +626,7 @@ export function Topology({
     const width = el.clientWidth
     const height = el.clientHeight
     if (!width || !height || layout.width === 0 || layout.height === 0) return
-    const leftInset = 28
+    const leftInset = explorerOpen ? EXPLORER_W + 40 : 28
     const rightInset = 28
     const topInset = 60
     const bottomInset = 52
@@ -635,7 +638,7 @@ export function Topology({
       x: leftInset + Math.max(0, (availW - layout.width * key) / 2),
       y: topInset + Math.max(0, (availH - layout.height * key) / 2),
     })
-  }, [layout.width, layout.height])
+  }, [layout.width, layout.height, explorerOpen])
 
   useEffect(() => {
     touchedRef.current = false
@@ -997,7 +1000,7 @@ export function Topology({
   )
 
   return (
-    <div className="relative flex h-[calc(100dvh-88px)] min-h-[560px] flex-col gap-2 p-2 sm:p-3">
+    <div className="relative flex h-[calc(100dvh-104px)] min-h-[560px] md:h-[calc(100dvh-48px)] flex-col gap-2 p-2 sm:p-3">
       {/* 題と追加 */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-1">
         <h1 className="text-[15px] font-semibold tracking-tight text-foreground">構成図</h1>
@@ -1161,6 +1164,21 @@ export function Topology({
             )}
           </div>
 
+          {showGraph && (
+            <TopologyExplorer
+              projectId={projectId}
+              open={explorerOpen}
+              onOpenChange={setExplorerOpen}
+              selectedKey={selectedKey}
+              onSelect={setSelected}
+              workloads={workloads}
+              routes={routes}
+              services={services}
+              volumes={volumes}
+              jobs={jobs}
+            />
+          )}
+
           {/* 一覧(狭い画面) */}
           <div className="absolute inset-0 scroll-thin space-y-2.5 overflow-y-auto pb-4 md:hidden">
             {phase === 'loading' && <LoadingBlock label="読み込んでいます..." />}
@@ -1320,7 +1338,7 @@ export function Topology({
                         </button>
                         {(workload.internal_address || mounts.length > 0) && (
                           <div className="space-y-1 border-t border-line px-3 py-2 text-[11px]">
-                            <p className="truncate font-mono text-faint">{workload.internal_address || workload.image}</p>
+                            <p className="truncate font-mono text-faint">{workload.internal_address || shortImage(workload.image)}</p>
                             {mounts.length > 0 && (
                               <ul className="space-y-0.5">
                                 {mounts.map((text) => (

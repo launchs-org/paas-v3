@@ -1,4 +1,4 @@
-// アカウントの画面の「API トークン」。CLI や AI が使うトークンの、発行、一覧、失効。
+// API トークンの画面の「API トークン」。CLI や AI が使うトークンの、発行、一覧、失効。
 
 import { useState } from 'react'
 import { errorText } from '@/api/client'

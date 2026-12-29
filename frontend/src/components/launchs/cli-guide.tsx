@@ -1,4 +1,4 @@
-// アカウントの画面の「コマンドラインと AI」。CLI の入れ方と、AI に任せるときの渡し方。
+// API トークンの画面の「コマンドラインと AI」。CLI の入れ方と、AI に任せるときの渡し方。
 
 import { CopyButton } from '@/components/launchs/controls'
 import { Card, CardHeader } from '@/components/launchs/ui'
