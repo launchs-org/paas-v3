@@ -263,7 +263,7 @@ export default function ProjectsPage() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((row, index) => (
-            <li key={row.id}>
+            <li key={row.id} className="min-w-0">
               <ProjectCard row={row} delay={Math.min(index, 8) * 0.05} />
             </li>
           ))}

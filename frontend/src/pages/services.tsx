@@ -6,7 +6,7 @@ import { api, errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
 import type { Service, Workload } from '@/api/types'
 import { portOk } from '@/lib/format'
-import { CopyButton, Field, Select, TermLink } from '@/components/launchs/controls'
+import { CopyButton, Field, Select } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import { Callout, EmptyState, Mono, PageHeader, TableWrap, Td, Th, inputClass } from '@/components/launchs/ui'
 import { Button } from '@/components/ui/button'
@@ -48,16 +48,8 @@ export default function ServicesPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-      <PageHeader
+      <PageHeader guide="services"
         title="サービス"
-        description="同じプロジェクトの中から、そのワークロードを名前で呼ぶための入り口です。外には公開しません。"
-        terms={
-          <>
-            <TermLink term="サービス" />
-            <TermLink term="内部の接続先" />
-            <TermLink term="ポート" />
-          </>
-        }
         actions={
           <Button
             variant="primary"
@@ -125,9 +117,8 @@ export default function ServicesPage() {
                   </Td>
                   <Td>
                     <Button
-                      variant="ghost"
-                      size="xs"
-                      className="text-muted-foreground hover:text-danger"
+                      variant="danger-outline"
+                      size="sm"
                       onClick={() =>
                         service.used_by_routes.length > 0
                           ? setBlocked(service)

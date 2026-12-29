@@ -60,7 +60,7 @@ export default function PipelinesPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-      <PageHeader title="パイプライン" description="いくつかの仕事を順番に実行する流れです。前の step が成功したら、次の step を始めます。" actions={createButton} />
+      <PageHeader guide="pipelines" title="パイプライン" actions={createButton} />
 
       {!data ? (
         <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
@@ -121,19 +121,19 @@ export default function PipelinesPage() {
                     </Td>
                     <Td>
                       <div className="flex flex-wrap items-center gap-1">
-                        <Button variant="primary" size="xs" disabled={Boolean(last && pipelineActive(last.state))} onClick={() => setRunTarget(pipeline)}>
+                        <Button variant="primary" size="sm" disabled={Boolean(last && pipelineActive(last.state))} onClick={() => setRunTarget(pipeline)}>
                           <Play className="size-3" aria-hidden />
                           実行
                         </Button>
-                        <Button variant="ghost" size="xs" onClick={() => router.push(`${base}/${pipeline.id}`)}>
+                        <Button variant="outline" size="sm" onClick={() => router.push(`${base}/${pipeline.id}`)}>
                           実行の記録
                         </Button>
                         {!pipeline.builtin && (
-                          <Button variant="ghost" size="xs" onClick={() => setDialog({ pipeline })}>
+                          <Button variant="outline" size="sm" onClick={() => setDialog({ pipeline })}>
                             変える
                           </Button>
                         )}
-                        <Button variant="ghost" size="xs" className="text-muted-foreground hover:text-danger" onClick={() => setDeleteTarget(pipeline)}>
+                        <Button variant="danger-outline" size="sm" onClick={() => setDeleteTarget(pipeline)}>
                           {pipeline.builtin ? '登録を解除' : '削除'}
                         </Button>
                       </div>

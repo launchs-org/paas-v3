@@ -130,16 +130,8 @@ export default function RoutesPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-      <PageHeader
+      <PageHeader guide="routes"
         title="ルート"
-        description="外から来たアクセスを、どのワークロードのどこへ届けるかという道です。パスごとに届け先を決めます。"
-        terms={
-          <>
-            <TermLink term="ルート" />
-            <TermLink term="公開" />
-            <TermLink term="パス" />
-          </>
-        }
         actions={
           <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" aria-hidden />
@@ -193,8 +185,8 @@ export default function RoutesPage() {
             </span>
             {filtering && (
               <Button
-                variant="ghost"
-                size="xs"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setQuery('')
                   setDestFilter('all')
@@ -246,13 +238,13 @@ export default function RoutesPage() {
                               -run
                             </span>
                             <CopyButton value={route.alias_url} />
-                            <Button variant="ghost" size="xs" className="text-muted-foreground hover:text-danger" onClick={() => setRemoveAlias(route)}>
+                            <Button variant="danger-outline" size="sm" onClick={() => setRemoveAlias(route)}>
                               外す
                             </Button>
                           </div>
                         )}
                         {!route.alias && (
-                          <Button variant="ghost" size="xs" onClick={() => setAliasFor(route)}>
+                          <Button variant="outline" size="sm" onClick={() => setAliasFor(route)}>
                             <Plus className="size-3.5" aria-hidden />
                             好きな名前の URL を足す
                           </Button>
@@ -267,9 +259,8 @@ export default function RoutesPage() {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Button
-                          variant="ghost"
+                          variant="danger-outline"
                           size="sm"
-                          className="text-muted-foreground hover:text-danger"
                           onClick={() => setRemoveRoute(route)}
                         >
                           <Trash2 className="size-3.5" aria-hidden />

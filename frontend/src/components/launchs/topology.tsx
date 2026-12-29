@@ -22,7 +22,7 @@ import { volumeApi } from '@/api/volumes'
 import { useWorkloadDetail } from '@/api/workload'
 import { NoticeDialog } from '@/components/launchs/dialog'
 import { Link } from '@/lib/router'
-import { EXPLORER_W, TopologyExplorer } from '@/components/launchs/topology-explorer'
+import { PageGuide } from '@/components/launchs/page-guide'
 import { FlowPulse } from '@/components/launchs/flow-pulse'
 import { ProgressBeam } from '@/components/launchs/progress-beam'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -576,8 +576,6 @@ export function Topology({
   const [view, setView] = useState({ x: 0, y: 0, k: 0.85 })
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [routeOpen, setRouteOpen] = useState(false)
-  // 狭めの画面では、図が小さくならないように、最初は一覧を閉じておく。
-  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1280px)').matches)
 
   const frameRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null)
@@ -626,7 +624,7 @@ export function Topology({
     const width = el.clientWidth
     const height = el.clientHeight
     if (!width || !height || layout.width === 0 || layout.height === 0) return
-    const leftInset = explorerOpen ? EXPLORER_W + 40 : 28
+    const leftInset = 28
     const rightInset = 28
     const topInset = 60
     const bottomInset = 52
@@ -638,7 +636,7 @@ export function Topology({
       x: leftInset + Math.max(0, (availW - layout.width * key) / 2),
       y: topInset + Math.max(0, (availH - layout.height * key) / 2),
     })
-  }, [layout.width, layout.height, explorerOpen])
+  }, [layout.width, layout.height])
 
   useEffect(() => {
     touchedRef.current = false
@@ -1003,7 +1001,7 @@ export function Topology({
     <div className="relative flex h-[calc(100dvh-104px)] min-h-[560px] md:h-[calc(100dvh-48px)] flex-col gap-2 p-2 sm:p-3">
       {/* 題と追加 */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-1">
-        <h1 className="text-[15px] font-semibold tracking-tight text-foreground">構成図</h1>
+        <h1 className="text-[20px] font-bold tracking-tight text-foreground">構成図</h1>
         <Dropdown
           align="end"
           menuClassName="w-[304px] p-1.5"
@@ -1069,6 +1067,10 @@ export function Topology({
             </div>
           )}
         </Dropdown>
+      </div>
+
+      <div className="flex shrink-0 flex-col px-1 [&>section]:mt-0 [&>button]:mt-0">
+        <PageGuide page="topology" />
       </div>
 
       <div className="relative min-h-0 flex-1">
@@ -1163,21 +1165,6 @@ export function Topology({
               </p>
             )}
           </div>
-
-          {showGraph && (
-            <TopologyExplorer
-              projectId={projectId}
-              open={explorerOpen}
-              onOpenChange={setExplorerOpen}
-              selectedKey={selectedKey}
-              onSelect={setSelected}
-              workloads={workloads}
-              routes={routes}
-              services={services}
-              volumes={volumes}
-              jobs={jobs}
-            />
-          )}
 
           {/* 一覧(狭い画面) */}
           <div className="absolute inset-0 scroll-thin space-y-2.5 overflow-y-auto pb-4 md:hidden">

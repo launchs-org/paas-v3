@@ -1,6 +1,7 @@
 import { ArrowLeft, CircleAlert, Info, LoaderCircle, RotateCw, Square, TriangleAlert } from 'lucide-react'
 import { Link } from '@/lib/router'
 import type { ReactNode } from 'react'
+import { PageGuide, type GuideKey } from '@/components/launchs/page-guide'
 import { BlurFade } from '@/components/ui/blur-fade'
 import { cn } from '@/lib/utils'
 import type { WorkloadStatus } from '@/api/types'
@@ -268,6 +269,7 @@ export function PageHeader({
   terms,
   back,
   eyebrow,
+  guide,
 }: {
   title: ReactNode
   description?: ReactNode
@@ -275,6 +277,7 @@ export function PageHeader({
   terms?: ReactNode
   back?: { href: string; label: string }
   eyebrow?: ReactNode
+  guide?: GuideKey
 }) {
   return (
     <div className="mb-5">
@@ -285,17 +288,23 @@ export function PageHeader({
         </Link>
       )}
       {eyebrow && <div className="mb-1.5">{eyebrow}</div>}
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         {/* 動きは見出しだけに付ける(外側に付けると、中の固定表示の位置がずれる) */}
-        <BlurFade className="min-w-0">
+        <BlurFade className="min-w-0 flex-1 basis-[280px]">
           <h1 className="text-[28px] leading-tight font-bold tracking-tight text-balance">{title}</h1>
           {description && <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
         </BlurFade>
-        <div className="flex flex-wrap items-center gap-2">
+        {/* 作るボタンは、どの画面でも右上の同じ位置 */}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {terms}
           {actions}
         </div>
       </div>
+      {guide && (
+        <div className="flex flex-col">
+          <PageGuide page={guide} />
+        </div>
+      )}
     </div>
   )
 }

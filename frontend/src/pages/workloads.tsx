@@ -6,7 +6,7 @@ import { errorText } from '@/api/client'
 import { useApi } from '@/api/hooks'
 import type { Project, Route, RoutePath, Workload, WorkloadStatus } from '@/api/types'
 import { dateTime } from '@/lib/format'
-import { Segmented, TermLink } from '@/components/launchs/controls'
+import { Segmented } from '@/components/launchs/controls'
 import {
   Callout,
   EmptyState,
@@ -116,15 +116,8 @@ export default function WorkloadsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-      <PageHeader
+      <PageHeader guide="workloads"
         title="ワークロード"
-        description="動かしているアプリの一覧です。名前を押すと、中身や設定を開けます。"
-        terms={
-          <>
-            <TermLink term="ワークロード" />
-            <TermLink term="spec" />
-          </>
-        }
         actions={
           <Link href={`/projects/${projectId}/add`} className={buttonClass('primary', 'md')}>
             <Plus className="size-4" aria-hidden />
@@ -155,7 +148,7 @@ export default function WorkloadsPage() {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <div className="relative min-w-0 flex-1 sm:max-w-xs">
+            <div className="relative min-w-0 flex-1 basis-full sm:max-w-xs sm:basis-0">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" aria-hidden />
               <input
                 type="search"
@@ -189,7 +182,7 @@ export default function WorkloadsPage() {
                 const route = routes.find((candidate) => candidate.paths.some((item) => item.workload_id === workload.id))
                 const path = route?.paths.find((item) => item.workload_id === workload.id)
                 return (
-                  <li key={workload.id}>
+                  <li key={workload.id} className="min-w-0">
                     <BlurFade delay={Math.min(index, 8) * 0.05} className="h-full">
                       <WorkloadCard projectId={projectId} workload={workload} route={route} path={path} />
                     </BlurFade>

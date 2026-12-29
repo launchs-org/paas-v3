@@ -4,7 +4,7 @@ import { errorText } from '@/api/client'
 import { fetchAll, useRecentLogs } from '@/api/logs'
 import { downloadText } from '@/lib/download'
 import { Button } from '@/components/ui/button'
-import { Select, Toggle } from '@/components/launchs/controls'
+import { Toggle } from '@/components/launchs/controls'
 import { Dot, inputClass } from '@/components/launchs/ui'
 import { clock } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -18,7 +18,8 @@ const INSTANCE_COLORS = ['text-accent', 'text-success', 'text-warning', 'text-kw
 
 export function LogViewer({
   path,
-  sources,
+  scope,
+  showPods = true,
   maxRows = 500,
   className,
   initialLive = true,
@@ -27,7 +28,10 @@ export function LogViewer({
 }: {
   /** ログを読む API のパス */
   path: string
-  sources?: { id: string; label: string }[]
+  /** Pod の選択の上に出す、絞り込みの列(プロジェクトのログの、ワークロードの選択) */
+  scope?: React.ReactNode
+  /** Pod の選択を出すか(ワークロードを選んでいないときは出さない) */
+  showPods?: boolean
   maxRows?: number
   className?: string
   initialLive?: boolean
@@ -35,7 +39,6 @@ export function LogViewer({
   /** 分かっている Pod(動いているものと、終わったもの)。ログの行にだけある Pod は、自動で足す */
   pods?: { id: string; ended: boolean }[]
 }) {
-  const [source, setSource] = useState('all')
   const [query, setQuery] = useState('')
   const [instance, setInstance] = useState('all')
   const [live, setLive] = useState(initialLive)
@@ -58,9 +61,7 @@ export function LogViewer({
     setExportFailure('')
     try {
       const all = await fetchAll(pathOf(instance))
-      const lines = all
-        .filter((entry) => source === 'all' || entry.workload_id === source)
-        .map((entry) => `${entry.time} ${entry.instance} ${entry.stream} ${entry.message}`)
+      const lines = all.map((entry) => `${entry.time} ${entry.instance} ${entry.stream} ${entry.message}`)
       downloadText('logs.txt', lines.join('\n') + '\n', 'text/plain;charset=utf-8')
     } catch (caught) {
       setExportFailure(errorText(caught))
@@ -76,7 +77,6 @@ export function LogViewer({
   const entries = data ?? []
   const cleared = clearedAt !== ''
 
-  const sourceOptions = sources ?? []
   // 分かっている Pod と、届いた行にある Pod。終わった Pod は後ろに並べる。
   const ended = new Set(pods.filter((pod) => pod.ended).map((pod) => pod.id))
   for (const pod of pods) if (!pod.ended) ended.delete(pod.id)
@@ -87,7 +87,6 @@ export function LogViewer({
   const word = query.trim().toLowerCase()
   const rows = entries.filter(
     (entry) =>
-      (source === 'all' || entry.workload_id === source) &&
       (!clearedAt || entry.time > clearedAt) &&
       (!word || entry.message.toLowerCase().includes(word) || entry.instance.toLowerCase().includes(word)),
   )
@@ -175,21 +174,6 @@ export function LogViewer({
           )}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {sourceOptions.length > 1 && (
-              <Select
-                aria-label="表示するワークロード"
-                value={source}
-                onChange={(event) => setSource(event.target.value)}
-                className="w-[152px] [&_select]:h-7 [&_select]:text-[13px]"
-              >
-                <option value="all">すべてのワークロード</option>
-                {sourceOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            )}
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint" aria-hidden />
               <input
@@ -204,8 +188,10 @@ export function LogViewer({
           </div>
         </div>
 
+        {scope}
+
         {/* Pod の選択 */}
-        {instances.length > 0 && (
+        {showPods && instances.length > 0 && (
           <div role="group" aria-label="表示する Pod" className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line px-2.5 py-1.5">
             {['all', ...instances].map((name) => (
               <button

@@ -263,10 +263,8 @@ export default function JobsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-      <PageHeader
+      <PageHeader guide="jobs"
         title="ジョブ"
-        description="一度だけ、または決まった時刻に動かす仕事です。サイトの裏で行う集計やバックアップに向いています。1 回の実行は 1 時間で打ち切ります。"
-        terms={<TermLink term="ジョブ" />}
         actions={
           <Button variant="primary" size="md" onClick={() => setDialog({ mode: 'create' })}>
             <Plus className="size-4" aria-hidden />
@@ -410,7 +408,7 @@ export default function JobsPage() {
                           <div className="flex flex-wrap items-center gap-1">
                             <Button
                               variant="primary"
-                              size="xs"
+                              size="sm"
                               disabled={!job.spec_exists}
                               title={!job.spec_exists ? 'spec が見つからないため動かせません' : undefined}
                               onClick={() => setRunTarget(job)}
@@ -420,20 +418,19 @@ export default function JobsPage() {
                             </Button>
                             <Button
                               variant="outline"
-                              size="xs"
+                              size="sm"
                               disabled={job.schedule.kind === 'manual'}
                               title={job.schedule.kind === 'manual' ? '手で動かすジョブに予定はありません' : undefined}
                               onClick={() => void send(() => (job.enabled ? jobsApi.pause(projectId, job.id) : jobsApi.resume(projectId, job.id)))}
                             >
                               {job.enabled ? '予定を休む' : '予定を再開する'}
                             </Button>
-                            <Button variant="ghost" size="xs" onClick={() => setDialog({ mode: 'edit', job })}>
+                            <Button variant="outline" size="sm" onClick={() => setDialog({ mode: 'edit', job })}>
                               変える
                             </Button>
                             <Button
-                              variant="ghost"
-                              size="xs"
-                              className="text-muted-foreground hover:text-danger"
+                              variant="danger-outline"
+                              size="sm"
                               onClick={() => setDeleteTarget(job)}
                             >
                               削除
@@ -520,11 +517,11 @@ export default function JobsPage() {
                       </Td>
                       <Td>
                         <div className="flex items-center justify-end gap-1">
-                          <Button variant="ghost" size="xs" onClick={() => setLogRun(run)}>
+                          <Button variant="outline" size="sm" onClick={() => setLogRun(run)}>
                             ログ
                           </Button>
                           {stoppable && (
-                            <Button variant="ghost" size="xs" className="text-danger hover:bg-danger-soft" onClick={() => void send(() => jobsApi.cancel(projectId, run.job_id, run.id))}>
+                            <Button variant="danger-outline" size="sm" onClick={() => void send(() => jobsApi.cancel(projectId, run.job_id, run.id))}>
                               停止
                             </Button>
                           )}

@@ -1,17 +1,22 @@
 import {
   Check,
   ChevronDown,
+  Boxes,
+  Cable,
   CircleUserRound,
   FolderGit2,
+  HardDrive,
   HelpCircle,
   KeyRound,
   Layers,
   LogOut,
   Moon,
+  Route as RouteIcon,
   ScrollText,
   Settings,
   ShieldCheck,
   Sun,
+  Timer,
   Waypoints,
   Workflow,
 } from 'lucide-react'
@@ -54,18 +59,29 @@ interface NavDef {
   match: (pathname: string) => boolean
 }
 
-// 構成図が中心。ワークロード、ルート、サービス、ボリューム、ジョブは、構成図の「一覧」から開く
-// (それぞれの一覧の画面にいるときも、構成図を選んでいる扱いにする)。
-function projectNav(projectId: string): NavDef[] {
+interface NavGroup {
+  label: string
+  items: NavDef[]
+}
+
+function projectNav(projectId: string): NavGroup[] {
   const base = `/projects/${projectId}`
-  const under = (name: string) => (pathname: string) => pathname.startsWith(`${base}/${name}`)
-  const mapPages = ['workloads', 'routes', 'services', 'volumes', 'jobs', 'add'].map(under)
+  const page = (key: string, label: string, icon: NavDef['icon']): NavDef => ({
+    key,
+    label,
+    icon,
+    href: `${base}/${key}`,
+    match: (pathname) => pathname.startsWith(`${base}/${key}`),
+  })
+  const workloads = page('workloads', 'ワークロード', Boxes)
   return [
-    { key: 'topology', label: '構成図', icon: Waypoints, href: base, match: (pathname) => pathname === base || mapPages.some((match) => match(pathname)) },
-    { key: 'pipelines', label: 'パイプライン', icon: Workflow, href: `${base}/pipelines`, match: under('pipelines') },
-    { key: 'specs', label: 'spec', icon: Layers, href: `${base}/specs`, match: under('specs') },
-    { key: 'logs', label: 'ログ', icon: ScrollText, href: `${base}/logs`, match: under('logs') },
-    { key: 'settings', label: '設定', icon: Settings, href: `${base}/settings`, match: under('settings') },
+    { label: '', items: [{ key: 'topology', label: '構成図', icon: Waypoints, href: base, match: (pathname) => pathname === base }] },
+    // 追加の画面(/add)は、ワークロードを作る途中。
+    { label: '動かす', items: [{ ...workloads, match: (pathname) => workloads.match(pathname) || pathname.startsWith(`${base}/add`) }, page('jobs', 'ジョブ', Timer)] },
+    { label: 'つなぐ', items: [page('routes', 'ルート', RouteIcon), page('services', 'サービス', Cable)] },
+    { label: 'ためる', items: [page('volumes', 'ボリューム', HardDrive)] },
+    { label: '作る', items: [page('specs', 'spec', Layers), page('pipelines', 'パイプライン', Workflow)] },
+    { label: '調べる', items: [page('logs', 'ログ', ScrollText), page('settings', '設定', Settings)] },
   ]
 }
 
@@ -75,10 +91,10 @@ const globalNav: NavDef[] = [
   { key: 'admin', label: '管理', icon: ShieldCheck, href: '/admin', match: (pathname) => pathname.startsWith('/admin') },
 ]
 
-// どの画面からでも開けるように、常にレールの下に出す。
-const tokensNav: NavDef = { key: 'tokens', label: 'トークン', icon: KeyRound, href: '/tokens', match: (pathname) => pathname.startsWith('/tokens') }
+// どの画面からでも開けるように、常にサイドバーの下に出す。
+const tokensNav: NavDef = { key: 'tokens', label: 'API トークン', icon: KeyRound, href: '/tokens', match: (pathname) => pathname.startsWith('/tokens') }
 
-/** レールの 1 項目。広い画面では縦、狭い画面では下の帯に並ぶ */
+/** サイドバーの 1 項目。狭い画面では、下の帯に横へ並ぶ */
 function NavItem({ item, pathname }: { item: NavDef; pathname: string }) {
   const active = item.match(pathname)
   const Icon = item.icon
@@ -87,18 +103,18 @@ function NavItem({ item, pathname }: { item: NavDef; pathname: string }) {
       href={item.href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative isolate flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-0.5 py-2 text-[10px] leading-tight font-medium tracking-normal transition-colors md:w-full md:flex-none',
-        active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+        'relative isolate flex shrink-0 flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[10.5px] leading-tight font-medium whitespace-nowrap transition-colors md:w-full md:flex-row md:gap-2.5 md:py-1.5 md:text-[13.5px] md:leading-6',
+        active ? 'text-foreground' : 'text-muted-foreground hover:bg-subtle hover:text-foreground',
       )}
     >
-      <Icon className={cn('size-[18px]', active ? 'text-accent' : 'text-faint')} />
-      <span className="max-w-full truncate">{item.label}</span>
+      <Icon className={cn('size-4', active ? 'text-accent' : 'text-faint')} />
+      {item.label}
       {/* 選んでいる印は、次の項目へ滑って移る */}
       {active && (
         <motion.span
           layoutId="nav-pill"
           transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-          className="absolute inset-0 -z-10 rounded-xl border border-line bg-surface shadow-raise"
+          className="absolute inset-0 -z-10 rounded-lg border border-line bg-surface shadow-raise"
           aria-hidden
         />
       )}
@@ -270,7 +286,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const projectMatch = pathname.match(/^\/projects\/([^/]+)/)
   const insideProject = Boolean(projectMatch)
   const projectId = projectMatch?.[1] ?? projects?.items[0]?.id ?? ''
-  const items = insideProject ? projectNav(projectId) : globalNav.filter((tab) => tab.key !== 'admin' || user?.role === 'admin')
+  const groups: NavGroup[] = insideProject
+    ? projectNav(projectId)
+    : [{ label: '', items: globalNav.filter((item) => item.key !== 'admin' || user?.role === 'admin') }]
 
   const unauthorized = error instanceof ApiError && error.status === 401
   const mustChange = Boolean(user?.must_change_password)
@@ -292,7 +310,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="ls-aurora flex min-h-dvh flex-col md:pl-[84px]">
+    <div className="ls-aurora flex min-h-dvh flex-col md:pl-[208px]">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[14px] focus:shadow-float"
@@ -300,29 +318,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         本文へスキップ
       </a>
 
-      {/* 左のレール(狭い画面では下の帯) */}
+      {/* 左のサイドバー(狭い画面では下の帯) */}
       <nav
         aria-label={insideProject ? 'プロジェクトの画面' : '全体の画面'}
-        className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center gap-1 border-t border-line bg-background/90 px-2 backdrop-blur-xl md:inset-y-0 md:right-auto md:h-auto md:w-[84px] md:flex-col md:border-t-0 md:border-r md:px-1.5 md:py-2.5"
+        className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex h-14 items-center gap-1 overflow-x-auto border-t border-line bg-background/90 px-2 backdrop-blur-xl md:inset-y-0 md:right-auto md:h-auto md:w-[208px] md:flex-col md:items-stretch md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto md:border-t-0 md:border-r md:px-3 md:py-3"
       >
-        <Link href="/" aria-label="プロジェクトの一覧へ" title="プロジェクトの一覧へ" className="mb-3 hidden rounded-lg md:block">
-          <LaunchsMark className="size-9 rounded-[11px]" />
+        <Link href="/" title="プロジェクトの一覧へ" className="mb-2 hidden items-center gap-2 px-2 text-[15px] font-semibold md:flex">
+          <LaunchsMark />
+          launchs
         </Link>
-        {items.map((item) => (
-          <NavItem key={item.key} item={item} pathname={pathname} />
+        {groups.map((group) => (
+          <div key={group.label || 'top'} className="contents md:block">
+            {group.label && <p className="hidden px-2.5 pt-3 pb-0.5 text-[11.5px] font-semibold text-faint md:block">{group.label}</p>}
+            {group.items.map((item) => (
+              <NavItem key={item.key} item={item} pathname={pathname} />
+            ))}
+          </div>
         ))}
         <span className="hidden flex-1 md:block" />
         <NavItem item={tokensNav} pathname={pathname} />
       </nav>
 
       <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-background/60 px-3 backdrop-blur-xl lg:px-4">
-        <Link href="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold text-foreground">
-          <LaunchsMark className="md:hidden" />
+        <Link href="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold text-foreground md:hidden">
+          <LaunchsMark />
           launchs
         </Link>
         {projectId && (
           <>
-            <span className="mx-0.5 text-faint" aria-hidden>
+            <span className="mx-0.5 text-faint md:hidden" aria-hidden>
               /
             </span>
             <ProjectSwitcher currentId={projectId} />

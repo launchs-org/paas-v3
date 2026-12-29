@@ -7,7 +7,7 @@ import { useApi, useRefresh } from '@/api/hooks'
 import { useQuota } from '@/api/session'
 import type { Mounted, Volume, Workload } from '@/api/types'
 import { volumeApi } from '@/api/volumes'
-import { Field, Select, TermLink, UsageBar } from '@/components/launchs/controls'
+import { Field, Select, UsageBar } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import {
   Callout,
@@ -60,16 +60,8 @@ export default function VolumesPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-      <PageHeader
+      <PageHeader guide="volumes"
         title="ボリューム"
-        description="アプリを止めても消えない、データの置き場所です。ワークロードにマウント(つなぐ)して、読み書きします。"
-        terms={
-          <>
-            <TermLink term="ボリューム" />
-            <TermLink term="マウント" />
-            <TermLink term="共有ボリューム" />
-          </>
-        }
         actions={
           <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" aria-hidden />
@@ -131,7 +123,7 @@ export default function VolumesPage() {
                       </span>
                     </span>
                   </button>
-                  <Button variant="outline" size="xs" onClick={() => setGrowId(volume.id)}>
+                  <Button variant="outline" size="sm" onClick={() => setGrowId(volume.id)}>
                     容量を増やす
                   </Button>
                 </div>
@@ -156,9 +148,8 @@ export default function VolumesPage() {
                             </span>
                             <Mono className="min-w-0 flex-1 truncate">{mount.path}</Mono>
                             <Button
-                              variant="ghost"
-                              size="xs"
-                              className="text-muted-foreground hover:text-danger"
+                              variant="danger-outline"
+                              size="sm"
                               onClick={() => setDetachTarget({ volume, mount })}
                             >
                               <X className="size-3.5" aria-hidden />
@@ -460,7 +451,7 @@ function GrowDialog({
             <Button
               key={add}
               variant="outline"
-              size="xs"
+              size="sm"
               disabled={volume.size_mb + add > maxNext}
               title={volume.size_mb + add > maxNext ? '合計の上限を超えます' : undefined}
               onClick={() => setValue(String(volume.size_mb + add))}

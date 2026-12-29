@@ -11,7 +11,7 @@ import { useHostSuffix } from '@/api/session'
 import type { SpecTemplate, SpecValues } from '@/api/specs'
 import type { Route, Volume, Workload } from '@/api/types'
 import { ago, envToText, parseEnvLines, workloadNameOk } from '@/lib/format'
-import { Field, ReplicaPicker, Segmented, Select, SizePicker, TermLink } from '@/components/launchs/controls'
+import { Field, ReplicaPicker, Segmented, Select, SizePicker } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import { SpecVersionsDialog } from '@/components/launchs/spec-versions'
 import { PortsEditor, portsError, type PortInput } from '@/components/launchs/ports-editor'
@@ -83,8 +83,6 @@ export default function SpecsPage() {
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
       <PageHeader
         title="spec"
-        description="アプリの起動レシピです。同じ spec から、いくつものワークロードを起動できます。"
-        terms={<TermLink term="spec" />}
         actions={
           <Link href={`/projects/${projectId}/add`} className={buttonClass('primary', 'md')}>
             <Plus className="size-4" aria-hidden />
@@ -121,9 +119,8 @@ export default function SpecsPage() {
                     続きから
                   </Link>
                   <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-muted-foreground hover:text-danger"
+                    variant="danger-outline"
+                    size="sm"
                     onClick={() => void run(() => api.del(`${base}/drafts/${draft.id}`), { title: '下書きを削除しました', body: '入力の途中だった内容がなくなりました。' })}
                   >
                     消す
@@ -177,8 +174,8 @@ export default function SpecsPage() {
             </span>
             {filtering && (
               <Button
-                variant="ghost"
-                size="xs"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setQuery('')
                   setFilter('all')
@@ -247,13 +244,12 @@ export default function SpecsPage() {
                       </span>
 
                       <div className="ml-auto flex items-center gap-1">
-                        <Button variant="primary" size="xs" onClick={() => setLaunchTarget(spec)}>
+                        <Button variant="primary" size="sm" onClick={() => setLaunchTarget(spec)}>
                           起動する
                         </Button>
                         <Button
-                          variant="ghost"
-                          size="xs"
-                          className="text-muted-foreground hover:bg-danger-soft hover:text-danger"
+                          variant="danger-outline"
+                          size="sm"
                           disabled={used}
                           title={used ? '使っているワークロードがあると削除できません。' : undefined}
                           onClick={() => setDeleteTarget(spec)}
@@ -287,8 +283,8 @@ export default function SpecsPage() {
                                 </span>
                                 <span className="text-muted-foreground">（{link.branch}）</span>
                                 <Button
-                                  variant="ghost"
-                                  size="xs"
+                                  variant="outline"
+                                  size="sm"
                                   className="ml-auto"
                                   onClick={() =>
                                     void run(() => githubApi.unlink(projectId, link.id), { title: '結び付けを解除しました', body: 'これからは push しても新しい版になりません。' })
@@ -341,7 +337,7 @@ export default function SpecsPage() {
                             直す
                           </Button>
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => router.push(`${base}/jobs`)}
                           >
