@@ -86,8 +86,10 @@ func (change SpecChange) Apply(spec *runtime.SpecInput) error {
 			spec.HealthCheck = nil
 		}
 	}
-	_, shapeError := NewShape(spec.Resources.CPUMillis, spec.Resources.MemoryMiB, 0)
-	return shapeError
+	if change.CPU == nil && change.MemoryMB == nil {
+		return nil
+	}
+	return ValidateSize(spec.Resources.CPUMillis, spec.Resources.MemoryMiB)
 }
 
 // mergeEnv は、環境変数を置き換える。値を省いた項目は、同じ名前の今の値を残す。

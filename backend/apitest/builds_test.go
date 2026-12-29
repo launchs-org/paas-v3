@@ -379,7 +379,7 @@ func TestBuilds_公開を頼むとできたら起動して公開する(test *tes
 	}
 
 	launched := user.must(http.StatusAccepted, "POST", base+"/specs/"+text(listed[0], "spec_id")+"/launch",
-		map[string]any{"name": "other", "cpu": 0.1, "memory_mb": 64, "count": 1, "ports": []map[string]any{{"name": "api", "port": 4000, "protocol": "http"}}})
+		map[string]any{"name": "other", "cpu": 0.5, "memory_mb": 512, "count": 1, "ports": []map[string]any{{"name": "api", "port": 4000, "protocol": "http"}}})
 	// 起動で指定したサービスが、runtime に送られる。
 	sent := false
 	for _, versions := range harness.fake.specs {

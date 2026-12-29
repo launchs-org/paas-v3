@@ -78,11 +78,10 @@ func specRollout(res resource) []cli.Command {
 		{Name: "specs launch", Args: "<spec> <名前>", Summary: "spec からワークロードを作って動かす", Mutates: true,
 			Flags: withFlags(append(append([]cli.Flag{{Name: "count", Value: "台数", Help: "台数(既定 1)"}, {Name: "volume", Value: "パス=名前", Help: "使うボリューム", Repeat: true}}, sizeFlags()...), waitFlags()...)...),
 			Run: res.on(func(current *session, base string, path string) error {
-				cpu, cpuError := current.run.Float("cpu", 0.25)
-				memory, memoryError := current.run.Int("memory", 256)
+				cpu, memory, sizeError := sizeOf(current.run)
 				count, countError := current.run.Int("count", 1)
 				volumes, volumeError := volumeChoices(current.run.Strings("volume"))
-				for _, problem := range []error{cpuError, memoryError, countError, volumeError} {
+				for _, problem := range []error{sizeError, countError, volumeError} {
 					if problem != nil {
 						return problem
 					}

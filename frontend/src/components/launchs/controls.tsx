@@ -281,10 +281,11 @@ export interface SizeValue {
   memory_mb: number
 }
 
+// 選べる大きさ。backend の InstanceTypes と合わせる。
 const SIZE_PRESETS = [
-  { cpu: 0.25, memory_mb: 256, desc: '小さなサイト、bot' },
-  { cpu: 0.5, memory_mb: 512, desc: 'ふつうの Web アプリ、API' },
-  { cpu: 1, memory_mb: 1024, desc: '画像を扱うアプリ、WordPress' },
+  { name: 'small', cpu: 0.25, memory_mb: 256, desc: '小さなサイト、bot' },
+  { name: 'medium', cpu: 0.5, memory_mb: 512, desc: 'ふつうの Web アプリ、API' },
+  { name: 'large', cpu: 1, memory_mb: 1024, desc: '画像を扱うアプリ、WordPress' },
 ]
 
 export function SizePicker({
@@ -297,53 +298,19 @@ export function SizePicker({
   ariaLabel?: string
 }) {
   const matched = SIZE_PRESETS.find((item) => item.cpu === value.cpu && item.memory_mb === value.memory_mb)
-  const [customMode, setCustomMode] = useState(false)
-  const [cpuText, setCpuText] = useState(String(value.cpu))
-  const [memText, setMemText] = useState(String(value.memory_mb))
-  const custom = customMode || !matched
-
-  const cpuNum = Number(cpuText)
-  const memNum = Number(memText)
-  const cpuOk = cpuText.trim() !== '' && Number.isFinite(cpuNum) && cpuNum >= 0.05 && cpuNum <= 1
-  const memOk = memText.trim() !== '' && Number.isInteger(memNum) && memNum >= 64 && memNum <= 1024
-
-  function enterCustom() {
-    setCustomMode(true)
-    setCpuText(String(value.cpu))
-    setMemText(String(value.memory_mb))
-  }
-
-  function handleCpu(next: string) {
-    setCpuText(next)
-    const count = Number(next)
-    if (next.trim() !== '' && Number.isFinite(count) && count >= 0.05 && count <= 1 && memOk) {
-      onChange({ cpu: Math.round(count * 100) / 100, memory_mb: memNum })
-    }
-  }
-
-  function handleMem(next: string) {
-    setMemText(next)
-    const count = Number(next)
-    if (next.trim() !== '' && Number.isInteger(count) && count >= 64 && count <= 1024 && cpuOk) {
-      onChange({ cpu: cpuNum, memory_mb: count })
-    }
-  }
 
   return (
     <div>
-      <div role="radiogroup" aria-label={ariaLabel} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div role="radiogroup" aria-label={ariaLabel} className="grid gap-2 sm:grid-cols-3">
         {SIZE_PRESETS.map((preset) => {
-          const selected = !custom && matched === preset
+          const selected = matched === preset
           return (
             <button
-              key={`${preset.cpu}-${preset.memory_mb}`}
+              key={preset.name}
               type="button"
               role="radio"
               aria-checked={selected}
-              onClick={() => {
-                setCustomMode(false)
-                onChange({ cpu: preset.cpu, memory_mb: preset.memory_mb })
-              }}
+              onClick={() => onChange({ cpu: preset.cpu, memory_mb: preset.memory_mb })}
               className={cn(
                 'relative rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color,box-shadow]',
                 selected
@@ -352,74 +319,22 @@ export function SizePicker({
               )}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[13.5px] font-medium text-foreground">
-                  {preset.cpu} コア / {preset.memory_mb} MB
-                </span>
+                <span className="font-mono text-[15px] font-medium text-foreground">{preset.name}</span>
                 {selected && <Check className="size-3.5 shrink-0 text-accent" aria-hidden />}
               </span>
-              <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">{preset.desc}</span>
+              <span className="mt-1 block text-[13px] text-foreground tnum">
+                {preset.cpu} コア / {preset.memory_mb} MB
+              </span>
+              <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">{preset.desc}</span>
             </button>
           )
         })}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={custom}
-          onClick={enterCustom}
-          className={cn(
-            'relative rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color,box-shadow]',
-            custom
-              ? 'border-accent bg-accent-soft shadow-[0_0_0_1px_var(--accent)]'
-              : 'border-line bg-surface hover:border-line-strong hover:bg-inset',
-          )}
-        >
-          <span className="flex items-center justify-between gap-2">
-            <span className="text-[13.5px] font-medium text-foreground">数字で決める</span>
-            {custom && <Check className="size-3.5 shrink-0 text-accent" aria-hidden />}
-          </span>
-          <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">0.05〜1 コア / 64〜1024 MB</span>
-        </button>
       </div>
-
-      {custom && (
-        <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-line bg-inset px-3 py-3 sm:max-w-md">
-          <div>
-            <label htmlFor="size-cpu" className="mb-1 block text-[13px] font-medium text-muted-foreground">
-              CPU（コア）
-            </label>
-            <input
-              id="size-cpu"
-              type="number"
-              inputMode="decimal"
-              min={0.05}
-              max={1}
-              step={0.05}
-              value={cpuText}
-              onChange={(event) => handleCpu(event.target.value)}
-              aria-invalid={!cpuOk || undefined}
-              className={cn(inputClass, 'tnum', !cpuOk && 'border-danger')}
-            />
-            <FieldError>{!cpuOk && '0.05 から 1 の間で入れてください。'}</FieldError>
-          </div>
-          <div>
-            <label htmlFor="size-mem" className="mb-1 block text-[13px] font-medium text-muted-foreground">
-              メモリ（MB）
-            </label>
-            <input
-              id="size-mem"
-              type="number"
-              inputMode="numeric"
-              min={64}
-              max={1024}
-              step={64}
-              value={memText}
-              onChange={(event) => handleMem(event.target.value)}
-              aria-invalid={!memOk || undefined}
-              className={cn(inputClass, 'tnum', !memOk && 'border-danger')}
-            />
-            <FieldError>{!memOk && '64 から 1024 の間で入れてください。'}</FieldError>
-          </div>
-        </div>
+      {/* 種類ができる前の大きさのものは、今の値を出す(選び直すまで変わらない) */}
+      {!matched && (
+        <p className="mt-2 text-[12.5px] text-muted-foreground">
+          今の大きさは {value.cpu} コア / {value.memory_mb} MB です。変えるときは、上から選んでください。
+        </p>
       )}
     </div>
   )

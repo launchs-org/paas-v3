@@ -17,7 +17,7 @@
 
 1. `launchs workloads get <名前> --json` の `status` と `problems`。
 2. `launchs workloads logs <名前> --tail 200`。
-3. よくある原因: イメージの名前やタグの間違い、アプリが待つ番号と `--port` の違い、必要な環境変数が無い、メモリが足りない(`workloads resize --memory`)、root でないと動かないイメージ。
+3. よくある原因: イメージの名前やタグの間違い、アプリが待つ番号と `--port` の違い、必要な環境変数が無い、メモリが足りない(`workloads resize --size`)、root でないと動かないイメージ。
 
 ## 公開の URL が開かない
 

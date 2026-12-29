@@ -4,20 +4,14 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	workloadmodel "github.com/launchs-org/paas-v3/src/workload/model"
 )
 
-// specSizes は、small、medium、large が指す大きさ(CPU のミリコアとメモリの MB。v2 と同じ)。
+// specSize は、テンプレートの small、medium、large が指す大きさ(CPU のミリコアとメモリの MB)。
 func specSize(spec string) (int, int, bool) {
-	switch spec {
-	case "small":
-		return 250, 256, true
-	case "medium":
-		return 500, 512, true
-	case "large":
-		return 1000, 1024, true
-	default:
-		return 0, 0, false
-	}
+	size, found := workloadmodel.FindInstanceType(spec)
+	return size.CPUMillis, size.MemoryMB, found
 }
 
 // referencesIn は、文字列に含まれる ${...} の中身を、出てくる順に返す。閉じていなければ「(閉じていない)」を入れる。

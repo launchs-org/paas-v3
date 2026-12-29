@@ -7,13 +7,36 @@ import (
 	"regexp"
 )
 
-// 大きさと台数の範囲(画面の見本と同じ)。
+// InstanceType は、選べる大きさの種類。自由な数字は受け付けない。
+type InstanceType struct {
+	// Name は、種類の名前。
+	Name string
+	// CPUMillis は、CPU(1000 = 1 コア)。
+	CPUMillis int
+	// MemoryMB は、メモリ(MB)。
+	MemoryMB int
+}
+
+// InstanceTypes は、選べる大きさ。画面の選択肢(frontend の SizePicker)と合わせる。
+var InstanceTypes = []InstanceType{
+	{Name: "small", CPUMillis: 250, MemoryMB: 256},
+	{Name: "medium", CPUMillis: 500, MemoryMB: 512},
+	{Name: "large", CPUMillis: 1000, MemoryMB: 1024},
+}
+
+// FindInstanceType は、名前から大きさを引く。
+func FindInstanceType(name string) (InstanceType, bool) {
+	for _, item := range InstanceTypes {
+		if item.Name == name {
+			return item, true
+		}
+	}
+	return InstanceType{}, false
+}
+
+// 台数の範囲と、省いたときの大きさ。
 const (
-	MinCPUMillis = 50
-	MaxCPUMillis = 4000
-	MinMemoryMB  = 64
-	MaxMemoryMB  = 8192
-	MaxCount     = 5
+	MaxCount = 5
 
 	// DefaultCPUMillis と DefaultMemoryMB は、省いたときの大きさ(0.25 コア、256 MB)。
 	DefaultCPUMillis = 250
@@ -24,10 +47,8 @@ const (
 var (
 	// ErrName は、名前の形が正しくないとき。
 	ErrName = errors.New("名前は英小文字で始まり、英小文字・数字・- だけの 63 文字以内にしてください")
-	// ErrCPU は、CPU の範囲外。
-	ErrCPU = errors.New("CPU は 0.05 〜 4 コアにしてください")
-	// ErrMemory は、メモリの範囲外。
-	ErrMemory = errors.New("メモリは 64 〜 8192 MB にしてください")
+	// ErrSize は、大きさが、どの種類にも当たらないとき。
+	ErrSize = errors.New("大きさは small(0.25 コア・256 MB)、medium(0.5 コア・512 MB)、large(1 コア・1024 MB)から選んでください")
 	// ErrCount は、台数の範囲外。
 	ErrCount = errors.New("台数は 0 〜 5 にしてください")
 	// ErrImage は、イメージが空のとき。
@@ -52,18 +73,33 @@ type Shape struct {
 	Count int
 }
 
-// NewShape は、範囲を確かめて Shape を作る。
-func NewShape(cpuMillis int, memoryMB int, count int) (Shape, error) {
-	switch {
-	case cpuMillis < MinCPUMillis || cpuMillis > MaxCPUMillis:
-		return Shape{}, ErrCPU
-	case memoryMB < MinMemoryMB || memoryMB > MaxMemoryMB:
-		return Shape{}, ErrMemory
-	case count < 0 || count > MaxCount:
-		return Shape{}, ErrCount
-	default:
-		return Shape{CPUMillis: cpuMillis, MemoryMB: memoryMB, Count: count}, nil
+// ValidateSize は、大きさが、選べる種類のどれかかを確かめる。
+func ValidateSize(cpuMillis int, memoryMB int) error {
+	for _, item := range InstanceTypes {
+		if item.CPUMillis == cpuMillis && item.MemoryMB == memoryMB {
+			return nil
+		}
 	}
+	return ErrSize
+}
+
+// ValidateCount は、台数の範囲を確かめる。
+func ValidateCount(count int) error {
+	if count < 0 || count > MaxCount {
+		return ErrCount
+	}
+	return nil
+}
+
+// NewShape は、大きさの種類と台数を確かめて Shape を作る。
+func NewShape(cpuMillis int, memoryMB int, count int) (Shape, error) {
+	if sizeError := ValidateSize(cpuMillis, memoryMB); sizeError != nil {
+		return Shape{}, sizeError
+	}
+	if countError := ValidateCount(count); countError != nil {
+		return Shape{}, countError
+	}
+	return Shape{CPUMillis: cpuMillis, MemoryMB: memoryMB, Count: count}, nil
 }
 
 // CoresToMillis は、コアの数(0.25 など)を、ミリコアにする。

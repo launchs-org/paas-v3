@@ -49,9 +49,12 @@ func (svc *WorkloadService) Mutate(ctx context.Context, userID string, projectID
 		}
 		forceSecret(&spec)
 		model.PruneHealthCheck(&spec)
-		shape, shapeError := model.NewShape(spec.Resources.CPUMillis, spec.Resources.MemoryMiB, entry.Count)
-		if shapeError != nil {
-			return apperror.InvalidRequest(shapeError.Error())
+		// 大きさを変えるときだけ、種類を確かめる(種類ができる前の大きさのものも、中身は直せる)。
+		shape := model.Shape{CPUMillis: spec.Resources.CPUMillis, MemoryMB: spec.Resources.MemoryMiB, Count: entry.Count}
+		if shape.CPUMillis != entry.CPUMillis || shape.MemoryMB != entry.MemoryMB {
+			if sizeError := model.ValidateSize(shape.CPUMillis, shape.MemoryMB); sizeError != nil {
+				return apperror.InvalidRequest(sizeError.Error())
+			}
 		}
 		limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOfLedger(entry), quotamodel.Footprint{CPUMillis: shape.CPUMillis, MemoryMB: shape.MemoryMB, Count: entry.Count})
 		if limitError != nil {

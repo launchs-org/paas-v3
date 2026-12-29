@@ -140,10 +140,9 @@ func createJob(res resource) cli.Command {
 			if findError != nil {
 				return findError
 			}
-			cpu, cpuError := current.run.Float("cpu", 0.25)
-			memory, memoryError := current.run.Int("memory", 256)
+			cpu, memory, sizeError := sizeOf(current.run)
 			volumes, volumeError := volumeChoices(current.run.Strings("volume"))
-			for _, problem := range []error{cpuError, memoryError, volumeError} {
+			for _, problem := range []error{sizeError, volumeError} {
 				if problem != nil {
 					return problem
 				}

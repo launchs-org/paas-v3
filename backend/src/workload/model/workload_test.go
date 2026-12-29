@@ -38,11 +38,11 @@ func TestNewShape(test *testing.T) {
 		ok                 bool
 	}{
 		{"既定", 250, 256, 1, true},
-		{"最小", 50, 64, 0, true},
-		{"最大", 4000, 8192, 5, true},
-		{"CPU が小さすぎる", 49, 256, 1, false},
-		{"CPU が大きすぎる", 4001, 256, 1, false},
-		{"メモリが小さすぎる", 250, 63, 1, false},
+		{"medium", 500, 512, 0, true},
+		{"large", 1000, 1024, 5, true},
+		{"種類に無い CPU", 300, 256, 1, false},
+		{"種類に無いメモリ", 250, 128, 1, false},
+		{"CPU とメモリの組み合わせが違う", 250, 1024, 1, false},
 		{"台数が多すぎる", 250, 256, 6, false},
 	}
 	for _, testCase := range cases {
