@@ -25,6 +25,9 @@ paths:
                   app_domain:
                     type: "string"
                     description: "公開 URL の後ろの部分(公開 URL は <名前>-run.<app_domain>)"
+                  turnstile_site_key:
+                    type: "string"
+                    description: "ログインと登録の確認(Cloudflare Turnstile)の公開の鍵。空なら確認しない"
                   url_scheme:
                     type: "string"
                     description: "公開 URL の http か https"
@@ -35,6 +38,7 @@ paths:
                   - "signup_mode"
                   - "app_domain"
                   - "url_scheme"
+                  - "turnstile_site_key"
                 additionalProperties: false
   "/api/v1/auth/signup":
     post:
@@ -6787,6 +6791,9 @@ components:
         invitation_code:
           type: "string"
           description: "招待の方式(signup_mode が invite)のときだけ必須"
+        turnstile_token:
+          type: "string"
+          description: "確認の widget が返した値。turnstile_site_key が空でない環境では必須(無いか違うと 403 verification_failed、確かめられないと 503)"
       required:
         - "user_name"
         - "password"

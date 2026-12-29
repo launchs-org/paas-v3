@@ -10,7 +10,7 @@ export function useUser() {
 
 /** 公開 URL の組み立てと、登録のしかた */
 export function useAuthConfig() {
-  return useApi<{ signup_mode: 'open' | 'invite'; app_domain: string; url_scheme: string }>('/auth/config', { refreshInterval: 0, revalidateOnFocus: false })
+  return useApi<{ signup_mode: 'open' | 'invite'; app_domain: string; url_scheme: string; turnstile_site_key: string }>('/auth/config', { refreshInterval: 0, revalidateOnFocus: false })
 }
 
 /** 自分のプロジェクトの一覧 */

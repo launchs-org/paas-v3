@@ -130,6 +130,10 @@ spec:
             - secretRef:
                 name: paas-registry
                 optional: true
+            # ログインと登録の確認(Turnstile)の鍵。利用者が作る。無ければ、確認しない。
+            - secretRef:
+                name: paas-turnstile
+                optional: true
           securityContext: &locked
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

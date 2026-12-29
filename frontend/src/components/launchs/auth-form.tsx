@@ -8,6 +8,7 @@ import { Link, useRouter, useSearchParams } from '@/lib/router'
 import { LaunchsMark } from '@/components/launchs/app-shell'
 import { AuthStage } from '@/components/launchs/auth-stage'
 import { Field } from '@/components/launchs/controls'
+import { Turnstile } from '@/components/launchs/turnstile'
 import { Callout, inputClass } from '@/components/launchs/ui'
 import { BlurFade } from '@/components/ui/blur-fade'
 import { BorderBeam } from '@/components/ui/border-beam'
@@ -25,6 +26,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const [touched, setTouched] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  // 人の操作の確認。token は 1 回しか使えないので、送るたびに attempt を進めて取り直す。
+  const [humanToken, setHumanToken] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const { data: config } = useAuthConfig()
   const { mutate } = useSWRConfig()
   const search = useSearchParams()
@@ -45,15 +49,17 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       : ''
   const needsInvite = isSignup && config?.signup_mode !== 'open'
   const inviteError = needsInvite && invite.trim() === '' ? '招待コードを入れてください。' : ''
+  const siteKey = config?.turnstile_site_key ?? ''
+  const waitingHuman = !config || (siteKey !== '' && humanToken === '')
   const hasError = Boolean(userNameError || passwordError || inviteError)
 
   async function submit() {
     setTouched(true)
     setFormError('')
-    if (hasError || submitting) return
+    if (hasError || submitting || waitingHuman) return
     setSubmitting(true)
     try {
-      const body = { user_name: userName.trim(), password, ...(needsInvite ? { invitation_code: invite.trim() } : {}) }
+      const body = { user_name: userName.trim(), password, turnstile_token: humanToken, ...(needsInvite ? { invitation_code: invite.trim() } : {}) }
       const user = await api.post<User>(isSignup ? '/auth/signup' : '/auth/login', body)
       await mutate(() => true, undefined, { revalidate: false })
       // 戻り先は、このサイトの中のパスだけ(外へ飛ばされないように)。
@@ -61,6 +67,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       router.replace(user.must_change_password ? '/account' : next && next.startsWith('/') && !next.startsWith('//') ? next : '/')
     } catch (failure) {
       setSubmitting(false)
+      setHumanToken('')
+      setAttempt((count) => count + 1)
       setFormError(failure instanceof ApiError && failure.status === 401 ? 'ユーザー名かパスワードが違います。' : errorText(failure))
     }
   }
@@ -140,13 +148,15 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
                 </Field>
               )}
 
+              {siteKey !== '' && <Turnstile siteKey={siteKey} attempt={attempt} onToken={setHumanToken} />}
+
               {formError && (
                 <Callout tone="danger" className="py-2">
                   {formError}
                 </Callout>
               )}
 
-              <Button type="submit" variant="primary" size="lg" className="w-full" disabled={submitting}>
+              <Button type="submit" variant="primary" size="lg" className="w-full" disabled={submitting || waitingHuman}>
                 {submitting && <LoaderCircle className="size-4 ls-spin" aria-hidden />}
                 {submitting ? (isSignup ? '登録しています...' : 'ログインしています...') : isSignup ? '登録する' : 'ログインする'}
               </Button>

@@ -39,6 +39,10 @@ type AuthController struct {
 	publicURL PublicURL
 	// tokens は、API トークンの認証。UseTokens で入れる。
 	tokens TokenAuthenticator
+	// verifier は、人が操作しているかの確認。UseHumanVerifier で入れる(nil なら確認しない)。
+	verifier HumanVerifier
+	// siteKey は、確認の widget を画面に出すための公開の値。
+	siteKey string
 }
 
 // PublicURL は、公開 URL(<名前>-run.<ドメイン>)の組み立てに要る、起動の設定。
@@ -70,6 +74,8 @@ type credentialsBody struct {
 	UserName       string `json:"user_name"`
 	Password       string `json:"password"`
 	InvitationCode string `json:"invitation_code"`
+	// TurnstileToken は、画面の確認の widget が返した値(確認を使う環境だけ)。
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // userBody は、利用者の応答。パスワードのハッシュは出さない。
@@ -97,7 +103,7 @@ func toUserBody(user model.User) userBody {
 
 // config は、登録の受け付け方と、公開 URL の組み立て方を返す(画面が招待コードの欄と、公開 URL の見本を出すため)。
 func (ctrl *AuthController) config(writer http.ResponseWriter, _ *http.Request) error {
-	return httpx.WriteJSON(writer, http.StatusOK, map[string]string{"signup_mode": ctrl.useCase.SignupMode(), "app_domain": ctrl.publicURL.AppDomain, "url_scheme": ctrl.publicURL.Scheme})
+	return httpx.WriteJSON(writer, http.StatusOK, map[string]string{"signup_mode": ctrl.useCase.SignupMode(), "app_domain": ctrl.publicURL.AppDomain, "url_scheme": ctrl.publicURL.Scheme, "turnstile_site_key": ctrl.siteKey})
 }
 
 // signup は、登録して、ログインした状態にする。
@@ -105,6 +111,9 @@ func (ctrl *AuthController) signup(writer http.ResponseWriter, request *http.Req
 	var body credentialsBody
 	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
 		return decodeError
+	}
+	if humanError := ctrl.requireHuman(request, body.TurnstileToken); humanError != nil {
+		return humanError
 	}
 	logged, signupError := ctrl.useCase.Signup(request.Context(), service.Credentials{UserName: body.UserName, Password: body.Password, InvitationCode: body.InvitationCode}, ctrl.client(request))
 	if signupError != nil {
@@ -119,6 +128,9 @@ func (ctrl *AuthController) login(writer http.ResponseWriter, request *http.Requ
 	var body credentialsBody
 	if decodeError := httpx.DecodeJSON(request, &body); decodeError != nil {
 		return decodeError
+	}
+	if humanError := ctrl.requireHuman(request, body.TurnstileToken); humanError != nil {
+		return humanError
 	}
 	logged, loginError := ctrl.useCase.Login(request.Context(), service.Credentials{UserName: body.UserName, Password: body.Password}, ctrl.client(request))
 	if loginError != nil {

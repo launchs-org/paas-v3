@@ -35,6 +35,8 @@ services:
       GITHUB_INSTANCE_ID: ${GITHUB_INSTANCE_ID:-}
       APP_URL_SCHEME: ${APP_URL_SCHEME:-http}
       SIGNUP_MODE: ${SIGNUP_MODE:-open}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # 基盤でのビルド(省くと、この機能だけが止まる)。deploy/registry/apply.sh が書く値を .env に写す
       REGISTRY_PUSH_HOST: ${REGISTRY_PUSH_HOST:-}
       REGISTRY_PULL_HOST: ${REGISTRY_PULL_HOST:-}

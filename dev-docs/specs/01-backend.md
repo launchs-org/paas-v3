@@ -10,6 +10,7 @@ v2 の対応する仕様に合わせる。違う所だけをここに書く。
 - サブコマンド: 無し = API サーバー、`migrate` = マイグレーション、`admin create <名前>` = 最初の管理者(パスワードは標準入力)。
 - `compose.yaml`(postgres、migrate、backend)と `Taskfile.yml`(up、down、test、lint、check)。backend は `127.0.0.1:18190`、postgres は `127.0.0.1:15440`。
 - 設定は環境変数。`DATABASE_URL`、`RUNTIME_URL`、`RUNTIME_API_KEY`、`SECRET_ENCRYPTION_KEY`(base64 で 32 バイト)、`APP_DOMAIN`(公開 URL は `<名前>-run.<APP_DOMAIN>`)、`PUBLIC_ORIGIN`(画面の URL)、`SIGNUP_MODE`(open / invite)。秘密の値と必須の値には既定値を持たせず、無ければ起動しない。
+- 登録とログインの前に、Cloudflare Turnstile で人の操作かを確かめる(`TURNSTILE_SITE_KEY` と `TURNSTILE_SECRET_KEY` を両方入れた環境だけ)。画面は `/auth/config` の `turnstile_site_key` で widget を出し、`turnstile_token` を送る。パスワードを確かめる前に断る(403 `verification_failed`)。Cloudflare に確かめられないときは通さない(503)。
 
 ## 認証(v2 と違う所)
 

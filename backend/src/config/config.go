@@ -44,6 +44,10 @@ type Config struct {
 	GitHub GitHub
 	// Registry は、基盤でのビルドの設定(無ければ、この機能だけが止まる)。
 	Registry Registry
+	// TurnstileSiteKey と TurnstileSecretKey は、ログインと登録の確認(Cloudflare Turnstile)。両方空なら確認しない。
+	TurnstileSiteKey string
+	// TurnstileSecretKey は秘密。
+	TurnstileSecretKey string
 }
 
 // Load は、環境変数(lookup で引く)から設定を作る。足りない必須の値と形の誤りは、まとめてエラーにする。
@@ -87,6 +91,12 @@ func Load(lookup func(string) string) (Config, error) {
 	settings.TrustedProxies = proxies
 	settings.GitHub = loadGitHub(lookup, settings.AppDomain, settings.PublicOrigin, &problems)
 	settings.Registry = loadRegistry(lookup, &problems)
+	settings.TurnstileSiteKey = strings.TrimSpace(lookup("TURNSTILE_SITE_KEY"))
+	settings.TurnstileSecretKey = strings.TrimSpace(lookup("TURNSTILE_SECRET_KEY"))
+	// 片方だけだと、確認のつもりで何も確認しない状態になりうるので、起動を止める。
+	if (settings.TurnstileSiteKey == "") != (settings.TurnstileSecretKey == "") {
+		problems = append(problems, "TURNSTILE_SITE_KEY と TURNSTILE_SECRET_KEY は両方入れるか、両方空にしてください")
+	}
 	if len(problems) > 0 {
 		return Config{}, errors.New("設定が正しくありません: " + strings.Join(problems, "、"))
 	}

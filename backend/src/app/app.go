@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/launchs-org/paas-v3/src/auth/turnstile"
 	"github.com/launchs-org/paas-v3/src/platformbuild"
 	buildcontroller "github.com/launchs-org/paas-v3/src/platformbuild/controller"
 	buildmodel "github.com/launchs-org/paas-v3/src/platformbuild/model"
@@ -136,6 +137,9 @@ func Wire(background context.Context, settings config.Config, database *gorm.DB,
 		return getError
 	}, settings.PublicOrigin, clock)
 	authController.UseTokens(tokens)
+	if settings.TurnstileSecretKey != "" {
+		authController.UseHumanVerifier(turnstile.NewVerifier(settings.TurnstileSecretKey, turnstile.VerifyURL), settings.TurnstileSiteKey)
+	}
 	workloadStore := workloadrepository.NewWorkloadRepository(database, clock)
 	workloads := workloadservice.NewWorkloadService(projects, client, workloadStore, ledger, workloadservice.Settings{Box: box, URLScheme: settings.URLScheme, Templates: registry, Clock: clock, Registry: images})
 	specs := specservice.NewSpecService(projects, specrepository.NewSpecRepository(database, clock), workloads, box)
