@@ -576,8 +576,8 @@ export function Topology({
   const [view, setView] = useState({ x: 0, y: 0, k: 0.85 })
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [routeOpen, setRouteOpen] = useState(false)
-  // 図が小さくならないように、一覧は最初は閉じておく。
-  const [explorerOpen, setExplorerOpen] = useState(false)
+  // 狭めの画面では、図が小さくならないように、最初は一覧を閉じておく。
+  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1280px)').matches)
 
   const frameRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null)
@@ -1000,7 +1000,7 @@ export function Topology({
   )
 
   return (
-    <div className="relative flex h-[calc(100dvh-88px)] min-h-[560px] flex-col gap-2 p-2 sm:p-3">
+    <div className="relative flex h-[calc(100dvh-104px)] min-h-[560px] md:h-[calc(100dvh-48px)] flex-col gap-2 p-2 sm:p-3">
       {/* 題と追加 */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-1">
         <h1 className="text-[15px] font-semibold tracking-tight text-foreground">構成図</h1>

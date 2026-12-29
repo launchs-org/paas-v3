@@ -10,7 +10,7 @@ export default function LogsPage() {
   const { data } = useApi<{ items: Workload[] }>(`/projects/${projectId}/workloads`)
   const sources = (data?.items ?? []).map((workload) => ({ id: workload.id, label: workload.name }))
   return (
-    <div className="mx-auto flex h-[calc(100dvh-88px)] min-h-[540px] w-full max-w-[1600px] flex-col px-4 py-6 lg:px-6">
+    <div className="mx-auto flex h-[calc(100dvh-48px)] min-h-[540px] w-full max-w-[1600px] flex-col px-4 py-6 lg:px-6">
       <div className="shrink-0">
         <PageHeader
           title="ログ"
