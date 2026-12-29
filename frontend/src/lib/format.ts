@@ -2,7 +2,7 @@
 
 /** 時刻(時:分:秒) */
 export function clock(value: string): string {
-  return new Date(value).toLocaleTimeString('ja-JP', { hour12: false })
+  return new Date(value).toLocaleTimeString('ja-JP', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
 /** 月日と時刻 */

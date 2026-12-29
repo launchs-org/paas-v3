@@ -9,6 +9,7 @@ import { portOk } from '@/lib/format'
 import { CopyButton, Field, Select } from '@/components/launchs/controls'
 import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/launchs/dialog'
 import { Callout, EmptyState, Mono, PageHeader, TableWrap, Td, Th, inputClass } from '@/components/launchs/ui'
+import { WorkloadLink } from '@/components/launchs/workload-link'
 import { Button } from '@/components/ui/button'
 import { cn, protocolLabel } from '@/lib/utils'
 
@@ -87,12 +88,7 @@ export default function ServicesPage() {
               {items.map((service) => (
                 <tr key={service.workload_id + service.name} className="border-t border-line transition-colors hover:bg-inset/70">
                   <Td>
-                    <Link
-                      href={`/projects/${projectId}/workloads/${service.workload_id}`}
-                      className="font-mono text-[13.5px] font-medium text-foreground underline-offset-4 hover:underline"
-                    >
-                      {service.workload_name}
-                    </Link>
+                    <WorkloadLink projectId={projectId} workloadId={service.workload_id} name={service.workload_name} />
                   </Td>
                   <Td>
                     <span className="flex items-center gap-1.5">
@@ -251,7 +247,7 @@ function CreateServiceDialog({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-7">
         <Field label="ワークロード" htmlFor="svc-workload">
           <Select
             id="svc-workload"

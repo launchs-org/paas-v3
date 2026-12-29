@@ -1,4 +1,4 @@
-import { ChevronRight, Layers, Plus, Search } from 'lucide-react'
+import { ChevronRight, Layers, Plus, Search, History, Pencil, Timer } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useParams, useRouter } from '@/lib/router'
 import { useState } from 'react'
@@ -25,6 +25,7 @@ import {
   inputClass,
   textareaClass,
 } from '@/components/launchs/ui'
+import { WorkloadLink } from '@/components/launchs/workload-link'
 import { SpecIntro } from '@/components/launchs/spec-intro'
 import { Button, buttonClass } from '@/components/ui/button'
 import { cn, shortImage } from '@/lib/utils'
@@ -191,14 +192,14 @@ export default function SpecsPage() {
               条件に合う spec はありません。
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-4">
               {filtered.map((spec) => {
                 const used = spec.workloads.length > 0
                 const open = openId === spec.id
                 const link = linkOf(spec.id)
                 return (
                   <li key={spec.id} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-5 sm:px-6">
                       <button
                         type="button"
                         onClick={() => setOpenId(open ? null : spec.id)}
@@ -260,9 +261,9 @@ export default function SpecsPage() {
                     </div>
 
                     {open && (
-                      <div className="border-t border-line bg-inset px-4 py-3.5 sm:pl-[74px]">
+                      <div className="border-t border-line bg-inset px-5 py-6 sm:pl-[84px]">
                         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-                          <div className="space-y-2.5">
+                          <div className="space-y-5">
                             <div>
                               <p className="text-[12px] font-semibold text-muted-foreground">イメージ</p>
                               <p className="mt-0.5 font-mono text-[13px] break-all text-foreground" title={spec.image}>{shortImage(spec.image)}</p>
@@ -296,7 +297,7 @@ export default function SpecsPage() {
                             )}
                           </div>
 
-                          <div className="space-y-2.5">
+                          <div className="space-y-5">
                             <div>
                               <p className="mb-1.5 text-[12px] font-semibold text-muted-foreground">使っているワークロード</p>
                               {spec.workloads.length === 0 ? (
@@ -305,13 +306,7 @@ export default function SpecsPage() {
                                 <ul className="flex flex-wrap gap-1.5">
                                   {spec.workloads.map((width) => (
                                     <li key={width.id}>
-                                      <Link
-                                        href={`/projects/${projectId}/workloads/${width.id}`}
-                                        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[13px] hover:border-line-strong"
-                                      >
-                                        {width.name}
-                                        {!width.follow && <span className="text-[11.5px] text-muted-foreground">（自動更新オフ）</span>}
-                                      </Link>
+                                      <WorkloadLink projectId={projectId} workloadId={width.id} name={width.name} note={width.follow ? undefined : '自動更新オフ'} />
                                     </li>
                                   ))}
                                 </ul>
@@ -329,19 +324,22 @@ export default function SpecsPage() {
                           </div>
                         </div>
 
-                        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+                        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
                           <Button variant="outline" size="sm" onClick={() => setVersionsTarget(spec)}>
-                            版の一覧
+                            <History className="size-3.5" aria-hidden />
+                            変更の履歴
                           </Button>
                           <Button variant="outline" size="sm" onClick={() => setEditTarget(spec)}>
-                            直す
+                            <Pencil className="size-3.5" aria-hidden />
+                            内容を編集
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => router.push(`${base}/jobs`)}
+                            onClick={() => router.push(`${base}/jobs?spec=${spec.id}`)}
                           >
-                            ジョブにする
+                            <Timer className="size-3.5" aria-hidden />
+                            この spec でジョブを作る
                           </Button>
                           {used && (
                             <span className="ml-auto text-[12.5px] text-muted-foreground">
@@ -505,7 +503,7 @@ function LaunchDialog({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-7">
         <div>
           <Field label="ワークロードの名前" htmlFor="launch-name" error={touched ? nameError : ''}>
             <input
@@ -525,7 +523,7 @@ function LaunchDialog({
           {touched && serviceError && <p className="mt-1 text-[12.5px] text-danger">{serviceError}</p>}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-3.5">
           <p className="text-[13.5px] font-medium">外への公開</p>
           {!port ? (
             <p className="text-[12.5px] text-muted-foreground">公開するには、種類が http のサービスを足してください。</p>
@@ -645,8 +643,8 @@ function EditSpecDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={`${spec.name} を直す`}
-      description="直すと、新しい版になります。自動更新がオンのワークロードは、新しい版に入れ替わります。ワークロードで上書きした値は残ります。"
+      title={`${spec.name} を編集する`}
+      description="保存すると、新しい版になります。自動更新がオンのワークロードは、新しい版に入れ替わります。ワークロードで上書きした値は残ります。"
       width="lg"
       footer={
         <>
@@ -668,7 +666,7 @@ function EditSpecDialog({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-7">
         <Field label="イメージ" htmlFor="edit-image" error={touched ? imageError : ''}>
           <input
             id="edit-image"

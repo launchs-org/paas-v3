@@ -202,14 +202,14 @@ export default function RoutesPage() {
               条件に合うルートはありません。
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
               {filtered.map((route) => {
                 const tab = tabByRoute[route.name] ?? 'paths'
                 const ready = route.paths.every((item) => item.status === 'ready')
                 return (
                   <section key={route.name} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-                    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line px-4 py-3">
-                      <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-start gap-x-4 gap-y-3 border-b border-line px-5 py-6 sm:px-7">
+                      <div className="min-w-0 flex-1 space-y-4">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <a
                             href={route.url}
@@ -269,7 +269,7 @@ export default function RoutesPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 border-b border-line px-3">
+                    <div className="flex items-center gap-3 border-b border-line px-4 pt-2 sm:px-6">
                       {(
                         [
                           ['paths', `パス（${route.paths.length}）`],
@@ -292,7 +292,7 @@ export default function RoutesPage() {
                       ))}
                     </div>
 
-                    <div className="px-4 py-3.5">
+                    <div className="px-5 py-6 sm:px-7">
                       {tab === 'paths' ? (
                         <>
                           <TableWrap className="shadow-none">
@@ -349,7 +349,7 @@ export default function RoutesPage() {
                               </tbody>
                             </table>
                           </TableWrap>
-                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
                             <p className="text-[12.5px] text-muted-foreground">
                               <TermLink term="パス">パス</TermLink>ごとに、届け先を決めます。HTTP のポートを持つワークロードだけが選べます（UDP や TCP だけのワークロードには届けられません）。
                             </p>
@@ -548,7 +548,7 @@ function AddPathDialog({
       {workloads.length === 0 ? (
         <Callout tone="info">届け先にできるワークロードがありません。HTTP のポートを持つワークロードを追加してください。</Callout>
       ) : (
-        <div className="space-y-3.5">
+        <div className="space-y-7">
           <Field label="パス" htmlFor="path-value" error={touched ? pathError : ''} hint="例: /api">
             <input
               id="path-value"

@@ -103,9 +103,9 @@ export function Dialog({
           WIDTHS[width],
         )}
       >
-        <div className="flex items-start gap-3 px-5 pt-4 pb-3">
+        <div className="flex items-start gap-3 px-6 pt-6 pb-5 sm:px-8">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-[15px] leading-snug font-semibold text-balance">
+            <h2 id={titleId} className="text-[18px] leading-snug font-semibold text-balance">
               {title}
             </h2>
             {description && <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
@@ -119,9 +119,9 @@ export function Dialog({
             <X className="size-4" aria-hidden />
           </button>
         </div>
-        {children && <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-4', bodyClassName)}>{children}</div>}
+        {children && <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-6 pb-7 sm:px-8', bodyClassName)}>{children}</div>}
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-inset px-5 py-3">{footer}</div>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line bg-inset px-6 py-4 sm:px-8">{footer}</div>
         )}
       </div>
     </div>,

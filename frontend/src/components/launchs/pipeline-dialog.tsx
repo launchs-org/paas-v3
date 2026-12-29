@@ -139,7 +139,7 @@ export function PipelineDialog({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-7">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="名前" htmlFor="pipeline-name" error={touched ? nameError : ''}>
             <input

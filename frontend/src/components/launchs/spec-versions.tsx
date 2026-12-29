@@ -183,7 +183,7 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={`${spec.name} の版`} description="版は後から書き換わりません。新しい順に並びます。" width="lg">
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={`${spec.name} の変更の履歴`} description="spec を変えるたびに版が増えます。前の版は消えずに残るので、いつでも戻せます。新しい順です。" width="lg">
       {failure && <p className="mb-2 text-[13.5px] text-danger">{failure}</p>}
       {started > 0 && <p className="mb-2 text-[13.5px]">v{started} をもう一度ビルドしています。この操作には時間がかかります。進み具合はパイプラインの画面で見られます。</p>}
       {!data ? (
@@ -211,7 +211,7 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
                   )
                 ) : version.version !== spec.version && (
                   <Button size="xs" variant="outline" disabled={busy} onClick={() => void restore(version.version)}>
-                    この版の内容で新しい版を作る
+                    この版に戻す
                   </Button>
                 )}
               </div>

@@ -160,7 +160,7 @@ export function VolumePanel({
         />
       </header>
 
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-5">
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-7 py-7">
         {tab === 'size' && (
           <div>
             <p className="flex items-baseline gap-1.5">

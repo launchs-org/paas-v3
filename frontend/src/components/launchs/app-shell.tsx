@@ -1,4 +1,5 @@
 import {
+  Activity,
   Check,
   ChevronDown,
   Boxes,
@@ -81,7 +82,7 @@ function projectNav(projectId: string): NavGroup[] {
     { label: 'つなぐ', items: [page('routes', 'ルート', RouteIcon), page('services', 'サービス', Cable)] },
     { label: 'ためる', items: [page('volumes', 'ボリューム', HardDrive)] },
     { label: '作る', items: [page('specs', 'spec', Layers), page('pipelines', 'パイプライン', Workflow)] },
-    { label: '調べる', items: [page('logs', 'ログ', ScrollText), page('settings', '設定', Settings)] },
+    { label: '調べる', items: [page('logs', 'ログ', ScrollText), page('metrics', 'メトリクス', Activity), page('settings', '設定', Settings)] },
   ]
 }
 

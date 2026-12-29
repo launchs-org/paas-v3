@@ -1,5 +1,5 @@
 import { Check, ChevronDown, LoaderCircle, Play, Plus, Square, Timer, TriangleAlert } from 'lucide-react'
-import { Link, useParams } from '@/lib/router'
+import { Link, useParams, useSearchParams } from '@/lib/router'
 import { useState } from 'react'
 import { errorText } from '@/api/client'
 import { useApi, useRefresh } from '@/api/hooks'
@@ -224,7 +224,9 @@ export default function JobsPage() {
   const jobs = jobList?.items ?? []
   const runs = runList?.items ?? []
   const specs = specList?.items ?? []
-  const [dialog, setDialog] = useState<{ mode: 'create' } | { mode: 'edit'; job: JobDef } | null>(null)
+  // spec の画面の「この spec でジョブを作る」から来たときは、その spec を選んで窓を開く。
+  const presetSpec = useSearchParams().get('spec') ?? ''
+  const [dialog, setDialog] = useState<{ mode: 'create' } | { mode: 'edit'; job: JobDef } | null>(presetSpec ? { mode: 'create' } : null)
   const [runTarget, setRunTarget] = useState<JobDef | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<JobDef | null>(null)
   const [logRun, setLogRun] = useState<JobRun | null>(null)
@@ -545,6 +547,7 @@ export default function JobsPage() {
 
       {dialog && (
         <JobDialog
+          initialSpecId={presetSpec}
           job={dialog.mode === 'edit' ? dialog.job : null}
           specs={specs}
           existingNames={jobs.map((job) => job.name)}
@@ -627,19 +630,21 @@ export default function JobsPage() {
 
 function JobDialog({
   job,
+  initialSpecId = '',
   specs,
   existingNames,
   onClose,
   onSave,
 }: {
   job: JobDef | null
+  initialSpecId?: string
   specs: SpecTemplate[]
   existingNames: string[]
   onClose: () => void
   onSave: (input: JobInput) => void
 }) {
   const [name, setName] = useState(job?.name ?? '')
-  const [picked, setSpecId] = useState(job?.spec_id ?? '')
+  const [picked, setSpecId] = useState(job?.spec_id ?? initialSpecId)
   const specId = picked || (specs[0]?.id ?? '')
   const [cpu, setCpu] = useState(job?.cpu ?? 0.25)
   const [memoryMb, setMemoryMb] = useState(job?.memory_mb ?? 256)
@@ -702,7 +707,7 @@ function JobDialog({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-7">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="名前" htmlFor="job-name" error={touched ? nameError : ''}>
             <input

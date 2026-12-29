@@ -273,9 +273,9 @@ export function RoutePanel({
         />
       </header>
 
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-5">
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-7 py-7">
         {tab === 'url' && (
-          <div className="space-y-4">
+          <div className="space-y-8">
             <div>
               <div className="flex items-center gap-1.5">
                 <a

@@ -295,7 +295,7 @@ export function WorkloadPanel({
     const containers = workload.containers.filter((container) => container.state !== 'terminated')
     const running = status === 'running'
     return (
-      <div className="space-y-5">
+      <div className="space-y-9">
         {problem && (
           <Callout tone="danger" title={`何が起きたか:${problem.title}`}>
             <p className="mt-1.5 font-medium text-foreground">考えられる理由</p>
@@ -476,7 +476,7 @@ export function WorkloadPanel({
 
   function renderRun() {
     return (
-      <div className="space-y-5">
+      <div className="space-y-9">
         {diffBar()}
         <Section title="環境変数">
           <p className="mb-2 text-[13px] leading-relaxed text-muted-foreground">
@@ -561,7 +561,7 @@ export function WorkloadPanel({
   function renderMounts() {
     const usedVolumes = draft.mounts.map((mount) => mount.volume)
     return (
-      <div className="space-y-5">
+      <div className="space-y-9">
         {diffBar()}
         <Section title="マウント">
           <p className="mb-2.5 text-[13px] leading-relaxed text-muted-foreground">
@@ -645,7 +645,7 @@ export function WorkloadPanel({
 
   function renderFiles() {
     return (
-      <div className="space-y-5">
+      <div className="space-y-9">
         {diffBar()}
         <Section title="設定ファイル">
           <p className="mb-2.5 text-[13px] leading-relaxed text-muted-foreground">
@@ -749,7 +749,7 @@ export function WorkloadPanel({
         ],
       }))
     return (
-      <div className="space-y-5">
+      <div className="space-y-9">
         {diffBar()}
         <Section title="内部の名前">
           <div className="flex items-center gap-1.5 rounded-lg border border-line bg-inset/60 px-2 py-1.5">
@@ -912,7 +912,7 @@ export function WorkloadPanel({
 
   function renderScaling() {
     return (
-      <div className="space-y-5">
+      <div className="space-y-9">
         <Section title="台数">
           <div className="flex flex-wrap items-center gap-2.5">
             <ReplicaPicker value={scalingCount} onChange={setScalingCount} min={0} max={5} />
@@ -1312,7 +1312,7 @@ export function WorkloadPanel({
         <div className="mt-3 flex flex-wrap items-center gap-2">{headerActions}</div>
         <div className="mt-2">{tabsRow()}</div>
       </header>
-      <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-5', tab === 'logs' && 'flex flex-col')}>{body}</div>
+      <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-7 py-7', tab === 'logs' && 'flex flex-col')}>{body}</div>
       {dialogs}
     </>
   )

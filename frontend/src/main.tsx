@@ -23,6 +23,7 @@ import GithubBuild from '@/pages/github-build'
 import GithubWizard from '@/pages/github-wizard'
 import Jobs from '@/pages/jobs'
 import Logs from '@/pages/logs'
+import Metrics from '@/pages/metrics'
 import { NotFound } from '@/pages/not-found'
 import PipelineRun from '@/pages/pipeline-run'
 import Pipelines from '@/pages/pipelines'
@@ -72,6 +73,7 @@ const router = createBrowserRouter([
           { path: '/projects/:id/pipelines/:pid', element: <PipelineRun /> },
           { path: '/projects/:id/pipelines/:pid/runs/:rid', element: <PipelineRun /> },
           { path: '/projects/:id/logs', element: <Logs /> },
+          { path: '/projects/:id/metrics', element: <Metrics /> },
           { path: '/projects/:id/settings', element: <Settings /> },
           { path: '/projects/:id/add', element: <Add /> },
           { path: '/projects/:id/add/image', element: <AddImage /> },

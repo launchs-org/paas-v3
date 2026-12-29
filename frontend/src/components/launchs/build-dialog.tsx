@@ -69,7 +69,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-7">
         <Field label="リポジトリの URL" htmlFor="build-url" error={touched ? urlError : ''}>
           {field('build-url', url, setUrl, 'https://github.com/owner/repo')}
         </Field>

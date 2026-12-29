@@ -1,5 +1,4 @@
 import { ChevronRight, HardDrive, Plus, X } from 'lucide-react'
-import { Link } from '@/lib/router'
 import { useParams } from '@/lib/router'
 import { useState } from 'react'
 import { errorText } from '@/api/client'
@@ -16,6 +15,7 @@ import {
   PageHeader,
   inputClass,
 } from '@/components/launchs/ui'
+import { WorkloadLink } from '@/components/launchs/workload-link'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -70,7 +70,7 @@ export default function VolumesPage() {
         }
       />
 
-      <div className="mb-4 grid gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card sm:grid-cols-2">
+      <div className="mb-6 grid gap-8 rounded-card border border-line bg-surface px-6 py-5 shadow-card sm:grid-cols-2">
         <UsageBar label="ボリュームの数" value={quota?.usage.volumes ?? 0} max={quota?.limits.volumes ?? 0} unit="個" />
         <UsageBar label="ボリュームの合計" value={quota?.usage.volume_total_mb ?? 0} max={limitMb} unit="MB" />
       </div>
@@ -90,12 +90,12 @@ export default function VolumesPage() {
           }
         />
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-4">
           {items.map((volume) => {
             const open = openId === volume.id
             return (
               <li key={volume.id} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-5 sm:px-6">
                   <button
                     type="button"
                     onClick={() => setOpenId(open ? null : volume.id)}
@@ -129,20 +129,15 @@ export default function VolumesPage() {
                 </div>
 
                 {open && (
-                  <div className="border-t border-line bg-inset px-4 py-3.5">
+                  <div className="border-t border-line bg-inset px-5 py-6 sm:px-7">
                     <p className="mb-2 text-[12.5px] font-semibold text-muted-foreground">つないでいるワークロード</p>
                     {volume.mounted_by.length === 0 ? (
                       <p className="text-[13.5px] text-muted-foreground">どこにもつないでいません。つなぐと、ワークロードから読み書きできるようになります。</p>
                     ) : (
-                      <ul className="space-y-1.5">
+                      <ul className="space-y-3">
                         {volume.mounted_by.map((mount) => (
-                          <li key={mount.workload_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5">
-                            <Link
-                              href={`/projects/${projectId}/workloads/${mount.workload_id}`}
-                              className="font-mono text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
-                            >
-                              {mount.workload_name}
-                            </Link>
+                          <li key={mount.workload_id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+                            <WorkloadLink projectId={projectId} workloadId={mount.workload_id} name={mount.workload_name} />
                             <span className="text-faint" aria-hidden>
                               →
                             </span>
@@ -160,7 +155,7 @@ export default function VolumesPage() {
                       </ul>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
                       <Button variant="outline" size="sm" onClick={() => setAttachId(volume.id)}>
                         <Plus className="size-3.5" aria-hidden />
                         ワークロードにつなぐ
@@ -328,7 +323,7 @@ function CreateVolumeDialog({
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-7">
         <Field label="名前" htmlFor="vol-name" hint="英小文字と数字、ハイフンで 2〜32 文字。後から変えられません。" error={touched ? nameError : ''}>
           <input
             id="vol-name"
@@ -522,7 +517,7 @@ function AttachDialog({
       {candidateWorkloads.length === 0 ? (
         <Callout tone="info">つなげるワークロードがありません。先にワークロードを追加してください。</Callout>
       ) : (
-        <div className="space-y-3.5">
+        <div className="space-y-7">
           <Field label="ワークロード" htmlFor="attach-workload">
             <Select id="attach-workload" value={workload} onChange={(event) => setWorkload(event.target.value)}>
               {candidateWorkloads.map((item) => (

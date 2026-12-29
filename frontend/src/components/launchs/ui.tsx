@@ -280,7 +280,7 @@ export function PageHeader({
   guide?: GuideKey
 }) {
   return (
-    <div className="mb-5">
+    <div className="mb-7">
       {back && (
         <Link href={back.href} className="mb-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-3.5" aria-hidden />
