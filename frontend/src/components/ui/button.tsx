@@ -14,7 +14,7 @@ export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'icon-sm' | 'icon-
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-primary/88 active:bg-primary/80',
+    'ls-sheen bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-primary/88 active:bg-primary/80',
   outline:
     'border border-line bg-surface text-foreground hover:border-line-strong hover:bg-subtle active:bg-line',
   ghost: 'text-muted-foreground hover:bg-subtle hover:text-foreground active:bg-line',

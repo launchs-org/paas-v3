@@ -18,6 +18,7 @@ import {
   Waypoints,
   Workflow,
 } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useEffect } from 'react'
 import { useSWRConfig } from 'swr'
 import { api, ApiError } from '@/api/client'
@@ -33,7 +34,7 @@ export function LaunchsMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-[7px] bg-foreground text-background',
+        'grid size-6 shrink-0 place-items-center rounded-[7px] bg-linear-to-br from-kroute via-kwork to-ksvc text-white',
         className,
       )}
       aria-hidden
@@ -305,7 +306,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="ls-aurora flex min-h-dvh flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[14px] focus:shadow-float"
@@ -313,7 +314,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         本文へスキップ
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-line bg-background/88 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-line bg-background/60 backdrop-blur-xl">
         <div className="flex h-12 items-center gap-1.5 px-3 lg:px-5">
           <Link
             href="/"
@@ -348,13 +349,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors',
+                    'relative isolate my-1.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium whitespace-nowrap transition-colors',
                     active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   <Icon className={cn('size-4', active ? 'text-foreground' : 'text-faint')} />
                   {tab.label}
-                  {active && <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-foreground" aria-hidden />}
+                  {/* 選んでいる印は、次のタブへ滑って移る */}
+                  {active && (
+                    <motion.span
+                      layoutId="nav-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 -z-10 rounded-full border border-line bg-surface shadow-raise"
+                      aria-hidden
+                    />
+                  )}
                 </Link>
               )
             })}

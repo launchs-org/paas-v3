@@ -5,6 +5,7 @@ import '@fontsource-variable/noto-sans-jp'
 import '@fontsource-variable/jetbrains-mono'
 import './globals.css'
 
+import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router'
@@ -85,7 +86,10 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <RouterProvider router={router} />
+      {/* 動きを減らす設定の人には、位置と大きさの動きを止める */}
+      <MotionConfig reducedMotion="user">
+        <RouterProvider router={router} />
+      </MotionConfig>
     </ThemeProvider>
   </StrictMode>,
 )

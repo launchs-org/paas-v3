@@ -1,6 +1,7 @@
 import { ArrowLeft, CircleAlert, Info, LoaderCircle, RotateCw, Square, TriangleAlert } from 'lucide-react'
 import { Link } from '@/lib/router'
 import type { ReactNode } from 'react'
+import { BlurFade } from '@/components/ui/blur-fade'
 import { cn } from '@/lib/utils'
 import type { WorkloadStatus } from '@/api/types'
 
@@ -248,7 +249,8 @@ export function EmptyState({
   className?: string
 }) {
   return (
-    <div className={cn('flex flex-col items-center gap-2 rounded-card border border-dashed border-line-strong/80 bg-inset px-6 py-10 text-center', className)}>
+    <div className={cn('relative isolate flex flex-col items-center gap-2 overflow-hidden rounded-card border border-dashed border-line-strong/80 bg-inset px-6 py-10 text-center', className)}>
+      <div className="dot-grid absolute inset-0 -z-10 [mask-image:radial-gradient(60%_70%_at_50%_40%,#000,transparent)]" aria-hidden />
       {icon && <div className="mb-1 grid size-10 place-items-center rounded-xl border border-line bg-surface text-muted-foreground shadow-card">{icon}</div>}
       <p className="text-[14px] font-semibold text-foreground text-balance">{title}</p>
       {description && <p className="max-w-md text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
@@ -284,10 +286,11 @@ export function PageHeader({
       )}
       {eyebrow && <div className="mb-1.5">{eyebrow}</div>}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] leading-tight font-semibold text-balance">{title}</h1>
+        {/* 動きは見出しだけに付ける(外側に付けると、中の固定表示の位置がずれる) */}
+        <BlurFade className="min-w-0">
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-balance">{title}</h1>
           {description && <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground text-pretty">{description}</p>}
-        </div>
+        </BlurFade>
         <div className="flex flex-wrap items-center gap-2">
           {terms}
           {actions}

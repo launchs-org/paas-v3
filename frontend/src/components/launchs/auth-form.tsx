@@ -6,8 +6,11 @@ import { useAuthConfig } from '@/api/session'
 import type { User } from '@/api/types'
 import { Link, useRouter, useSearchParams } from '@/lib/router'
 import { LaunchsMark } from '@/components/launchs/app-shell'
+import { AuthStage } from '@/components/launchs/auth-stage'
 import { Field } from '@/components/launchs/controls'
-import { Callout, FieldError, inputClass } from '@/components/launchs/ui'
+import { Callout, inputClass } from '@/components/launchs/ui'
+import { BlurFade } from '@/components/ui/blur-fade'
+import { BorderBeam } from '@/components/ui/border-beam'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -63,24 +66,27 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
-      <header className="flex h-12 items-center px-4 lg:px-6">
-        <Link href="/" className="inline-flex items-center gap-2 text-[14px] font-semibold">
-          <LaunchsMark />
-          launchs
-        </Link>
-      </header>
+    <div className="grid min-h-dvh bg-background lg:grid-cols-[1.15fr_1fr]">
+      <AuthStage />
 
-      <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-12 sm:items-center sm:pt-0">
-        <div className="w-full max-w-[380px]">
-          <div className="mb-5 text-center">
-            <h1 className="text-[20px] font-semibold">{isSignup ? 'アカウントを登録する' : 'おかえりなさい'}</h1>
-            <p className="mt-1 text-[14px] text-muted-foreground">
-              {isSignup ? '招待コードをお持ちの方が登録できます。' : 'ユーザー名とパスワードでログインします。'}
-            </p>
-          </div>
+      <div className="ls-aurora flex flex-col">
+        <header className="flex h-14 items-center px-4 lg:hidden">
+          <Link href="/" className="inline-flex items-center gap-2 text-[14px] font-semibold">
+            <LaunchsMark />
+            launchs
+          </Link>
+        </header>
 
-          <div className="rounded-card border border-line bg-surface p-5 shadow-card">
+        <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-12 sm:items-center sm:pt-0">
+          <BlurFade className="w-full max-w-[380px]">
+            <div className="mb-5">
+              <h1 className="text-[26px] font-bold tracking-tight">{isSignup ? 'アカウントを登録する' : 'おかえりなさい'}</h1>
+              <p className="mt-1 text-[14px] text-muted-foreground">
+                {isSignup ? '招待コードをお持ちの方が登録できます。' : 'ユーザー名とパスワードでログインします。'}
+              </p>
+            </div>
+
+          <div className="relative rounded-card border border-line bg-surface p-6 shadow-float">
             <form
               className="space-y-3.5"
               noValidate
@@ -145,36 +151,18 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
                 {submitting ? (isSignup ? '登録しています...' : 'ログインしています...') : isSignup ? '登録する' : 'ログインする'}
               </Button>
             </form>
+            <BorderBeam size={90} duration={8} colorFrom="var(--kind-route)" colorTo="var(--kind-service)" />
           </div>
 
-          <p className="mt-4 text-center text-[13.5px] text-muted-foreground">
-            {isSignup ? (
-              <>
-                登録済みの方は{' '}
-                <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
-                  ログイン
-                </Link>
-              </>
-            ) : (
-              <>
-                はじめての方は{' '}
-                <Link href="/signup" className="font-medium text-accent underline-offset-4 hover:underline">
-                  登録
-                </Link>
-                <span className="mx-1.5 text-faint" aria-hidden>
-                  ·
-                </span>
-                招待コードをお持ちの方は{' '}
-                <Link href="/signup" className="font-medium text-accent underline-offset-4 hover:underline">
-                  登録
-                </Link>
-              </>
-            )}
-          </p>
-          <FieldError className="text-center" />
-        </div>
-      </main>
-
+            <p className="mt-5 text-center text-[13.5px] text-muted-foreground">
+              {isSignup ? '登録済みの方は' : '招待コードをお持ちの方は'}{' '}
+              <Link href={isSignup ? '/login' : '/signup'} className="font-medium text-accent underline-offset-4 hover:underline">
+                {isSignup ? 'ログイン' : '登録'}
+              </Link>
+            </p>
+          </BlurFade>
+        </main>
+      </div>
     </div>
   )
 }

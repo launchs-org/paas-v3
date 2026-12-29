@@ -22,6 +22,8 @@ import { volumeApi } from '@/api/volumes'
 import { useWorkloadDetail } from '@/api/workload'
 import { NoticeDialog } from '@/components/launchs/dialog'
 import { Link } from '@/lib/router'
+import { FlowPulse } from '@/components/launchs/flow-pulse'
+import { ProgressBeam } from '@/components/launchs/progress-beam'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown } from '@/components/launchs/menu'
 import { RoutePanel } from '@/components/launchs/route-panel'
@@ -70,20 +72,6 @@ const EDGE_COLOR: Record<EdgeKind, string> = {
   service: 'var(--kind-service)',
   egress: 'var(--kind-route)',
   step: 'var(--accent)',
-}
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false)
-
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const update = () => setReduced(query.matches)
-    update()
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-
-  return reduced
 }
 
 const PANEL_MIN = 420
@@ -194,6 +182,7 @@ function WorkloadCard({
       <span className="mt-auto flex items-center">
         <GraphStatus status={workload.status} />
       </span>
+      {workload.status === 'preparing' && <ProgressBeam />}
     </button>
   )
 }
@@ -257,6 +246,7 @@ function RouteCard({
       <span className="pointer-events-none mt-auto flex items-center">
         <GraphStatus status={status} label={label} />
       </span>
+      {status === 'preparing' && <ProgressBeam />}
     </div>
   )
 }
@@ -463,6 +453,7 @@ function PipelineCard({ node, projectId }: { node: PipelineNode; projectId: stri
         <PipelineStateMark state={step.state} className="text-[11px] leading-none" />
         <StepElapsed step={step} className="shrink-0 text-[10.5px] leading-none text-muted-foreground tnum" />
       </span>
+      {step.state === 'running' && <ProgressBeam />}
     </Link>
   )
 }
@@ -845,7 +836,6 @@ export function Topology({
 
   const empty = workloads.length === 0 && volumes.length === 0 && routes.length === 0 && jobs.length === 0 && pipelines.length === 0
   const showGraph = phase === 'ready' && !empty
-  const reduceMotion = usePrefersReducedMotion()
 
   function edgeGeometryFor(edge: GraphEdge) {
     const from = layout.rects[edge.from]
@@ -868,13 +858,10 @@ export function Topology({
           const lit = !selectedKey || selectedKey === edge.from || selectedKey === edge.to
           const color = EDGE_COLOR[edge.kind]
           const active = Boolean(selectedKey) && lit
-          const pathId = `edge-${edge.id}`
           const duration = Math.min(5, Math.max(1.7, geometry.len / 105))
-          const marks = Math.max(1, Math.min(3, Math.round(geometry.len / 170)))
           return (
             <g key={edge.id} opacity={lit ? 1 : 0.16}>
               <path
-                id={pathId}
                 d={geometry.d}
                 fill="none"
                 stroke={color}
@@ -888,20 +875,9 @@ export function Topology({
                 transform={`translate(${geometry.end.x} ${geometry.end.y}) rotate(${geometry.end.angle})`}
                 fill={color}
               />
-              {edge.flow &&
-                !reduceMotion &&
-                Array.from({ length: marks }, (_, mark) => (
-                  <path key={mark} d="M-4.6,-3.1 L3.4,0 L-4.6,3.1 Z" fill={color}>
-                    <animateMotion
-                      dur={`${duration}s`}
-                      begin={`-${(mark / marks) * duration + (edgeIndex % 5) * 0.17}s`}
-                      repeatCount="indefinite"
-                      rotate="auto"
-                    >
-                      <mpath href={`#${pathId}`} />
-                    </animateMotion>
-                  </path>
-                ))}
+              {edge.flow && lit && (
+                <FlowPulse d={geometry.d} color={color} duration={duration} delay={(edgeIndex % 5) * 0.37} />
+              )}
             </g>
           )
         })}

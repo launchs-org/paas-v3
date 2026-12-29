@@ -1,9 +1,9 @@
-import { Plus, TriangleAlert } from 'lucide-react'
+import { ArrowUpRight, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { api, errorText } from '@/api/client'
 import { takeReturn } from '@/api/github'
-import { useProjects } from '@/api/session'
+import { useProjects, useQuota } from '@/api/session'
 import type { Workload } from '@/api/types'
 import { Link, useRouter, useSearchParams } from '@/lib/router'
 import { TermLink } from '@/components/launchs/controls'
@@ -14,12 +14,15 @@ import {
   FieldError,
   PageHeader,
   StatusMark,
-  TableWrap,
-  Td,
-  Th,
+  ToneDot,
   inputClass,
 } from '@/components/launchs/ui'
+import { ProgressBeam } from '@/components/launchs/progress-beam'
+import { BlurFade } from '@/components/ui/blur-fade'
 import { Button } from '@/components/ui/button'
+import { MagicCard } from '@/components/ui/magic-card'
+import { NumberTicker } from '@/components/ui/number-ticker'
+import { percent } from '@/lib/utils'
 import type { Project, WorkloadStatus } from '@/api/types'
 
 interface Row extends Project {
@@ -36,6 +39,87 @@ function projectState(row: Row): { label: string; status: WorkloadStatus | 'empt
   return { label: 'すべて稼働中', status: 'running' }
 }
 
+/** プロジェクト 1 つのカード。全体が、そのプロジェクトへのリンク */
+function ProjectCard({ row, delay }: { row: Row; delay: number }) {
+  const state = projectState(row)
+  return (
+    <BlurFade delay={delay} className="h-full">
+      <Link href={`/projects/${row.id}`} className="relative block h-full rounded-card transition-transform duration-200 hover:-translate-y-0.5">
+        <MagicCard
+          className="h-full rounded-card shadow-raise"
+          gradientColor="var(--accent-soft)"
+          gradientOpacity={0.7}
+          gradientSize={260}
+          gradientFrom="var(--kind-route)"
+          gradientTo="var(--kind-service)"
+        >
+          <div className="flex h-full min-h-[168px] flex-col p-5">
+            <p className="truncate text-[17px] font-semibold tracking-tight text-foreground">{row.name}</p>
+            <p className="mt-0.5 text-[12.5px] text-muted-foreground">{new Date(row.created_at).toLocaleDateString('ja-JP')} に作成</p>
+            <div className="mt-4 flex flex-wrap content-start gap-1.5">
+              {row.names.length === 0 ? (
+                <span className="text-[13px] text-faint">ワークロードはありません</span>
+              ) : (
+                row.names.map((name, position) => (
+                  <span key={name} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-inset px-2 py-0.5 font-mono text-[12px]">
+                    <ToneDot tone={row.statuses[position] === 'running' ? 'success' : row.statuses[position] === 'problem' ? 'warning' : 'muted'} />
+                    {name}
+                  </span>
+                ))
+              )}
+            </div>
+            <div className="mt-auto flex items-center justify-between pt-4">
+              {state.status === 'empty' ? (
+                <span className="text-[13px] text-muted-foreground">{state.label}</span>
+              ) : (
+                <StatusMark status={state.status} label={state.label} />
+              )}
+              <ArrowUpRight className="size-4 text-faint" aria-hidden />
+            </div>
+          </div>
+        </MagicCard>
+        {state.status === 'preparing' && <ProgressBeam />}
+      </Link>
+    </BlurFade>
+  )
+}
+
+/** 自分の使っている量と、上限 */
+function QuotaStrip() {
+  const { data } = useQuota()
+  if (!data) return null
+  const { limits, usage } = data
+  const items = [
+    { label: 'プロジェクト', used: usage.projects, limit: limits.projects, unit: '個' },
+    { label: 'ワークロード', used: usage.workloads, limit: limits.workloads, unit: '個' },
+    { label: 'CPU', used: usage.cpu_millis / 1000, limit: limits.cpu_millis / 1000, unit: 'コア', places: 2 },
+    { label: 'メモリ', used: usage.memory_mb, limit: limits.memory_mb, unit: 'MB' },
+  ]
+  return (
+    <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line shadow-card lg:grid-cols-4">
+      {items.map((item) => (
+        <div key={item.label} className="bg-surface px-4 py-3">
+          <dt className="text-[12.5px] text-muted-foreground">{item.label}</dt>
+          <dd className="mt-0.5 flex items-baseline gap-1">
+            {/* 0 は数え上げる必要が無いので、そのまま書く */}
+            {item.used === 0 ? (
+              <span className="text-[24px] font-bold tnum">0</span>
+            ) : (
+              <NumberTicker value={item.used} decimalPlaces={Number.isInteger(item.used) ? 0 : item.places} className="text-[24px] font-bold tracking-tight text-foreground dark:text-foreground" />
+            )}
+            <span className="text-[12.5px] text-muted-foreground tnum">
+              / {item.limit.toLocaleString('ja-JP')} {item.unit}
+            </span>
+          </dd>
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
+            <div className="ls-bar h-full rounded-full bg-linear-to-r from-kroute via-kwork to-ksvc" style={{ width: `${percent(item.used, item.limit)}%` }} />
+          </div>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 export default function ProjectsPage() {
   const router = useRouter()
   const { data, error: loadError } = useProjects()
@@ -45,7 +129,7 @@ export default function ProjectsPage() {
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
   const returned = useSearchParams().get('github')
-  // プロジェクトごとのワークロードを、まとめて読む(一覧の「ようす」に使う)。
+  // プロジェクトごとのワークロードを、まとめて読む(一覧の状態に使う)。
   const active = (data?.items ?? []).filter((project) => project.status === 'active')
   const { data: workloads } = useSWR(
     active.length > 0 ? ['project-workloads', ...active.map((project) => project.id)] : null,
@@ -159,6 +243,8 @@ export default function ProjectsPage() {
         </Card>
       )}
 
+      <QuotaStrip />
+
       {loadError && !data ? (
         <Callout tone="danger" title="読み込めませんでした。">{errorText(loadError)}</Callout>
       ) : !data ? (
@@ -175,62 +261,13 @@ export default function ProjectsPage() {
           }
         />
       ) : (
-        <TableWrap>
-          <table>
-            <thead>
-              <tr>
-                <Th>プロジェクト</Th>
-                <Th>ワークロード</Th>
-                <Th className="w-[64px] text-right">数</Th>
-                <Th className="w-[196px]">ようす</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const state = projectState(row)
-                return (
-                  <tr key={row.id} className="border-t border-line transition-colors hover:bg-inset/70">
-                    <Td>
-                      <Link
-                        href={`/projects/${row.id}`}
-                        className="text-[13.5px] font-medium text-foreground underline-offset-4 hover:underline"
-                      >
-                        {row.name}
-                      </Link>
-                      <p className="mt-0.5 text-[12.5px] text-muted-foreground">{new Date(row.created_at).toLocaleDateString('ja-JP')} に作成</p>
-                    </Td>
-                    <Td>
-                      {row.names.length === 0 ? (
-                        <span className="text-muted-foreground">なし</span>
-                      ) : (
-                        <span className="flex flex-wrap gap-1.5">
-                          {row.names.map((count) => (
-                            <span key={count} className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[12.5px]">
-                              {count}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </Td>
-                    <Td className="text-right text-muted-foreground tnum">{row.names.length}</Td>
-                    <Td>
-                      {state.status === 'empty' ? (
-                        <span className="text-[13.5px] text-muted-foreground">{state.label}</span>
-                      ) : state.status === 'problem' ? (
-                        <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-warning">
-                          <TriangleAlert className="size-3.5" aria-hidden />
-                          {state.label}
-                        </span>
-                      ) : (
-                        <StatusMark status={state.status} label={state.label} />
-                      )}
-                    </Td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </TableWrap>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.map((row, index) => (
+            <li key={row.id}>
+              <ProjectCard row={row} delay={Math.min(index, 8) * 0.05} />
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )
