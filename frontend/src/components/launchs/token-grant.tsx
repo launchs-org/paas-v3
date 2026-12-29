@@ -63,7 +63,7 @@ export function TokenGrantFields({ state }: { state: ReturnType<typeof useTokenG
         {state.limited && (
           <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line px-3 py-2">
             {(projects?.items ?? []).map((project) => (
-              <label key={project.id} className="flex items-center gap-2 text-[13.5px]">
+              <label key={project.id} className="flex items-center gap-2 text-[0.84375rem]">
                 <input type="checkbox" checked={state.projectIds.includes(project.id)} onChange={() => toggle(project.id)} />
                 <span className="truncate">{project.name}</span>
               </label>

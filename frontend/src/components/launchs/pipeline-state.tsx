@@ -18,7 +18,7 @@ export function PipelineStateMark({ state, className }: { state: PipelineRunStat
   const meta = STATES[state]
   const Icon = meta.icon
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-[13.5px] font-medium whitespace-nowrap', meta.color, className)}>
+    <span className={cn('inline-flex items-center gap-1.5 text-[0.84375rem] font-medium whitespace-nowrap', meta.color, className)}>
       <Icon className={cn('size-3.5 shrink-0', meta.spin && 'ls-spin')} aria-hidden />
       {meta.label}
     </span>

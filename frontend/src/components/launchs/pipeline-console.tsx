@@ -52,17 +52,17 @@ function StepSection({ path, step, index, word, wrap }: { path: string; step: Pi
     <section id={`step-${index}`} aria-label={`${step.name} のログ`} className="border-t-2 border-line first:border-t-0">
       {/* 長いログを読んでいる間も、どの step かが分かるように、区切りは上に残す */}
       <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-inset px-3.5 py-1.5 font-sans">
-        <span className="text-[12.5px] text-faint tnum">{index + 1}</span>
-        <span className="font-mono text-[13.5px] font-semibold">{step.name}</span>
-        <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted-foreground" title={step.command}>
+        <span className="text-[0.78125rem] text-faint tnum">{index + 1}</span>
+        <span className="font-mono text-[0.84375rem] font-semibold">{step.name}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[0.75rem] text-muted-foreground" title={step.command}>
           {step.spec_name}・{step.command}
         </span>
         <PipelineStateMark state={step.state} />
-        <span className="w-[88px] text-right text-[12.5px] text-muted-foreground tnum">{elapsed(step)}</span>
+        <span className="w-[5.5rem] text-right text-[0.78125rem] text-muted-foreground tnum">{elapsed(step)}</span>
       </header>
       <div className="py-1.5">
         {data?.truncated && <p className="px-3.5 text-muted-foreground">長いので、最後の部分だけを出しています。</p>}
-        {empty && <p className="px-3.5 font-sans text-[13px] text-muted-foreground">{empty}</p>}
+        {empty && <p className="px-3.5 font-sans text-[0.8125rem] text-muted-foreground">{empty}</p>}
         {lines.map((line, row) => (
           <div key={row} className={cn('flex gap-3 px-3.5 hover:bg-inset/80', wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre')}>
             <span className="shrink-0 text-faint tnum">{clock(line.time)}</span>
@@ -70,7 +70,7 @@ function StepSection({ path, step, index, word, wrap }: { path: string; step: Pi
           </div>
         ))}
         {(step.reason || typeof step.exit_code === 'number' || step.output) && (
-          <div className="px-3.5 pt-1 text-[12.5px] text-muted-foreground">
+          <div className="px-3.5 pt-1 text-[0.78125rem] text-muted-foreground">
             {typeof step.exit_code === 'number' && <p className="tnum">終了コード {step.exit_code}</p>}
             {step.reason && <p className={step.state === 'failed' ? 'text-danger' : undefined}>{step.reason}</p>}
             {step.output && <p className="break-all whitespace-pre-wrap">出力: {step.output}</p>}
@@ -142,14 +142,14 @@ export function PipelineConsole({ run, path }: { run: PipelineRun; path: string 
         {/* 進み具合: step ごとの線 */}
         <ol aria-label="進み具合" className="flex gap-1.5 overflow-x-auto border-b border-line px-3 pt-3 pb-2">
           {run.steps.map((step, index) => (
-            <li key={step.name} className="min-w-[120px] flex-1">
+            <li key={step.name} className="min-w-[7.5rem] flex-1">
               <button type="button" onClick={() => jumpTo(index)} className="block w-full rounded text-left hover:bg-subtle" title={`${step.name} のログへ移る`}>
                 <span className={cn('block h-1.5 rounded-full', BAR[step.state])} aria-hidden />
                 <span className="mt-1.5 flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-[12.5px] font-semibold">{step.name}</span>
-                  <PipelineStateMark state={step.state} className="text-[12px]" />
+                  <span className="truncate font-mono text-[0.78125rem] font-semibold">{step.name}</span>
+                  <PipelineStateMark state={step.state} className="text-[0.75rem]" />
                 </span>
-                <span className="block h-[18px] text-[12px] text-muted-foreground tnum">{elapsed(step)}</span>
+                <span className="block h-[1.125rem] text-[0.75rem] text-muted-foreground tnum">{elapsed(step)}</span>
               </button>
             </li>
           ))}
@@ -161,7 +161,7 @@ export function PipelineConsole({ run, path }: { run: PipelineRun; path: string 
             <ArrowDownToLine className="size-3.5" aria-hidden />
             いまに追える
           </Button>
-          <label className="flex cursor-pointer items-center gap-1.5 text-[13px] text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
             <Toggle checked={following} onChange={setFollowing} label="自動スクロール" />
             自動スクロール
           </label>
@@ -178,7 +178,7 @@ export function PipelineConsole({ run, path }: { run: PipelineRun; path: string 
             {exporting ? '書き出し中...' : '書き出す'}
           </Button>
           {failure && (
-            <span role="alert" className="text-[12.5px] text-danger">
+            <span role="alert" className="text-[0.78125rem] text-danger">
               {failure}
             </span>
           )}
@@ -190,7 +190,7 @@ export function PipelineConsole({ run, path }: { run: PipelineRun; path: string 
               onChange={(event) => setQuery(event.target.value)}
               placeholder="語で絞り込む"
               aria-label="ログを語で絞り込む"
-              className={cn(inputClass, 'h-7 w-[168px] pl-7 text-[13px]')}
+              className={cn(inputClass, 'h-7 w-[10.5rem] pl-7 text-[0.8125rem]')}
             />
           </div>
         </div>
@@ -205,8 +205,8 @@ export function PipelineConsole({ run, path }: { run: PipelineRun; path: string 
             setFollowing(element.scrollHeight - element.scrollTop - element.clientHeight < 28)
           }}
           className={cn(
-            'scroll-thin overflow-auto bg-surface font-mono text-[13px] leading-[1.75]',
-            expanded ? 'min-h-0 flex-1' : 'h-[min(64vh,760px)] min-h-[380px]',
+            'scroll-thin overflow-auto bg-surface font-mono text-[0.8125rem] leading-[1.75]',
+            expanded ? 'min-h-0 flex-1' : 'h-[min(64vh,47.5rem)] min-h-[23.75rem]',
           )}
         >
           <div ref={content}>

@@ -45,24 +45,24 @@ function WorkloadCard({ projectId, workload, route, path }: { projectId: string;
       gradientFrom="var(--kind-route)"
       gradientTo="var(--kind-service)"
     >
-      <article className="relative flex h-full min-h-[212px] flex-col p-5">
+      <article className="relative flex h-full min-h-[13.25rem] flex-col p-5">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-kwork-soft text-kwork">
             <origin.icon className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate font-mono text-[15px] font-semibold text-foreground">
+            <h2 className="truncate font-mono text-[0.9375rem] font-semibold text-foreground">
               {/* after で、カード全体を押せるようにする */}
               <Link href={`/projects/${projectId}/workloads/${workload.id}`} title={workload.name} className="after:absolute after:inset-0">
                 {workload.name}
               </Link>
             </h2>
-            <p className="truncate text-[12.5px] text-muted-foreground">{origin.text}</p>
+            <p className="truncate text-[0.78125rem] text-muted-foreground">{origin.text}</p>
           </div>
           <StatusMark status={workload.status} variant="pill" />
         </div>
 
-        <p className="mt-3 truncate font-mono text-[12px] text-faint" title={workload.image}>
+        <p className="mt-3 truncate font-mono text-[0.75rem] text-faint" title={workload.image}>
           {shortImage(workload.image)}
         </p>
 
@@ -72,14 +72,14 @@ function WorkloadCard({ projectId, workload, route, path }: { projectId: string;
               href={(route.alias && route.alias_url ? route.alias_url : route.url) + suffix}
               target="_blank"
               rel="noreferrer"
-              className="relative z-10 flex items-center gap-2 rounded-lg border border-accent-border bg-accent-soft/60 px-3 py-2 font-mono text-[12.5px] text-accent transition-colors hover:bg-accent-soft"
+              className="relative z-10 flex items-center gap-2 rounded-lg border border-accent-border bg-accent-soft/60 px-3 py-2 font-mono text-[0.78125rem] text-accent transition-colors hover:bg-accent-soft"
             >
               <Globe className="size-3.5 shrink-0" aria-hidden />
               <span className="truncate">{(route.alias || route.host) + suffix}</span>
               <ExternalLink className="ml-auto size-3.5 shrink-0" aria-hidden />
             </a>
           ) : (
-            <p className="rounded-lg border border-dashed border-line px-3 py-2 text-[12.5px] text-muted-foreground">外には公開していません</p>
+            <p className="rounded-lg border border-dashed border-line px-3 py-2 text-[0.78125rem] text-muted-foreground">外には公開していません</p>
           )}
         </div>
 
@@ -89,7 +89,7 @@ function WorkloadCard({ projectId, workload, route, path }: { projectId: string;
           </div>
         )}
 
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-4 text-[12.5px] text-muted-foreground tnum">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-4 text-[0.78125rem] text-muted-foreground tnum">
           <span>
             {workload.ready_count} / {workload.count} 台、{formatSize(workload.cpu, workload.memory_mb)}
           </span>
@@ -115,7 +115,7 @@ export default function WorkloadsPage() {
   const rows = own.filter((workload) => (filter === 'all' || workload.status === filter) && (!keyword || `${workload.name} ${workload.image} ${workload.labels.map((label) => label.name).join(' ')}`.toLowerCase().includes(keyword)))
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[100rem] px-4 py-6 lg:px-6">
       <PageHeader guide="workloads"
         title="ワークロード"
         actions={
@@ -133,7 +133,7 @@ export default function WorkloadsPage() {
       )}
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[0.875rem] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : own.length === 0 ? (
         <EmptyState
           title="まだ何も動いていません。"
@@ -173,7 +173,7 @@ export default function WorkloadsPage() {
           </div>
 
           {rows.length === 0 ? (
-            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[14px] text-muted-foreground">
+            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[0.875rem] text-muted-foreground">
               条件に合うワークロードはありません。
             </p>
           ) : (

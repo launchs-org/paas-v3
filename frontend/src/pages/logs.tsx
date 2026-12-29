@@ -25,7 +25,7 @@ export default function LogsPage() {
   const scope = <WorkloadPicker all workloads={workloads} value={workloadId} onChange={setSelected} className="border-b border-line px-3 py-2.5" />
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-104px)] min-h-[560px] w-full max-w-[1600px] flex-col px-4 py-6 md:h-[calc(100dvh-48px)] lg:px-6">
+    <div className="mx-auto flex h-[calc(100dvh-6.5rem)] min-h-[35rem] w-full flex-col px-4 py-6 md:h-[calc(100dvh-3rem)] lg:px-5">
       <div className="shrink-0">
         <PageHeader guide="logs" title="ログ" />
       </div>

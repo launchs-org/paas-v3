@@ -50,7 +50,7 @@ export default function PipelineRunPage() {
   const busy = runs.some((item) => pipelineActive(item.state))
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[100rem] px-4 py-6 lg:px-6">
       <PageHeader
         title={pipeline?.name ?? 'パイプライン'}
         back={{ href: base, label: 'パイプライン' }}
@@ -84,8 +84,8 @@ export default function PipelineRunPage() {
       {build && <BuildFlow projectId={projectId} build={build} run={runs[0]} />}
 
       {build && (
-        <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 text-[13.5px] shadow-card">
-          <p className="font-mono text-[13px]">
+        <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 text-[0.84375rem] shadow-card">
+          <p className="font-mono text-[0.8125rem]">
             github.com/{build.repository}({build.branch})・{build.method === 'railpack' ? 'Railpack' : build.dockerfile}
           </p>
           {build.spec_id ? (
@@ -110,7 +110,7 @@ export default function PipelineRunPage() {
       ) : runs.length === 0 ? (
         <EmptyState title="まだ実行していません。" description="「実行」を押すと、step を上から順に実行します。" />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-[13.75rem_minmax(0,1fr)]">
           <nav aria-label="実行の記録" className="scroll-thin max-h-[70dvh] space-y-1 overflow-auto">
             {runs.map((item) => (
               <Link
@@ -120,10 +120,10 @@ export default function PipelineRunPage() {
                 className={cn('block rounded-lg border px-3 py-2', item.id === run?.id ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface hover:bg-subtle')}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[13px] font-semibold">#{item.number}</span>
+                  <span className="font-mono text-[0.8125rem] font-semibold">#{item.number}</span>
                   <PipelineStateMark state={item.state} />
                 </span>
-                <span className="mt-0.5 block text-[12px] text-muted-foreground tnum">{dateTime(item.created_at)}</span>
+                <span className="mt-0.5 block text-[0.75rem] text-muted-foreground tnum">{dateTime(item.created_at)}</span>
               </Link>
             ))}
           </nav>
@@ -133,7 +133,7 @@ export default function PipelineRunPage() {
           ) : (
             <section aria-label={`#${run.number} の内容`} className="min-w-0 space-y-3">
               {/* 実行の状態は左の一覧に出ているので、ここには理由だけを出す */}
-              {run.reason && <p className="text-[13.5px] text-muted-foreground">{run.reason}</p>}
+              {run.reason && <p className="text-[0.84375rem] text-muted-foreground">{run.reason}</p>}
               {run.state === 'queued' || run.state === 'starting' ? <Callout tone="info">基盤に渡しています。しばらくお待ちください。</Callout> : null}
               <PipelineConsole key={run.id} run={run} path={`${base}/${pipelineId}/runs/${run.id}`} />
             </section>

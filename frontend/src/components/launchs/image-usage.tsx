@@ -20,7 +20,7 @@ export function ImageUsageCard({ projectId }: { projectId: string }) {
     <Card>
       <CardHeader title="イメージの容量" description={`ビルドしたイメージの合計です(圧縮後)。1 つ ${megabytes(data.image_limit_bytes)} まで。足りなくなると、使っていない古いものから削除します。`} />
       <div className="px-4 pb-4">
-        <p className="text-[14px] tnum">
+        <p className="text-[0.875rem] tnum">
           {megabytes(data.used_bytes)} / {megabytes(data.limit_bytes)}
         </p>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle">

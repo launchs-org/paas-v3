@@ -20,7 +20,7 @@ function VolumeStatus({ status }: { status: Volume['status'] }) {
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[12px] leading-none font-medium whitespace-nowrap',
+        'inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[0.75rem] leading-none font-medium whitespace-nowrap',
         ready ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent',
       )}
     >
@@ -130,12 +130,12 @@ export function VolumePanel({
     <>
       <header className="border-b border-line px-5 pt-4">
         <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-kvol-soft text-kvol">
+        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[0.625rem] bg-kvol-soft text-kvol">
           <HardDrive className="size-4.5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="truncate font-mono text-[14px] font-semibold">{volume.name}</h2>
+            <h2 className="truncate font-mono text-[0.875rem] font-semibold">{volume.name}</h2>
             <VolumeStatus status={volume.status} />
           </div>
         </div>
@@ -164,17 +164,17 @@ export function VolumePanel({
         {tab === 'size' && (
           <div>
             <p className="flex items-baseline gap-1.5">
-              <span className="tnum text-[30px] leading-none font-semibold">
+              <span className="tnum text-[1.875rem] leading-none font-semibold">
                 {volume.size_mb.toLocaleString('ja-JP')}
               </span>
-              <span className="text-[13.5px] font-medium text-muted-foreground">MB</span>
-              <span className="ml-2 text-[12.5px] text-muted-foreground">
+              <span className="text-[0.84375rem] font-medium text-muted-foreground">MB</span>
+              <span className="ml-2 text-[0.78125rem] text-muted-foreground">
                 {volume.shared ? '共有（複数のワークロードで使う）' : '専用（1 つのワークロードだけで使う）'}
               </span>
             </p>
 
             <div className="mt-6 border-t border-line pt-5">
-              <p className="text-[13.5px] font-semibold text-foreground">容量を増やす</p>
+              <p className="text-[0.84375rem] font-semibold text-foreground">容量を増やす</p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {[1024, 2048, 4096].map((step) => (
                   <Button
@@ -192,7 +192,7 @@ export function VolumePanel({
                 ))}
               </div>
               <div className="mt-2.5 flex flex-wrap items-start gap-2">
-                <div className="w-[160px]">
+                <div className="w-[10rem]">
                   <label htmlFor="volume-new-size" className="sr-only">
                     新しい容量（MB）
                   </label>
@@ -214,7 +214,7 @@ export function VolumePanel({
                         sizeTouched && sizeError && 'border-danger focus:border-danger',
                       )}
                     />
-                    <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[12.5px] text-muted-foreground">
+                    <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[0.78125rem] text-muted-foreground">
                       MB
                     </span>
                   </div>
@@ -254,7 +254,7 @@ export function VolumePanel({
         >
           <div>
             {volume.mounted_by.length === 0 ? (
-              <p className="text-[13.5px] text-muted-foreground">どのワークロードにもつながっていません。</p>
+              <p className="text-[0.84375rem] text-muted-foreground">どのワークロードにもつながっていません。</p>
             ) : (
               <ul className="space-y-1.5">
                 {volume.mounted_by.map((mount) => (
@@ -264,7 +264,7 @@ export function VolumePanel({
                   >
                     <Link
                       href={`/projects/${projectId}/workloads/${mount.workload_id}`}
-                      className="font-mono text-[13px] font-medium text-foreground underline-offset-4 hover:text-accent hover:underline"
+                      className="font-mono text-[0.8125rem] font-medium text-foreground underline-offset-4 hover:text-accent hover:underline"
                     >
                       {mount.workload_name}
                     </Link>
@@ -313,7 +313,7 @@ export function VolumePanel({
                       spellCheck={false}
                       className={cn(
                         inputClass,
-                        'font-mono text-[13px]',
+                        'font-mono text-[0.8125rem]',
                         connectTouched && connectError && 'border-danger focus:border-danger',
                       )}
                     />
@@ -338,7 +338,7 @@ export function VolumePanel({
               </form>
             )}
 
-            <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-[0.78125rem] leading-relaxed text-muted-foreground">
               ワークロードを削除しても、ボリュームと中身は残ります。
             </p>
           </div>
@@ -350,8 +350,8 @@ export function VolumePanel({
           {volume.mounted_by.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[13.5px] font-medium text-foreground">ボリュームを削除する</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                <p className="text-[0.84375rem] font-medium text-foreground">ボリュームを削除する</p>
+                <p className="mt-0.5 text-[0.78125rem] leading-relaxed text-muted-foreground">
                   中に入っているデータも消えます。元に戻せません。
                 </p>
               </div>
@@ -366,7 +366,7 @@ export function VolumePanel({
               </Button>
             </div>
           ) : (
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+            <p className="text-[0.78125rem] leading-relaxed text-muted-foreground">
               ワークロードにつないでいる間は削除できません。先にマウント先から外してください。
             </p>
           )}
@@ -375,7 +375,7 @@ export function VolumePanel({
       </div>
 
       {failure && (
-        <p role="alert" className="border-t border-line px-4 py-2 text-[13px] text-danger">
+        <p role="alert" className="border-t border-line px-4 py-2 text-[0.8125rem] text-danger">
           {failure}
         </p>
       )}

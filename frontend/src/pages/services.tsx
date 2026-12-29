@@ -48,7 +48,7 @@ export default function ServicesPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[100rem] px-4 py-6 lg:px-6">
       <PageHeader guide="services"
         title="サービス"
         actions={
@@ -66,7 +66,7 @@ export default function ServicesPage() {
       />
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[0.875rem] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : items.length === 0 ? (
         <EmptyState
           title="サービスはまだありません。"
@@ -80,8 +80,8 @@ export default function ServicesPage() {
                 <Th>ワークロード</Th>
                 <Th>内部の接続先</Th>
                 <Th>IP</Th>
-                <Th className="w-[92px]">種類</Th>
-                                <Th className="w-[92px]">操作</Th>
+                <Th className="w-[5.75rem]">種類</Th>
+                                <Th className="w-[5.75rem]">操作</Th>
               </tr>
             </thead>
             <tbody>
@@ -107,7 +107,7 @@ export default function ServicesPage() {
                     )}
                   </Td>
                   <Td>
-                    <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[12px] uppercase">
+                    <span className="rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[0.75rem] uppercase">
                       {protocolLabel(service.protocol)}
                     </span>
                   </Td>
@@ -167,7 +167,7 @@ export default function ServicesPage() {
                   </Link>
                   の届け先を変えるか、パスを削除してください。
                 </p>
-                <ul className="list-disc pl-5 text-[13.5px]">
+                <ul className="list-disc pl-5 text-[0.84375rem]">
                   {blocked.used_by_routes.map((use) => (
                     <li key={`${use.host}${use.path}`}>
                       <Mono>{use.host}</Mono> の <Mono>{use.path}</Mono>

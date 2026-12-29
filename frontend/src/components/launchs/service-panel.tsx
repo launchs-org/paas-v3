@@ -18,17 +18,17 @@ export function ServicePanel({
   return (
     <>
       <header className="flex items-start gap-2.5 border-b border-line px-4 py-3">
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-ksvc-soft text-ksvc">
+        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[0.625rem] bg-ksvc-soft text-ksvc">
           <Cable className="size-4.5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="truncate font-mono text-[14px] font-semibold">{service.name}</h2>
-            <span className="inline-flex h-5 items-center rounded-full bg-success-soft px-2 text-[12px] leading-none font-medium text-success">
+            <h2 className="truncate font-mono text-[0.875rem] font-semibold">{service.name}</h2>
+            <span className="inline-flex h-5 items-center rounded-full bg-success-soft px-2 text-[0.75rem] leading-none font-medium text-success">
               利用可能
             </span>
           </div>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">同じプロジェクトの中だけの入り口</p>
+          <p className="mt-0.5 text-[0.78125rem] text-muted-foreground">同じプロジェクトの中だけの入り口</p>
         </div>
         <button
           type="button"
@@ -43,19 +43,19 @@ export function ServicePanel({
       <div className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
         <section className="rounded-card border border-line bg-surface">
           <div className="border-b border-line px-3.5 py-2">
-            <h3 className="text-[12.5px] font-semibold text-muted-foreground">内部の接続先</h3>
+            <h3 className="text-[0.78125rem] font-semibold text-muted-foreground">内部の接続先</h3>
           </div>
           <div className="px-3.5 py-2.5">
             <div className="flex items-center gap-1.5">
-              <Mono className="min-w-0 flex-1 truncate text-[13.5px] text-accent">{service.address}</Mono>
+              <Mono className="min-w-0 flex-1 truncate text-[0.84375rem] text-accent">{service.address}</Mono>
               <CopyButton value={service.address} />
             </div>
-            <p className="mt-1.5 text-[12.5px] text-muted-foreground tnum">
+            <p className="mt-1.5 text-[0.78125rem] text-muted-foreground tnum">
               {protocolLabel(service.protocol)} ・ ポート {service.port}
             </p>
             {service.ip && (
               <div className="mt-2 flex items-center gap-1.5">
-                <span className="text-[13px] text-muted-foreground">IP</span>
+                <span className="text-[0.8125rem] text-muted-foreground">IP</span>
                 <Mono className="min-w-0 flex-1 truncate">{service.ip}</Mono>
                 <CopyButton value={service.ip} />
               </div>
@@ -65,16 +65,16 @@ export function ServicePanel({
 
         <section className="rounded-card border border-line bg-surface">
           <div className="border-b border-line px-3.5 py-2">
-            <h3 className="text-[12.5px] font-semibold text-muted-foreground">
+            <h3 className="text-[0.78125rem] font-semibold text-muted-foreground">
               届け先のワークロード
             </h3>
           </div>
           <div className="space-y-2 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
-              <span className="rounded-md bg-ksvc-soft px-1.5 py-0.5 text-[11.5px] font-medium text-ksvc">入口</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[0.8125rem]">
+              <span className="rounded-md bg-ksvc-soft px-1.5 py-0.5 text-[0.71875rem] font-medium text-ksvc">入口</span>
               <Link
                 href={`/projects/${projectId}/workloads/${service.workload_id}`}
-                className="font-mono text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
+                className="font-mono text-[0.8125rem] font-medium text-foreground underline-offset-4 hover:underline"
               >
                 {service.workload_name}
               </Link>

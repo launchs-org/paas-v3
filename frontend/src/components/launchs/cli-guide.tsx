@@ -7,9 +7,9 @@ import { Card, CardHeader } from '@/components/launchs/ui'
 function CommandLine({ title, command }: { title: string; command: string }) {
   return (
     <div>
-      <p className="text-[13px] font-medium">{title}</p>
+      <p className="text-[0.8125rem] font-medium">{title}</p>
       <div className="mt-1 flex items-start gap-2 rounded-lg border border-line bg-inset px-3 py-2">
-        <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[12.5px]">{command}</code>
+        <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[0.78125rem]">{command}</code>
         <CopyButton value={command} />
       </div>
     </div>
@@ -26,7 +26,7 @@ export function CliGuideCard() {
         <CommandLine title="1. 入れる(Linux と macOS)" command="curl -fsSL https://github.com/launchs-org/paas-v3/releases/latest/download/install.sh | sh" />
         <CommandLine title="2. ログインする(ブラウザで許可する画面が開くリンクが出ます)" command={`launchs login ${url}`} />
         <CommandLine title="3. AI に任せるときは、この文を渡す" command={instruction} />
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-[0.78125rem] text-muted-foreground">
           Claude Code では <code className="font-mono">launchs skills install</code> で、使い方を覚えさせることもできます。Windows は GitHub の Releases から zip を取ってください。
         </p>
       </div>

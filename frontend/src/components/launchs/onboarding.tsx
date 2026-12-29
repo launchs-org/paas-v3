@@ -87,7 +87,7 @@ export function Onboarding({ open, onOpenChange }: { open: boolean; onOpenChange
     >
       <IntroFlow nodes={step.nodes} />
       {/* 枚ごとに長さが違っても、ボタンの位置が動かないように高さをそろえる */}
-      <p className="mt-4 min-h-[66px] text-[14px] leading-relaxed text-muted-foreground">{step.body}</p>
+      <p className="mt-4 min-h-[4.125rem] text-[0.875rem] leading-relaxed text-muted-foreground">{step.body}</p>
     </Dialog>
   )
 }

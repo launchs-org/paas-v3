@@ -11,13 +11,13 @@ export default function WorkloadDetailPage() {
   const { detail, error } = useWorkloadDetail(projectId, params.wid as string)
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 lg:px-6">
+    <div className="w-full px-4 py-6 lg:px-5">
       {detail ? (
         <WorkloadPanel key={detail.id} workload={detail} projectId={projectId} variant="page" initialTab={tab === 'logs' ? 'logs' : 'overview'} />
       ) : error ? (
         <EmptyState title="開けませんでした" description={errorText(error)} />
       ) : (
-        <p role="status" className="py-16 text-center text-[14px] text-muted-foreground">読み込んでいます...</p>
+        <p role="status" className="py-16 text-center text-[0.875rem] text-muted-foreground">読み込んでいます...</p>
       )}
     </div>
   )

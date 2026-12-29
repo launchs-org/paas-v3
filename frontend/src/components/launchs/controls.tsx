@@ -30,15 +30,15 @@ export function TermDialog({
         </Button>
       }
     >
-      <div className="space-y-3 text-[14px] leading-relaxed">
+      <div className="space-y-3 text-[0.875rem] leading-relaxed">
         <p className="text-foreground">{entry.description}</p>
         <div className="rounded-xl border border-line bg-inset px-3 py-2.5">
-          <p className="text-[12.5px] font-semibold text-muted-foreground">なぜ大事？</p>
+          <p className="text-[0.78125rem] font-semibold text-muted-foreground">なぜ大事？</p>
           <p className="mt-1 text-muted-foreground">{entry.why}</p>
         </div>
         {entry.example && (
           <div>
-            <p className="text-[12.5px] font-semibold text-muted-foreground">たとえば</p>
+            <p className="text-[0.78125rem] font-semibold text-muted-foreground">たとえば</p>
             <p className="mt-1 text-foreground/85">{entry.example}</p>
           </div>
         )}
@@ -63,7 +63,7 @@ export function TermLink({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          'inline cursor-help rounded-sm font-[inherit] text-[length:inherit] leading-[inherit] text-accent underline decoration-accent/40 decoration-dotted underline-offset-[3px] transition-colors hover:decoration-accent',
+          'inline cursor-help rounded-sm font-[inherit] text-[length:inherit] leading-[inherit] text-accent underline decoration-accent/40 decoration-dotted underline-offset-[0.1875rem] transition-colors hover:decoration-accent',
           className,
         )}
       >
@@ -116,7 +116,7 @@ export function CopyButton({
       aria-label={copied ? 'コピーしました' : 'コピー'}
       className={cn(
         'inline-flex shrink-0 items-center justify-center gap-1 rounded-md transition-colors disabled:pointer-events-none disabled:opacity-45',
-        label ? 'h-6 px-1.5 text-[12.5px] font-medium' : 'size-6',
+        label ? 'h-6 px-1.5 text-[0.78125rem] font-medium' : 'size-6',
         copied ? 'text-success' : 'text-faint hover:bg-subtle hover:text-foreground',
         className,
       )}
@@ -165,7 +165,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1 rounded-md font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-40',
-              size === 'xs' ? 'h-6 px-2 text-[12.5px]' : 'h-7 px-2.5 text-[13.5px]',
+              size === 'xs' ? 'h-6 px-2 text-[0.78125rem]' : 'h-7 px-2.5 text-[0.84375rem]',
               active
                 ? 'bg-surface text-foreground shadow-card'
                 : 'text-muted-foreground hover:text-foreground',
@@ -219,14 +219,14 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors disabled:opacity-45',
+        'relative inline-flex h-[1.125rem] w-8 shrink-0 items-center rounded-full transition-colors disabled:opacity-45',
         checked ? 'bg-accent' : 'bg-line-strong',
       )}
     >
       <span
         className={cn(
-          'absolute top-[2px] size-[14px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-transform',
-          checked ? 'translate-x-[16px]' : 'translate-x-[2px]',
+          'absolute top-[2px] size-[0.875rem] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-transform',
+          checked ? 'translate-x-[1rem]' : 'translate-x-[2px]',
         )}
       />
     </button>
@@ -257,7 +257,7 @@ export function Field({
   return (
     <div className={className}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-[13.5px] leading-none font-medium text-foreground">
+        <label htmlFor={htmlFor} className="text-[0.84375rem] leading-none font-medium text-foreground">
           {label}
           {term && (
             <TermLink term={term} className="ml-1.5 font-normal">
@@ -352,12 +352,12 @@ export function SizePicker({
               )}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[13.5px] font-medium text-foreground">
+                <span className="font-mono text-[0.84375rem] font-medium text-foreground">
                   {preset.cpu} コア / {preset.memory_mb} MB
                 </span>
                 {selected && <Check className="size-3.5 shrink-0 text-accent" aria-hidden />}
               </span>
-              <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">{preset.desc}</span>
+              <span className="mt-1 block text-[0.78125rem] leading-snug text-muted-foreground">{preset.desc}</span>
             </button>
           )
         })}
@@ -374,17 +374,17 @@ export function SizePicker({
           )}
         >
           <span className="flex items-center justify-between gap-2">
-            <span className="text-[13.5px] font-medium text-foreground">数字で決める</span>
+            <span className="text-[0.84375rem] font-medium text-foreground">数字で決める</span>
             {custom && <Check className="size-3.5 shrink-0 text-accent" aria-hidden />}
           </span>
-          <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">0.05〜1 コア / 64〜1024 MB</span>
+          <span className="mt-1 block text-[0.78125rem] leading-snug text-muted-foreground">0.05〜1 コア / 64〜1024 MB</span>
         </button>
       </div>
 
       {custom && (
         <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-line bg-inset px-3 py-3 sm:max-w-md">
           <div>
-            <label htmlFor="size-cpu" className="mb-1 block text-[13px] font-medium text-muted-foreground">
+            <label htmlFor="size-cpu" className="mb-1 block text-[0.8125rem] font-medium text-muted-foreground">
               CPU（コア）
             </label>
             <input
@@ -402,7 +402,7 @@ export function SizePicker({
             <FieldError>{!cpuOk && '0.05 から 1 の間で入れてください。'}</FieldError>
           </div>
           <div>
-            <label htmlFor="size-mem" className="mb-1 block text-[13px] font-medium text-muted-foreground">
+            <label htmlFor="size-mem" className="mb-1 block text-[0.8125rem] font-medium text-muted-foreground">
               メモリ（MB）
             </label>
             <input
@@ -461,7 +461,7 @@ export function ReplicaPicker({
             disabled={disabled}
             onClick={() => onChange(count)}
             className={cn(
-              'h-7 min-w-8 rounded-md px-2 text-[13.5px] font-medium tnum transition-colors disabled:pointer-events-none disabled:opacity-45',
+              'h-7 min-w-8 rounded-md px-2 text-[0.84375rem] font-medium tnum transition-colors disabled:pointer-events-none disabled:opacity-45',
               active ? 'bg-surface text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -514,8 +514,8 @@ export function DiffBar({
       )}
     >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-[220px]">
-          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-foreground">
+        <div className="min-w-0 flex-1 basis-[13.75rem]">
+          <p className="flex items-center gap-1.5 text-[0.84375rem] font-semibold text-foreground">
             <span className="inline-block size-2 shrink-0 rounded-full bg-warning" aria-hidden />
             未反映の変更があります
           </p>
@@ -525,7 +525,7 @@ export function DiffBar({
               return (
                 <li
                   key={`${row.text}-${index}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-md border border-warning/20 bg-surface/85 px-1.5 py-0.5 text-[12.5px] leading-snug text-foreground"
+                  className="inline-flex max-w-full items-center gap-1 rounded-md border border-warning/20 bg-surface/85 px-1.5 py-0.5 text-[0.78125rem] leading-snug text-foreground"
                 >
                   <span className={cn('font-mono font-semibold', meta.className)} aria-hidden>
                     {meta.sign}
@@ -538,7 +538,7 @@ export function DiffBar({
               )
             })}
           </ul>
-          {note && <p className="mt-1.5 text-[12.5px] text-muted-foreground">{note}</p>}
+          {note && <p className="mt-1.5 text-[0.78125rem] text-muted-foreground">{note}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <Button variant="ghost" size="sm" onClick={onDiscard}>
@@ -576,8 +576,8 @@ export function UsageBar({
   return (
     <div className={className}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cn('text-muted-foreground', compact ? 'text-[12.5px]' : 'text-[13.5px]')}>{label}</span>
-        <span className={cn('tnum text-foreground', compact ? 'text-[12.5px]' : 'text-[13.5px] font-medium')}>
+        <span className={cn('text-muted-foreground', compact ? 'text-[0.78125rem]' : 'text-[0.84375rem]')}>{label}</span>
+        <span className={cn('tnum text-foreground', compact ? 'text-[0.78125rem]' : 'text-[0.84375rem] font-medium')}>
           {value.toLocaleString('ja-JP')}
           <span className="text-muted-foreground"> / {max.toLocaleString('ja-JP')}</span>
           {unit && <span className="ml-1 text-muted-foreground">{unit}</span>}

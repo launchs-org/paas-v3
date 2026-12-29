@@ -55,7 +55,7 @@ export default function AccountPage() {
   if (!user) return null
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[75rem] px-4 py-6 lg:px-6">
       <PageHeader title="アカウント" description={`${user.user_name} さんの上限と使用量、パスワード、ログインの履歴です。`} />
 
       {user.must_change_password && (
@@ -84,7 +84,7 @@ export default function AccountPage() {
             />
             <UsageBar label="メモリの合計" value={quota.usage.memory_mb} max={quota.limits.memory_mb} unit="MB" />
           </div>
-          <p className="border-t border-line px-4 py-2.5 text-[12.5px] text-muted-foreground sm:px-5">
+          <p className="border-t border-line px-4 py-2.5 text-[0.78125rem] text-muted-foreground sm:px-5">
             CPU とメモリの合計は、ワークロードすべての「大きさ × 台数」の合計です。右の値が上限です。
           </p>
         </Card>
@@ -136,12 +136,12 @@ export default function AccountPage() {
                 {submitting ? '変えています...' : 'パスワードを変える'}
               </Button>
               {failure && (
-                <span className="text-[13.5px] text-danger" role="alert">
+                <span className="text-[0.84375rem] text-danger" role="alert">
                   {failure}
                 </span>
               )}
               {changed && (
-                <span className="inline-flex items-center gap-1.5 text-[13.5px] text-success" role="status">
+                <span className="inline-flex items-center gap-1.5 text-[0.84375rem] text-success" role="status">
                   <Check className="size-3.5" aria-hidden />
                   パスワードを変更しました。
                 </span>
@@ -154,7 +154,7 @@ export default function AccountPage() {
           <CardHeader title="ログインの履歴" description="最近の登録とログインです。見に覚えのないものがあれば、パスワードを変えてください。" />
           <div className="px-4 pb-4 sm:px-5">
             {events.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-8 text-center text-[13.5px] text-muted-foreground">
+              <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-8 text-center text-[0.84375rem] text-muted-foreground">
                 まだ記録はありません。
               </p>
             ) : (
@@ -162,32 +162,32 @@ export default function AccountPage() {
                 <table>
                   <thead>
                     <tr className="bg-inset/70">
-                      <Th className="w-[140px]">いつ</Th>
-                      <Th className="w-[92px]">できごと</Th>
+                      <Th className="w-[8.75rem]">いつ</Th>
+                      <Th className="w-[5.75rem]">できごと</Th>
                       <Th>結果</Th>
-                      <Th className="w-[130px]">場所（IP）</Th>
+                      <Th className="w-[8.125rem]">場所（IP）</Th>
                     </tr>
                   </thead>
                   <tbody>
                     {events.map((event, index) => (
                       <tr key={index} className="border-t border-line">
-                        <Td className="text-[13px] text-muted-foreground tnum">{dateTime(event.occurred_at)}</Td>
-                        <Td className="text-[13.5px]">{event.kind === 'signup' ? '登録' : 'ログイン'}</Td>
+                        <Td className="text-[0.8125rem] text-muted-foreground tnum">{dateTime(event.occurred_at)}</Td>
+                        <Td className="text-[0.84375rem]">{event.kind === 'signup' ? '登録' : 'ログイン'}</Td>
                         <Td>
                           {event.result === 'success' ? (
-                            <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-success">
+                            <span className="inline-flex items-center gap-1.5 text-[0.84375rem] font-medium text-success">
                               <Check className="size-3.5" aria-hidden />
                               成功
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-danger">
+                            <span className="inline-flex items-center gap-1.5 text-[0.84375rem] font-medium text-danger">
                               <TriangleAlert className="size-3.5" aria-hidden />
                               失敗
                               {event.reason && <span className="font-normal text-muted-foreground">（{event.reason}）</span>}
                             </span>
                           )}
                         </Td>
-                        <Td className="font-mono text-[12.5px] text-muted-foreground">{event.ip}</Td>
+                        <Td className="font-mono text-[0.78125rem] text-muted-foreground">{event.ip}</Td>
                       </tr>
                     ))}
                   </tbody>

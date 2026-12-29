@@ -57,7 +57,7 @@ function StepRow({ label, status, note }: { label: string; status: StepStatus; n
   return (
     <li
       className={cn(
-        'flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-[13.5px]',
+        'flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-[0.84375rem]',
         status === 'failed' ? 'border-danger-border bg-danger-soft/40' : status === 'running' ? 'border-accent bg-accent-soft/60' : 'border-line bg-inset/60',
       )}
     >
@@ -71,7 +71,7 @@ function StepRow({ label, status, note }: { label: string; status: StepStatus; n
         <span className="size-3.5 shrink-0 rounded-full border border-line-strong" aria-hidden />
       )}
       <span className={cn('min-w-0 flex-1', status === 'pending' ? 'text-muted-foreground' : 'text-foreground')}>{label}</span>
-      <span className="text-[12.5px] font-medium text-muted-foreground">{note ?? STATUS_TEXT[status]}</span>
+      <span className="text-[0.78125rem] font-medium text-muted-foreground">{note ?? STATUS_TEXT[status]}</span>
     </li>
   )
 }
@@ -89,10 +89,10 @@ function BuildRecordLink({ url }: { url: string }) {
 function AddressCard({ label, value, href }: { label: string; value: string; href?: string }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-      <p className="text-[12.5px] font-medium text-muted-foreground">{label}</p>
+      <p className="text-[0.78125rem] font-medium text-muted-foreground">{label}</p>
       <div className="mt-1.5 flex items-center gap-1.5">
         {href ? (
-          <a href={href} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-[13.5px] text-accent hover:underline">
+          <a href={href} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-[0.84375rem] text-accent hover:underline">
             {value}
           </a>
         ) : (
@@ -133,7 +133,7 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
   }
 
   const subtitle = (
-    <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground">
+    <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[0.84375rem] text-muted-foreground">
       <Mono className="text-foreground">{link.workload_name}</Mono>
       <span aria-hidden>・</span>
       <Mono>{link.repository}</Mono>
@@ -141,7 +141,7 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
     </p>
   )
   const failureLine = failure && (
-    <p role="alert" className="text-[13.5px] text-danger">
+    <p role="alert" className="text-[0.84375rem] text-danger">
       {failure}
     </p>
   )
@@ -151,11 +151,11 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
     return (
       <div className="space-y-4">
         <div className="rounded-card border border-danger-border bg-danger-soft/50 p-5">
-          <h2 className="text-[19px] leading-snug font-semibold text-balance">
+          <h2 className="text-[1.1875rem] leading-snug font-semibold text-balance">
             {deploy ? 'ビルドは完了しましたが、起動の準備で止まりました。' : 'ビルドに失敗しました。'}
           </h2>
           {subtitle}
-          <div className="mt-3 space-y-1.5 text-[13.5px] leading-relaxed">
+          <div className="mt-3 space-y-1.5 text-[0.84375rem] leading-relaxed">
             {link.failed_step && <p>失敗した手順: {stepLabel(link.failed_step)}</p>}
             <p className="break-words">{link.message || '理由は分かりません。'}</p>
             <p className="text-muted-foreground">
@@ -200,12 +200,12 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
       <div className="rounded-card border border-line bg-surface p-5 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[21px] leading-tight font-semibold">{building ? 'ビルドしています' : '起動しています'}</h2>
+            <h2 className="text-[1.3125rem] leading-tight font-semibold">{building ? 'ビルドしています' : '起動しています'}</h2>
             {subtitle}
           </div>
-          <p className="tnum text-[30px] leading-none font-semibold">
+          <p className="tnum text-[1.875rem] leading-none font-semibold">
             {done}
-            <span className="text-[16px] font-medium text-muted-foreground"> / {total}</span>
+            <span className="text-[1rem] font-medium text-muted-foreground"> / {total}</span>
           </p>
         </div>
         <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-subtle">
@@ -238,7 +238,7 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
         ))}
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <BuildRecordLink url={link.build_url} />
-          <span className="text-[12.5px] text-muted-foreground">この画面を閉じても、準備は続きます。</span>
+          <span className="text-[0.78125rem] text-muted-foreground">この画面を閉じても、準備は続きます。</span>
         </div>
       </div>
     )
@@ -249,11 +249,11 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
     return (
       <div className="space-y-4">
         <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
-          <h2 className="flex items-center gap-2 text-[20px] leading-tight font-semibold">
+          <h2 className="flex items-center gap-2 text-[1.25rem] leading-tight font-semibold">
             <Check className="size-5 shrink-0 text-success" aria-hidden />
             spec を作成しました
           </h2>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 text-[0.84375rem] leading-relaxed text-muted-foreground">
             push するたびに、spec が新しい版になります。起動は spec の画面から、ジョブはジョブの画面から行います。
           </p>
           {subtitle}
@@ -274,7 +274,7 @@ export function GithubProgress({ projectId, linkId }: { projectId: string; linkI
   return (
     <div className="space-y-4">
       <div className="rounded-card border border-success/25 bg-success-soft/50 p-5">
-        <h2 className="flex items-center gap-2 text-[20px] leading-tight font-semibold">
+        <h2 className="flex items-center gap-2 text-[1.25rem] leading-tight font-semibold">
           <Check className="size-5 shrink-0 text-success" aria-hidden />
           追加が完了しました
         </h2>
@@ -318,7 +318,7 @@ function LinkSettings({
   const [asking, setAsking] = useState(false)
   return (
     <div className="rounded-card border border-line bg-surface p-4 shadow-card">
-      <p className="mb-2 text-[14px] font-medium text-foreground">GitHub と結び付いています</p>
+      <p className="mb-2 text-[0.875rem] font-medium text-foreground">GitHub と結び付いています</p>
       <GithubCard
         link={link}
         autoUpdate={link.auto_update}
@@ -327,7 +327,7 @@ function LinkSettings({
         onUnlink={() => setAsking(true)}
       />
       {failure && (
-        <p role="alert" className="mt-2 text-[13.5px] text-danger">
+        <p role="alert" className="mt-2 text-[0.84375rem] text-danger">
           {failure}
         </p>
       )}

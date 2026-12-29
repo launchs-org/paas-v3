@@ -42,7 +42,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
   const aliasError = !publish || !web || alias.trim() === '' || ALIAS_PATTERN.test(alias.trim()) ? '' : '英小文字で始め、英小文字・数字・ハイフンで 40 文字までにしてください。'
 
   const field = (id: string, value: string, change: (value: string) => void, placeholder: string) => (
-    <input id={id} value={value} spellCheck={false} placeholder={placeholder} onChange={(event) => change(event.target.value)} className={cn(inputClass, 'font-mono text-[13.5px]')} />
+    <input id={id} value={value} spellCheck={false} placeholder={placeholder} onChange={(event) => change(event.target.value)} className={cn(inputClass, 'font-mono text-[0.84375rem]')} />
   )
 
   function submit() {
@@ -74,7 +74,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
           {field('build-url', url, setUrl, 'https://github.com/owner/repo')}
         </Field>
         <div className="space-y-1.5">
-          <p className="text-[13.5px] font-semibold">組み立て方</p>
+          <p className="text-[0.84375rem] font-semibold">組み立て方</p>
           <Segmented
             ariaLabel="組み立て方"
             value={method}
@@ -84,7 +84,7 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
               { value: 'railpack', label: 'おまかせ(Railpack)' },
             ]}
           />
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-[0.78125rem] text-muted-foreground">
             {method === 'dockerfile' ? 'リポジトリの Dockerfile のとおりに組み立てます。' : 'コードを見て、組み立て方を自動で決めます。ポートは環境変数 PORT を読むアプリが多いので、spec で合わせてください。'}
           </p>
         </div>
@@ -105,16 +105,16 @@ export function BuildDialog({ onClose, onSave }: { onClose: () => void; onSave: 
           </Field>
         </div>
         <div>
-          <p className="mb-1.5 text-[13.5px] font-semibold">サービス(アプリが待ち受けるポート)</p>
+          <p className="mb-1.5 text-[0.84375rem] font-semibold">サービス(アプリが待ち受けるポート)</p>
           <PortsEditor ports={ports} onChange={setPorts} />
-          {touched && serviceError && <p className="mt-1 text-[12.5px] text-danger">{serviceError}</p>}
+          {touched && serviceError && <p className="mt-1 text-[0.78125rem] text-danger">{serviceError}</p>}
         </div>
         <div>
-          <label className="flex items-center gap-2 text-[13.5px] font-medium">
+          <label className="flex items-center gap-2 text-[0.84375rem] font-medium">
             <input type="checkbox" checked={publish && web} disabled={!web} onChange={(event) => setPublish(event.target.checked)} />
             ビルドできたら、起動して外に公開する
           </label>
-          {!web && <p className="mt-1 text-[12.5px] text-muted-foreground">公開するには、種類が http のサービスを足してください。</p>}
+          {!web && <p className="mt-1 text-[0.78125rem] text-muted-foreground">公開するには、種類が http のサービスを足してください。</p>}
           {publish && web && (
             <Field label="好きな名前の URL(任意)" htmlFor="build-alias" error={touched ? aliasError : ''} className="mt-2">
               {field('build-alias', alias, (value) => setAlias(value.toLowerCase()), '例: my-app')}

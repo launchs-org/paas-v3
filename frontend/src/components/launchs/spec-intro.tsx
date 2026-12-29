@@ -29,8 +29,8 @@ export function SpecIntro() {
       <button type="button" onClick={() => change(true)} aria-label="説明を閉じる" className="absolute top-3 right-3 grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-surface">
         <X className="size-4" aria-hidden />
       </button>
-      <h2 className="pr-8 text-[16px] font-semibold">spec は、アプリの「起動レシピ」です</h2>
-      <p className="mt-1 text-[13.5px] text-muted-foreground">どのイメージを、どう起動するかを保存したものです。レシピそのものは動きません。起動すると、ワークロードになります。</p>
+      <h2 className="pr-8 text-[1rem] font-semibold">spec は、アプリの「起動レシピ」です</h2>
+      <p className="mt-1 text-[0.84375rem] text-muted-foreground">どのイメージを、どう起動するかを保存したものです。レシピそのものは動きません。起動すると、ワークロードになります。</p>
 
       <IntroFlow
         className="mt-3"
@@ -41,7 +41,7 @@ export function SpecIntro() {
         ]}
       />
 
-      <dl className="mt-3 grid gap-2 text-[13px] sm:grid-cols-2">
+      <dl className="mt-3 grid gap-2 text-[0.8125rem] sm:grid-cols-2">
         <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
           <dt className="font-semibold">spec に書くこと</dt>
           <dd className="text-muted-foreground">イメージ、起動コマンド、ポート、環境変数、設定ファイル</dd>
@@ -51,7 +51,7 @@ export function SpecIntro() {
           <dd className="text-muted-foreground">名前、大きさ、台数、ボリューム、公開 URL</dd>
         </div>
       </dl>
-      <p className="mt-3 flex items-start gap-2 text-[13px] text-muted-foreground">
+      <p className="mt-3 flex items-start gap-2 text-[0.8125rem] text-muted-foreground">
         <BookOpenText className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
         <span>GitHub とつないだ spec は、push すると新しい版ができます。自動更新がオン(最初はオン)のワークロードは、その版に入れ替わります。</span>
       </p>

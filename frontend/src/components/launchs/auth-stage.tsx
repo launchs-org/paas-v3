@@ -28,20 +28,20 @@ export function AuthStage() {
         duration={3}
         className="text-accent [mask-image:radial-gradient(70%_60%_at_40%_45%,#000,transparent)]"
       />
-      <p className="relative inline-flex items-center gap-2 text-[15px] font-semibold">
+      <p className="relative inline-flex items-center gap-2 text-[0.9375rem] font-semibold">
         <LaunchsMark />
         launchs
       </p>
 
-      <div className="relative mx-auto w-full max-w-[520px]">
-        <h2 className="text-[36px] leading-[1.35] font-bold tracking-tight">
+      <div className="relative mx-auto w-full max-w-[32.5rem]">
+        <h2 className="text-[2.25rem] leading-[1.35] font-bold tracking-tight">
           コードを渡すと、
           <br />
           公開 URL になる。
         </h2>
-        <p className="mt-3 text-[15px] text-muted-foreground">ビルドも、公開も、データの保存も、ひとつの画面で。</p>
+        <p className="mt-3 text-[0.9375rem] text-muted-foreground">ビルドも、公開も、データの保存も、ひとつの画面で。</p>
 
-        <div className="relative mt-10 h-[250px] w-[520px] origin-top-left scale-90 xl:scale-100" aria-hidden>
+        <div className="relative mt-10 h-[15.625rem] w-[32.5rem] origin-top-left scale-90 xl:scale-100" aria-hidden>
           <svg width="520" height="250" className="absolute inset-0">
             {EDGES.map((edge, index) => (
               <g key={edge.d}>
@@ -53,15 +53,15 @@ export function AuthStage() {
           {NODES.map((node) => (
             <div
               key={node.label}
-              className="absolute flex h-[60px] w-[140px] items-center gap-2 rounded-[14px] border border-line bg-surface px-2.5 shadow-raise"
+              className="absolute flex h-[3.75rem] w-[8.75rem] items-center gap-2 rounded-[0.875rem] border border-line bg-surface px-2.5 shadow-raise"
               style={{ left: node.left, top: node.top }}
             >
               <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${node.tone}`}>
                 <node.icon className="size-4" />
               </span>
               <span className="min-w-0 leading-tight">
-                <span className="block text-[11.5px] font-semibold whitespace-nowrap">{node.label}</span>
-                <span className="block truncate text-[10.5px] text-muted-foreground">{node.note}</span>
+                <span className="block text-[0.71875rem] font-semibold whitespace-nowrap">{node.label}</span>
+                <span className="block truncate text-[0.65625rem] text-muted-foreground">{node.note}</span>
               </span>
             </div>
           ))}

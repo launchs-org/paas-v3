@@ -36,7 +36,7 @@ export default function CliLoginPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[560px] px-4 py-6">
+    <div className="mx-auto w-full max-w-[35rem] px-4 py-6">
       <PageHeader title="CLI のログインを許可する" description={user ? `${user.user_name} さんとして、ターミナルの launchs コマンドに操作を許します。` : ''} />
       {result ? (
         <Callout tone={result === 'approved' ? 'success' : 'warn'} title={result === 'approved' ? '許可しました' : '拒否しました'}>
@@ -66,14 +66,14 @@ export default function CliLoginPage() {
           </form>
         </Card>
       ) : !data ? (
-        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">読み込んでいます...</p>
+        <p role="status" className="py-10 text-center text-[0.875rem] text-muted-foreground">読み込んでいます...</p>
       ) : (
         <Card>
           <div className="space-y-4 px-4 py-4 sm:px-5">
             <div className="rounded-xl border border-line bg-inset px-4 py-3 text-center">
-              <p className="text-[12.5px] text-muted-foreground">ターミナルのコードと同じか確かめてください</p>
-              <p className="mt-1 font-mono text-[22px] font-semibold tracking-widest">{data.user_code}</p>
-              <p className="mt-1 text-[12.5px] text-muted-foreground">
+              <p className="text-[0.78125rem] text-muted-foreground">ターミナルのコードと同じか確かめてください</p>
+              <p className="mt-1 font-mono text-[1.375rem] font-semibold tracking-widest">{data.user_code}</p>
+              <p className="mt-1 text-[0.78125rem] text-muted-foreground">
                 端末: {data.client_name || '名前なし'}・接続元: {data.ip}
               </p>
             </div>

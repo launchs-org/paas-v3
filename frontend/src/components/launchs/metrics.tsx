@@ -66,11 +66,11 @@ function Chart({
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
+        <div className="flex items-center gap-1.5 text-[0.84375rem] font-medium text-foreground">
           <span className="text-muted-foreground">{icon}</span>
           {title}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.78125rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-[2px] w-3.5 rounded-full bg-accent" aria-hidden />
             平均
@@ -87,7 +87,7 @@ function Chart({
       </div>
 
       <div className="flex gap-2">
-        <div className="flex h-[150px] w-11 shrink-0 flex-col justify-between py-0.5 text-right text-[11.5px] leading-none text-faint tnum">
+        <div className="flex h-[9.375rem] w-11 shrink-0 flex-col justify-between py-0.5 text-right text-[0.71875rem] leading-none text-faint tnum">
           <span>{axisFormat(yMax)}</span>
           <span>{axisFormat(yMax / 2)}</span>
           <span>0</span>
@@ -95,7 +95,7 @@ function Chart({
 
         <div className="min-w-0 flex-1">
           <div
-            className="relative h-[150px] touch-none select-none"
+            className="relative h-[9.375rem] touch-none select-none"
             onPointerMove={handleMove}
             onPointerLeave={() => setHover(null)}
           >
@@ -177,10 +177,10 @@ function Chart({
                   aria-hidden
                 />
                 <div
-                  className="pointer-events-none absolute top-1 z-10 min-w-[124px] -translate-x-1/2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12.5px] leading-snug shadow-float"
+                  className="pointer-events-none absolute top-1 z-10 min-w-[7.75rem] -translate-x-1/2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[0.78125rem] leading-snug shadow-float"
                   style={{ left: `${Math.min(88, Math.max(12, (posX(hover) / WValue) * 100))}%` }}
                 >
-                  <p className="text-[11.5px] text-muted-foreground tnum">{hovered.time}</p>
+                  <p className="text-[0.71875rem] text-muted-foreground tnum">{hovered.time}</p>
                   <p className="mt-0.5 flex items-center justify-between gap-3">
                     <span className="text-muted-foreground">平均</span>
                     <span className="font-medium tnum">{formatValue(hovered.avg)}</span>
@@ -194,7 +194,7 @@ function Chart({
             )}
           </div>
 
-          <div className="mt-1.5 flex justify-between text-[11.5px] text-faint tnum">
+          <div className="mt-1.5 flex justify-between text-[0.71875rem] text-faint tnum">
             {labelIndexes.map((index, indexItem) => (
               <span key={`${index}-${indexItem}`}>{points[index]?.time}</span>
             ))}
@@ -214,7 +214,7 @@ function ChartSkeleton() {
             <div className="ls-shimmer h-3.5 w-24 rounded" />
             <div className="ls-shimmer h-3 w-40 rounded" />
           </div>
-          <div className="ls-shimmer h-[150px] rounded-lg" />
+          <div className="ls-shimmer h-[9.375rem] rounded-lg" />
         </div>
       ))}
     </div>
@@ -246,7 +246,7 @@ export function MetricsPanel({
     <div className={className}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Segmented ariaLabel="表示する時間の長さ" size="xs" value={period} onChange={setPeriod} options={PERIODS} />
-        <span className="text-[12.5px] text-muted-foreground">動いている全台の合計です</span>
+        <span className="text-[0.78125rem] text-muted-foreground">動いている全台の合計です</span>
       </div>
 
       <div aria-busy={loading} aria-live="polite">
@@ -257,8 +257,8 @@ export function MetricsPanel({
           </>
         ) : !series ? (
           <div className="rounded-xl border border-dashed border-line bg-inset px-4 py-9 text-center">
-            <p className="text-[14px] font-medium text-foreground">{error ? errorText(error) : 'この期間の数字はありません。'}</p>
-            <p className="mt-1 text-[13.5px] text-muted-foreground">動き始めてから、1 分ほどで出ます。</p>
+            <p className="text-[0.875rem] font-medium text-foreground">{error ? errorText(error) : 'この期間の数字はありません。'}</p>
+            <p className="mt-1 text-[0.84375rem] text-muted-foreground">動き始めてから、1 分ほどで出ます。</p>
           </div>
         ) : (
           <div className="space-y-5">
@@ -283,7 +283,7 @@ export function MetricsPanel({
       </div>
 
       {!loading && series && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.78125rem] text-muted-foreground">
           <span>点線は、CPU は確保している量、メモリは上限です（台数ぶん）</span>
           <Dot />
           <span>グラフに重ねると、その時刻の値が出ます</span>
@@ -297,8 +297,8 @@ export function MetricsPanel({
 export function MetricSummary({ label, value, tone }: { label: string; value: string; tone?: 'accent' | 'warn' | 'muted' }) {
   return (
     <div className={cn('min-w-0')}>
-      <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className={cn('mt-0.5 truncate text-[14px] font-medium tnum', tone === 'warn' ? 'text-warning' : tone === 'muted' ? 'text-muted-foreground' : 'text-foreground')}>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className={cn('mt-0.5 truncate text-[0.875rem] font-medium tnum', tone === 'warn' ? 'text-warning' : tone === 'muted' ? 'text-muted-foreground' : 'text-foreground')}>
         {value}
       </p>
     </div>

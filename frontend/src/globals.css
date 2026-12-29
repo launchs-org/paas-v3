@@ -149,11 +149,27 @@
     -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
   }
+  /* 全体の大きさ。広い画面では、文字もボタンも余白もまとめて大きくする(寸法は rem で書く) */
+  @media (min-width: 1024px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 1280px) {
+    html {
+      font-size: 120%;
+    }
+  }
+  @media (min-width: 1536px) {
+    html {
+      font-size: 130%;
+    }
+  }
   body {
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.7;
     /* 日本語が詰まって見えないように、字間を少し空ける */
     letter-spacing: 0.02em;

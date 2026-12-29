@@ -16,11 +16,11 @@ type Tone = 'success' | 'accent' | 'danger' | 'muted'
 function Stage({ tone, title, children }: { tone: Tone; title: string; children: ReactNode }) {
   return (
     <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2.5">
-      <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted-foreground">
         <ToneDot tone={tone} />
         {title}
       </p>
-      <div className="mt-1 text-[13.5px] break-all">{children}</div>
+      <div className="mt-1 text-[0.84375rem] break-all">{children}</div>
     </div>
   )
 }
@@ -44,7 +44,7 @@ export function BuildFlow({ projectId, build, run }: { projectId: string; build:
       <div className="flex flex-col gap-2 sm:flex-row">
         <Stage tone={buildTone} title="ビルド">
           {buildText}
-          <span className="block text-[12.5px] text-muted-foreground">
+          <span className="block text-[0.78125rem] text-muted-foreground">
             {build.repository}({build.branch})
           </span>
         </Stage>
@@ -95,7 +95,7 @@ export function BuildFlow({ projectId, build, run }: { projectId: string; build:
           )}
         </Stage>
       </div>
-      {build.publish_error && <p className="mt-2 text-[13.5px] text-danger">{build.publish_error}</p>}
+      {build.publish_error && <p className="mt-2 text-[0.84375rem] text-danger">{build.publish_error}</p>}
     </div>
   )
 }

@@ -76,7 +76,7 @@ export function PageGuide({ page }: { page: GuideKey }) {
   return (
     <section aria-label="この画面の説明" className="mt-3 flex items-start gap-3 rounded-card border border-accent-border bg-accent-soft/40 px-4 py-3">
       <Lightbulb className="mt-0.5 size-4.5 shrink-0 text-accent" aria-hidden />
-      <div className="min-w-0 flex-1 text-[13.5px] leading-relaxed">
+      <div className="min-w-0 flex-1 text-[0.84375rem] leading-relaxed">
         <h2 className="font-semibold text-foreground">{guide.title}</h2>
         <p className="text-muted-foreground">{guide.what}</p>
         <p className="text-muted-foreground">例: {guide.example}</p>

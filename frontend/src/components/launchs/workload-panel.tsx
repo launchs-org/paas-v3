@@ -347,8 +347,8 @@ export function WorkloadPanel({
             >
               −
             </Button>
-            <span className="min-w-9 text-center tnum text-[26px] leading-none font-semibold">{draft.count}</span>
-            <span className="-ml-1 text-[13.5px] text-muted-foreground">台</span>
+            <span className="min-w-9 text-center tnum text-[1.625rem] leading-none font-semibold">{draft.count}</span>
+            <span className="-ml-1 text-[0.84375rem] text-muted-foreground">台</span>
             <Button
               variant="outline"
               size="sm"
@@ -358,12 +358,12 @@ export function WorkloadPanel({
             >
               ＋
             </Button>
-            <span className="text-[12.5px] text-muted-foreground">
+            <span className="text-[0.78125rem] text-muted-foreground">
               0〜5 台(今は <span className="tnum">{workload.ready_count} 台</span>が稼働中)
             </span>
           </div>
           {draft.count !== base.count && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft/60 px-2.5 py-2 text-[13px]">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft/60 px-2.5 py-2 text-[0.8125rem]">
               <span className="font-medium tnum">
                 {base.count} → {draft.count} に変更
               </span>
@@ -379,7 +379,7 @@ export function WorkloadPanel({
 
         <Section title="コンテナ">
           {containers.length === 0 ? (
-            <p className="text-[13.5px] text-muted-foreground">稼働中のコンテナはありません。</p>
+            <p className="text-[0.84375rem] text-muted-foreground">稼働中のコンテナはありません。</p>
           ) : (
             <ul className="space-y-1.5">
               {containers.map((container) => (
@@ -392,7 +392,7 @@ export function WorkloadPanel({
                     <Mono className="min-w-0 flex-1 truncate font-medium">{container.name}</Mono>
                     <span
                       className={cn(
-                        'inline-flex items-center gap-1 text-[12px] font-medium',
+                        'inline-flex items-center gap-1 text-[0.75rem] font-medium',
                         container.state === 'running' ? 'text-success' : 'text-accent',
                       )}
                     >
@@ -403,9 +403,9 @@ export function WorkloadPanel({
                       )}
                       {container.state === 'running' ? '稼働中' : '起動中'}
                     </span>
-                    <span className="font-mono text-[12px] text-muted-foreground tnum">v{container.spec_version}</span>
-                    <span className="text-[12px] text-muted-foreground tnum">再起動 {container.restarts} 回</span>
-                    <span className="text-[12px] text-muted-foreground tnum">{container.started_at}</span>
+                    <span className="font-mono text-[0.75rem] text-muted-foreground tnum">v{container.spec_version}</span>
+                    <span className="text-[0.75rem] text-muted-foreground tnum">再起動 {container.restarts} 回</span>
+                    <span className="text-[0.75rem] text-muted-foreground tnum">{container.started_at}</span>
                   </button>
                 </li>
               ))}
@@ -415,7 +415,7 @@ export function WorkloadPanel({
 
         <Section title="公開 URL">
           {workload.urls.length === 0 ? (
-            <p className="text-[13.5px] text-muted-foreground">外には公開していません。</p>
+            <p className="text-[0.84375rem] text-muted-foreground">外には公開していません。</p>
           ) : (
             <ul className="space-y-1.5">
               {workload.urls.map((url) => (
@@ -426,18 +426,18 @@ export function WorkloadPanel({
                         href={url}
                         target="_blank"
                         rel="noreferrer"
-                        className="min-w-0 flex-1 truncate font-mono text-[13px] text-accent hover:underline"
+                        className="min-w-0 flex-1 truncate font-mono text-[0.8125rem] text-accent hover:underline"
                       >
                         {url}
                       </a>
                     ) : (
-                      <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">{url}</span>
+                      <span className="min-w-0 flex-1 truncate font-mono text-[0.8125rem] text-muted-foreground">{url}</span>
                     )}
                     <ExternalLink className="size-3.5 shrink-0 text-faint" aria-hidden />
                     <CopyButton value={url} />
                   </div>
                   {!running && (
-                    <p className="mt-1 text-[12.5px] text-muted-foreground">まだ動き始めていないので、今は開けません。</p>
+                    <p className="mt-1 text-[0.78125rem] text-muted-foreground">まだ動き始めていないので、今は開けません。</p>
                   )}
                 </li>
               ))}
@@ -503,17 +503,17 @@ export function WorkloadPanel({
       <div className="space-y-9">
         {diffBar()}
         <Section title="環境変数">
-          <p className="mb-2 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="mb-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
             <TermLink term="環境変数">環境変数</TermLink>は、アプリに外から渡す名前と値の組です。保存した値は、このプロジェクトの持ち主だけが読めます。
           </p>
           {draft.envs.length > 0 && (
-            <div className="mb-1.5 flex items-center gap-2 px-2.5 text-[12px] text-muted-foreground">
+            <div className="mb-1.5 flex items-center gap-2 px-2.5 text-[0.75rem] text-muted-foreground">
               <span className="w-[40%]">名前</span>
               <span>値</span>
             </div>
           )}
           {draft.envs.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[13.5px] text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[0.84375rem] text-muted-foreground">
               環境変数はまだありません。
             </p>
           ) : (
@@ -550,7 +550,7 @@ export function WorkloadPanel({
                 value={draft.command}
                 onChange={(event) => setDraft((data) => ({ ...data, command: event.target.value }))}
                 placeholder="例: uvicorn"
-                className={cn(inputClass, 'font-mono text-[13px]')}
+                className={cn(inputClass, 'font-mono text-[0.8125rem]')}
                 spellCheck={false}
               />
             </Field>
@@ -560,7 +560,7 @@ export function WorkloadPanel({
                 value={draft.args}
                 onChange={(event) => setDraft((data) => ({ ...data, args: event.target.value }))}
                 placeholder="例: app.main:app --port 8000"
-                className={cn(inputClass, 'font-mono text-[13px]')}
+                className={cn(inputClass, 'font-mono text-[0.8125rem]')}
                 spellCheck={false}
               />
             </Field>
@@ -578,12 +578,12 @@ export function WorkloadPanel({
       <div className="space-y-9">
         {diffBar()}
         <Section title="マウント">
-          <p className="mb-2.5 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="mb-2.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
             <TermLink term="ボリューム">ボリューム</TermLink>をアプリの中のパスに
             <TermLink term="マウント">マウント</TermLink>すると、その場所に書いたものが消えずに残ります。
           </p>
           {draft.mounts.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[13.5px] text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[0.84375rem] text-muted-foreground">
               マウントしているボリュームはありません。
             </p>
           ) : (
@@ -599,7 +599,7 @@ export function WorkloadPanel({
                         mounts: data.mounts.map((mount, indexItem) => (indexItem === index ? { ...mount, volume: event.target.value } : mount)),
                       }))
                     }
-                    className="w-[164px] [&>select]:h-8 [&>select]:text-[13px]"
+                    className="w-[10.25rem] [&>select]:h-8 [&>select]:text-[0.8125rem]"
                   >
                     {Array.from(new Set([mount.volume, ...allVolumes])).map((name) => (
                       <option key={name} value={name}>
@@ -623,7 +623,7 @@ export function WorkloadPanel({
                     spellCheck={false}
                     className={cn(
                       inputClass,
-                      'h-8 min-w-0 flex-1 font-mono text-[13px]',
+                      'h-8 min-w-0 flex-1 font-mono text-[0.8125rem]',
                       !mount.path.startsWith('/') && 'border-danger focus:border-danger',
                     )}
                   />
@@ -647,7 +647,7 @@ export function WorkloadPanel({
             existing={draft.mounts.map((mount) => mount.path)}
             onAdd={(mount) => setDraft((data) => ({ ...data, mounts: [...data.mounts, mount] }))}
           />
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-[0.78125rem] leading-relaxed text-muted-foreground">
             ワークロードを削除しても、ボリュームは残ります。
           </p>
         </Section>
@@ -662,12 +662,12 @@ export function WorkloadPanel({
       <div className="space-y-9">
         {diffBar()}
         <Section title="設定ファイル">
-          <p className="mb-2.5 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="mb-2.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
             <TermLink term="設定ファイル">設定ファイル</TermLink>は、コードを変えずに差し替えたいファイルです。指定した場所に置きます。秘密の値は
             <TermLink term="環境変数">環境変数</TermLink>に入れてください。
           </p>
           {draft.files.length === 0 && (
-            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[13.5px] text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[0.84375rem] text-muted-foreground">
               置いている設定ファイルはありません。
             </p>
           )}
@@ -676,7 +676,7 @@ export function WorkloadPanel({
               <div key={`${index}-${file.path}`} className="rounded-xl border border-line bg-inset/60 p-2.5">
                 <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <div className="min-w-0 flex-1">
-                    <label htmlFor={`file-path-${index}`} className="mb-1 block text-[12.5px] text-muted-foreground">
+                    <label htmlFor={`file-path-${index}`} className="mb-1 block text-[0.78125rem] text-muted-foreground">
                       置き場所(アプリの中のパス)
                     </label>
                     <input
@@ -692,7 +692,7 @@ export function WorkloadPanel({
                       }
                       className={cn(
                         inputClass,
-                        'h-8 font-mono text-[13px]',
+                        'h-8 font-mono text-[0.8125rem]',
                         !file.path.startsWith('/') && 'border-danger focus:border-danger',
                       )}
                     />
@@ -770,14 +770,14 @@ export function WorkloadPanel({
             <Mono className="min-w-0 flex-1 truncate">{workload.internal_address}</Mono>
             <CopyButton value={workload.internal_address} />
           </div>
-          <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 text-[0.78125rem] leading-relaxed text-muted-foreground">
             同じプロジェクトの中のワークロードから、この名前で届きます。外からは届きません。
           </p>
         </Section>
 
         <Section title="公開ポート">
           {draft.ports.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[13.5px] text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-line bg-inset px-3 py-4 text-center text-[0.84375rem] text-muted-foreground">
               開いているポートはありません。
             </p>
           ) : (
@@ -798,7 +798,7 @@ export function WorkloadPanel({
                             ports: data.ports.map((port, indexItem) => (indexItem === index ? { ...port, name: event.target.value } : port)),
                           }))
                         }
-                        className={cn(inputClass, 'h-8 w-[120px] font-mono text-[13px]')}
+                        className={cn(inputClass, 'h-8 w-[7.5rem] font-mono text-[0.8125rem]')}
                       />
                       <input
                         value={Number.isFinite(port.port) ? String(port.port) : ''}
@@ -813,7 +813,7 @@ export function WorkloadPanel({
                             ports: data.ports.map((portItem, indexItem) => (indexItem === index ? { ...portItem, port: Number(event.target.value) } : portItem)),
                           }))
                         }
-                        className={cn(inputClass, 'h-8 w-[92px] text-right font-mono text-[13px] tnum')}
+                        className={cn(inputClass, 'h-8 w-[5.75rem] text-right font-mono text-[0.8125rem] tnum')}
                       />
                       <Select
                         aria-label={`${port.name || 'ポート'} の種類`}
@@ -826,7 +826,7 @@ export function WorkloadPanel({
                             ),
                           }))
                         }
-                        className="w-[96px] [&>select]:h-8 [&>select]:text-[13px]"
+                        className="w-[6rem] [&>select]:h-8 [&>select]:text-[0.8125rem]"
                       >
                         <option value="http">HTTP</option>
                         <option value="tcp">TCP</option>
@@ -863,11 +863,11 @@ export function WorkloadPanel({
 
         <Section title="公開 URL">
           {routeHits.length === 0 ? (
-            <p className="text-[13.5px] text-muted-foreground">このワークロードへ届く公開 URL はありません。</p>
+            <p className="text-[0.84375rem] text-muted-foreground">このワークロードへ届く公開 URL はありません。</p>
           ) : (
             <ul className="space-y-1.5">
               {routeHits.map((hit) => (
-                <li key={`${hit.host}-${hit.path}`} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-inset/60 px-2 py-1.5 text-[13px]">
+                <li key={`${hit.host}-${hit.path}`} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-inset/60 px-2 py-1.5 text-[0.8125rem]">
                   <Mono className="min-w-0 truncate font-medium">{hit.host}</Mono>
                   <Mono className="text-muted-foreground">{hit.path}</Mono>
                 </li>
@@ -891,7 +891,7 @@ export function WorkloadPanel({
                 <li key={database.id} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-inset/60 px-2.5 py-1.5">
                   <Mono className="min-w-0 truncate">{database.name}</Mono>
                   {linkedHost === database.name ? (
-                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-success">
+                    <span className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-success">
                       <Check className="size-3.5" aria-hidden />
                       {workload.env.some((env) => env.name === 'DATABASE_HOST' && env.value === database.name) ? 'つながっています' : '反映するとつながります'}
                     </span>
@@ -904,7 +904,7 @@ export function WorkloadPanel({
               ))}
             </ul>
           )}
-          <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 text-[0.78125rem] leading-relaxed text-muted-foreground">
             データベースは、別のワークロードとして、あとからテンプレートで追加します。
           </p>
         </Section>
@@ -919,7 +919,7 @@ export function WorkloadPanel({
       ...workload.containers.map((container) => ({ id: container.name, ended: false })),
       ...workload.terminated.map((container) => ({ id: container.name, ended: true })),
     ]
-    return <LogViewer fill pods={pods} className={variant === 'page' ? 'h-[calc(100dvh-310px)] min-h-[460px]' : undefined} path={`/projects/${projectId}/workloads/${workload.id}/logs`} />
+    return <LogViewer fill pods={pods} className={variant === 'page' ? 'h-[calc(100dvh-15.5rem)] min-h-[20rem]' : undefined} path={`/projects/${projectId}/workloads/${workload.id}/logs`} />
   }
 
   /* -------------------------- スケーリング -------------------------- */
@@ -942,7 +942,7 @@ export function WorkloadPanel({
               台数を変える
             </Button>
           </div>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-[0.78125rem] leading-relaxed text-muted-foreground">
             0 台にすると止まります。2 台以上にすると、1 台が止まっても開けます。
           </p>
         </Section>
@@ -965,11 +965,11 @@ export function WorkloadPanel({
 
         <Section title="いつ落ちて、いつ直ったか">
           {workload.scaling_events.length === 0 ? (
-            <p className="text-[13.5px] text-muted-foreground">まだ記録はありません。</p>
+            <p className="text-[0.84375rem] text-muted-foreground">まだ記録はありません。</p>
           ) : (
             <div className="relative scroll-thin overflow-x-auto rounded-xl border border-line">
-              <table className="w-full min-w-[420px] text-left text-[13px]">
-                <thead className="bg-inset/60 text-[12px] text-muted-foreground">
+              <table className="w-full min-w-[26.25rem] text-left text-[0.8125rem]">
+                <thead className="bg-inset/60 text-[0.75rem] text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-2.5 py-1.5 font-medium">時刻</th>
                     <th scope="col" className="px-2.5 py-1.5 font-medium">状態</th>
@@ -994,11 +994,11 @@ export function WorkloadPanel({
 
         <Section title="終了したコンテナ">
           {workload.terminated.length === 0 ? (
-            <p className="text-[13.5px] text-muted-foreground">まだありません。</p>
+            <p className="text-[0.84375rem] text-muted-foreground">まだありません。</p>
           ) : (
             <div className="relative scroll-thin overflow-x-auto rounded-xl border border-line">
-              <table className="w-full min-w-[480px] text-left text-[13px]">
-                <thead className="bg-inset/60 text-[12px] text-muted-foreground">
+              <table className="w-full min-w-[30rem] text-left text-[0.8125rem]">
+                <thead className="bg-inset/60 text-[0.75rem] text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-2.5 py-1.5 font-medium">時刻</th>
                     <th scope="col" className="px-2.5 py-1.5 font-medium">名前</th>
@@ -1010,7 +1010,7 @@ export function WorkloadPanel({
                   {workload.terminated.map((container) => (
                     <tr key={container.name}>
                       <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground tnum">{container.started_at}</td>
-                      <td className="px-2.5 py-1.5 font-mono text-[12.5px]">{container.name}</td>
+                      <td className="px-2.5 py-1.5 font-mono text-[0.78125rem]">{container.name}</td>
                       <td className="px-2.5 py-1.5 text-muted-foreground">{container.reason ?? '—'}</td>
                       <td className="px-2.5 py-1.5 font-mono tnum">{typeof container.exit_code === 'number' ? container.exit_code : '—'}</td>
                     </tr>
@@ -1029,7 +1029,7 @@ export function WorkloadPanel({
   function renderVersions() {
     return (
       <div className="space-y-3">
-        <p className="text-[13.5px] leading-relaxed text-muted-foreground">
+        <p className="text-[0.84375rem] leading-relaxed text-muted-foreground">
           <TermLink term="反映">反映</TermLink>するたびに、<TermLink term="バージョン">バージョン</TermLink>が 1 つ増えます。前のバージョンに戻すと、その時点の設定に
           <TermLink term="ロールバック">ロールバック</TermLink>できます。
         </p>
@@ -1043,22 +1043,22 @@ export function WorkloadPanel({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
-                    <span className="font-mono text-[14px] font-semibold tnum">v{version.version}</span>
+                    <span className="font-mono text-[0.875rem] font-semibold tnum">v{version.version}</span>
                     {isCurrent && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-accent">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[0.75rem] font-medium text-accent">
                         <Check className="size-3" aria-hidden />
                         今の版
                       </span>
                     )}
                   </span>
-                  <span className="text-[12.5px] text-muted-foreground tnum">{dateTime(version.created_at)}</span>
+                  <span className="text-[0.78125rem] text-muted-foreground tnum">{dateTime(version.created_at)}</span>
                 </div>
-                <p className="mt-1 font-mono text-[12.5px] text-muted-foreground break-all" title={version.image}>{shortImage(version.image)}</p>
-                <p className="mt-1 text-[12.5px] text-muted-foreground tnum">{formatSize(version.cpu, version.memory_mb)}</p>
+                <p className="mt-1 font-mono text-[0.78125rem] text-muted-foreground break-all" title={version.image}>{shortImage(version.image)}</p>
+                <p className="mt-1 text-[0.78125rem] text-muted-foreground tnum">{formatSize(version.cpu, version.memory_mb)}</p>
                 {version.changes.length > 0 && (
                   <ul className="mt-1.5 space-y-0.5">
                     {version.changes.map((change) => (
-                      <li key={change.text} className="flex items-start gap-1.5 text-[13px] text-foreground/85">
+                      <li key={change.text} className="flex items-start gap-1.5 text-[0.8125rem] text-foreground/85">
                         <span className="mt-1.5 inline-block size-1 shrink-0 rounded-full bg-faint" aria-hidden />
                         {change.text}
                       </li>
@@ -1152,7 +1152,7 @@ export function WorkloadPanel({
         <p>反映すると、新しいバージョン（v{appliedVersion + 1}）としてコンテナが入れ替わります。</p>
         {workload.spec && <p className="mt-1.5">この変更はこのワークロードだけの上書きになります。spec は変わりません。</p>}
         {diffRows.length > 0 && (
-          <ul className="mt-2 space-y-1 text-[13.5px]">
+          <ul className="mt-2 space-y-1 text-[0.84375rem]">
             {diffRows.map((row, index) => (
               <li key={index} className="flex items-start gap-1.5">
                 <span
@@ -1211,7 +1211,7 @@ export function WorkloadPanel({
     <nav aria-label="ワークロードのメニュー" className={cn('w-44 shrink-0 space-y-5', className)}>
       {NAV.map((group) => (
         <div key={group.label || 'top'}>
-          {group.label && <p className="mb-1.5 px-3 text-[11.5px] font-semibold text-faint">{group.label}</p>}
+          {group.label && <p className="mb-1.5 px-3 text-[0.71875rem] font-semibold text-faint">{group.label}</p>}
           <ul className="space-y-1">
             {group.items.map((item) => (
               <li key={item.key}>
@@ -1220,7 +1220,7 @@ export function WorkloadPanel({
                   onClick={() => setTab(item.key)}
                   aria-current={tab === item.key ? 'page' : undefined}
                   className={cn(
-                    'flex h-9 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-[13.5px] font-medium whitespace-nowrap transition-colors',
+                    'flex h-9 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-[0.84375rem] font-medium whitespace-nowrap transition-colors',
                     tab === item.key ? 'border-line bg-surface text-foreground shadow-card' : 'border-transparent text-muted-foreground hover:bg-subtle hover:text-foreground',
                   )}
                 >
@@ -1236,7 +1236,7 @@ export function WorkloadPanel({
   )
 
   const headerActions = status === 'deleting' ? (
-    <p role="status" className="text-[13px] text-muted-foreground">削除しています。この操作には時間がかかります。</p>
+    <p role="status" className="text-[0.8125rem] text-muted-foreground">削除しています。この操作には時間がかかります。</p>
   ) : (
     <>
       {status === 'stopped' ? (
@@ -1273,16 +1273,16 @@ export function WorkloadPanel({
 
   const heading = (
     <div className="flex items-start gap-2.5">
-      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-kwork-soft text-kwork">
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[0.625rem] bg-kwork-soft text-kwork">
         <WorkloadIcon workload={workload} className="size-4.5" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="truncate font-mono text-[14px] font-semibold">{workload.name}</h2>
+          <h2 className="truncate font-mono text-[0.875rem] font-semibold">{workload.name}</h2>
           <StatusMark status={status} variant="pill" />
-          <span className="text-[12.5px] text-muted-foreground tnum">{formatSize(draft.cpu, draft.memory_mb)}</span>
+          <span className="text-[0.78125rem] text-muted-foreground tnum">{formatSize(draft.cpu, draft.memory_mb)}</span>
         </div>
-        <p className="mt-0.5 font-mono text-[12px] break-all text-muted-foreground" title={workload.image}>{shortImage(workload.image)}</p>
+        <p className="mt-0.5 font-mono text-[0.75rem] break-all text-muted-foreground" title={workload.image}>{shortImage(workload.image)}</p>
       </div>
       {variant === 'sheet' && onClose && (
         <button
@@ -1299,10 +1299,11 @@ export function WorkloadPanel({
 
   if (variant === 'page') {
     return (
-      <div>
+      // ログは横に広いほど読みやすいので、端まで使う。ほかは読める幅にそろえる。
+      <div className={tab === 'logs' ? undefined : 'mx-auto max-w-[87.5rem]'}>
         <Link
           href={`/projects/${projectId}/workloads`}
-          className="mb-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-muted-foreground hover:text-foreground"
+          className="mb-3 inline-flex items-center gap-1 text-[0.84375rem] font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
           ワークロードの一覧
@@ -1344,8 +1345,8 @@ export function WorkloadPanel({
 function ItemList({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <dt className="text-[12.5px] text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-[14px] break-words">{children}</dd>
+      <dt className="text-[0.78125rem] text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-[0.875rem] break-words">{children}</dd>
     </div>
   )
 }
@@ -1376,13 +1377,13 @@ function EnvRowEditor({
           <div className="flex flex-wrap items-center gap-1.5">
             <Mono className="font-medium text-foreground">{env.name}</Mono>
             {env.secret && (
-              <span className="rounded bg-subtle px-1.5 py-px text-[11.5px] font-medium text-muted-foreground">秘密</span>
+              <span className="rounded bg-subtle px-1.5 py-px text-[0.71875rem] font-medium text-muted-foreground">秘密</span>
             )}
-            {added && <span className="rounded bg-success-soft px-1.5 py-px text-[11.5px] font-medium text-success">追加</span>}
-            {changed && <span className="rounded bg-warning-soft px-1.5 py-px text-[11.5px] font-medium text-warning">変更</span>}
+            {added && <span className="rounded bg-success-soft px-1.5 py-px text-[0.71875rem] font-medium text-success">追加</span>}
+            {changed && <span className="rounded bg-warning-soft px-1.5 py-px text-[0.71875rem] font-medium text-warning">変更</span>}
           </div>
           {!editing ? (
-            <p className={cn('mt-1 font-mono text-[12.5px] break-all', env.secret ? 'text-faint' : 'text-muted-foreground')}>
+            <p className={cn('mt-1 font-mono text-[0.78125rem] break-all', env.secret ? 'text-faint' : 'text-muted-foreground')}>
               {env.secret ? '••••••••••••••••' : env.value || '（空）'}
             </p>
           ) : (
@@ -1397,7 +1398,7 @@ function EnvRowEditor({
                 autoFocus
                 spellCheck={false}
                 placeholder={env.secret ? '新しい値を入れてください' : ''}
-                className={cn(inputClass, 'font-mono text-[13px]')}
+                className={cn(inputClass, 'font-mono text-[0.8125rem]')}
               />
               <div className="flex items-center gap-1.5">
                 <Button
@@ -1421,7 +1422,7 @@ function EnvRowEditor({
                 >
                   キャンセル
                 </Button>
-                {value.trim() === '' && <span className="text-[12.5px] text-danger">値は空にできません</span>}
+                {value.trim() === '' && <span className="text-[0.78125rem] text-danger">値は空にできません</span>}
               </div>
             </div>
           )}
@@ -1506,7 +1507,7 @@ function AddEnv({ existingNames, onAdd }: { existingNames: string[]; onAdd: (env
             placeholder="例: API_URL"
             spellCheck={false}
             data-autofocus
-            className={cn(inputClass, 'font-mono text-[13px]')}
+            className={cn(inputClass, 'font-mono text-[0.8125rem]')}
           />
         </Field>
         <Field label="値" htmlFor="add-env-value" error={touched ? valueError : ''}>
@@ -1516,7 +1517,7 @@ function AddEnv({ existingNames, onAdd }: { existingNames: string[]; onAdd: (env
             onChange={(event) => setValue(event.target.value)}
             placeholder="例: https://api.example.com"
             spellCheck={false}
-            className={cn(inputClass, 'font-mono text-[13px]')}
+            className={cn(inputClass, 'font-mono text-[0.8125rem]')}
           />
         </Field>
       </div>
@@ -1565,7 +1566,7 @@ function AddMount({
           : ''
 
   if (volumeNames.length === 0 && !open) {
-    return <p className="mt-2 text-[12.5px] text-muted-foreground">つなげるボリュームがありません。</p>
+    return <p className="mt-2 text-[0.78125rem] text-muted-foreground">つなげるボリュームがありません。</p>
   }
 
   if (!open) {
@@ -1608,7 +1609,7 @@ function AddMount({
             onChange={(event) => setPath(event.target.value)}
             placeholder="/app/data"
             spellCheck={false}
-            className={cn(inputClass, 'font-mono text-[13px]')}
+            className={cn(inputClass, 'font-mono text-[0.8125rem]')}
           />
         </Field>
       </div>
@@ -1670,7 +1671,7 @@ function AddFile({ existing, onAdd }: { existing: string[]; onAdd: (file: FileRo
           onChange={(event) => setPath(event.target.value)}
           placeholder="/app/config.yaml"
           spellCheck={false}
-          className={cn(inputClass, 'font-mono text-[13px]')}
+          className={cn(inputClass, 'font-mono text-[0.8125rem]')}
         />
       </Field>
       <Field label="中身" htmlFor="file-content" error={touched ? contentError : ''}>

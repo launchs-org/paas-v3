@@ -132,7 +132,7 @@ export function LogViewer({
               いまに追える
             </Button>
           </div>
-          <label className="flex cursor-pointer items-center gap-1.5 text-[13px] text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
             <Toggle checked={live} onChange={setLive} label="自動で流れる" />
             <span className="inline-flex items-center gap-1">
               <Radio className={cn('size-3.5', live ? 'text-success' : 'text-faint')} aria-hidden />
@@ -168,7 +168,7 @@ export function LogViewer({
             {exporting ? '書き出し中...' : '書き出す'}
           </Button>
           {exportFailure && (
-            <span role="alert" className="text-[12.5px] text-danger">
+            <span role="alert" className="text-[0.78125rem] text-danger">
               {exportFailure}
             </span>
           )}
@@ -182,7 +182,7 @@ export function LogViewer({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="語で絞り込む"
                 aria-label="ログを語で絞り込む"
-                className={cn(inputClass, 'h-7 w-[168px] pl-7 text-[13px]')}
+                className={cn(inputClass, 'h-7 w-[10.5rem] pl-7 text-[0.8125rem]')}
               />
             </div>
           </div>
@@ -201,7 +201,7 @@ export function LogViewer({
                 title={name === 'all' ? undefined : name}
                 onClick={() => setInstance(name)}
                 className={cn(
-                  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] whitespace-nowrap transition-colors',
+                  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[0.78125rem] whitespace-nowrap transition-colors',
                   instance === name ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line text-muted-foreground hover:bg-subtle hover:text-foreground',
                 )}
               >
@@ -227,13 +227,13 @@ export function LogViewer({
           aria-live={live ? 'polite' : 'off'}
           aria-label="ログの流れ"
           className={cn(
-            'scroll-thin overflow-y-auto bg-surface font-mono text-[13px] leading-[1.75]',
-            expanded || fill ? 'min-h-0 flex-1' : 'h-[min(64vh,760px)] min-h-[380px]',
+            'scroll-thin overflow-y-auto bg-surface font-mono text-[0.8125rem] leading-[1.75]',
+            expanded || fill ? 'min-h-0 flex-1' : 'h-[min(64vh,47.5rem)] min-h-[23.75rem]',
             !wrap && 'overflow-x-auto',
           )}
         >
           {visible.length === 0 ? (
-            <p className="px-3.5 py-8 text-center font-sans text-[13.5px] text-muted-foreground">
+            <p className="px-3.5 py-8 text-center font-sans text-[0.84375rem] text-muted-foreground">
               {error && !data
                 ? errorText(error)
                 : !data
@@ -258,7 +258,7 @@ export function LogViewer({
                   <button
                     type="button"
                     onClick={() => setInstance((current) => (current === entry.instance ? 'all' : entry.instance))}
-                    className={cn('w-[150px] shrink-0 self-start truncate text-left hover:underline', colorOf(entry.instance))}
+                    className={cn('w-[10rem] shrink-0 self-start truncate text-left hover:underline', colorOf(entry.instance))}
                     title={`${entry.instance}(押すと、この Pod だけにする)`}
                   >
                     {shortenSource(entry.instance)}
@@ -271,7 +271,7 @@ export function LogViewer({
         </div>
 
         {/* 量の表示 */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line bg-inset/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line bg-inset/60 px-3 py-1.5 text-[0.78125rem] text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <span className="inline-flex items-center gap-1">
               <span className="inline-block size-1.5 rounded-full bg-success" aria-hidden />

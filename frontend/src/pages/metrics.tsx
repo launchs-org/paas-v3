@@ -17,10 +17,10 @@ export default function MetricsPage() {
   const workload = workloads.find((item) => item.id === selected) ?? workloads[0]
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[100rem] px-4 py-6 lg:px-6">
       <PageHeader guide="metrics" title="メトリクス" />
       {!data ? (
-        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[0.875rem] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : !workload ? (
         <EmptyState title="まだワークロードがありません。" description="ワークロードを追加すると、使っている量がここに出ます。" />
       ) : (

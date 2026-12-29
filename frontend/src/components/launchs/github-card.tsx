@@ -14,7 +14,7 @@ function OutLink({ href, children }: { href: string; children: React.ReactNode }
 
 function Row({ icon, label, children }: { icon?: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 py-2.5">
+    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 py-2.5">
       <dt className="flex items-center gap-1.5 text-muted-foreground">
         {icon}
         {label}
@@ -33,7 +33,7 @@ export function GithubCard({ link, autoUpdate, busy, onToggle, onUnlink }: {
 }) {
   const repositoryUrl = `https://github.com/${link.repository}`
   return (
-    <div className="text-[14px] leading-relaxed">
+    <div className="text-[0.875rem] leading-relaxed">
       <dl className="divide-y divide-line border-y border-line">
         <Row label="リポジトリ">
           <OutLink href={repositoryUrl}>{link.repository}</OutLink>

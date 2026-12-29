@@ -21,8 +21,8 @@ export function IntroFlow({ nodes, className }: { nodes: FlowNode[]; className?:
             <span className={cn('grid size-9 place-items-center rounded-lg', node.tone)}>
               <node.icon className="size-4.5" aria-hidden />
             </span>
-            <span className="text-[13px] leading-tight font-semibold text-foreground">{node.title}</span>
-            <span className="text-[11.5px] leading-snug text-muted-foreground">{node.note}</span>
+            <span className="text-[0.8125rem] leading-tight font-semibold text-foreground">{node.title}</span>
+            <span className="text-[0.71875rem] leading-snug text-muted-foreground">{node.note}</span>
           </div>
         </Fragment>
       ))}

@@ -16,7 +16,7 @@ export function PanelTabs<Key extends string>({ tabs, value, onChange, className
           onClick={() => onChange(item.key)}
           aria-current={value === item.key ? 'page' : undefined}
           className={cn(
-            'relative h-9 shrink-0 text-[13.5px] font-medium whitespace-nowrap transition-colors',
+            'relative h-9 shrink-0 text-[0.84375rem] font-medium whitespace-nowrap transition-colors',
             value === item.key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -32,7 +32,7 @@ export function Section({ title, action, children }: { title: string; action?: R
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[13.5px] font-semibold text-muted-foreground">{title}</h3>
+        <h3 className="text-[0.84375rem] font-semibold text-muted-foreground">{title}</h3>
         {action}
       </div>
       {children}
