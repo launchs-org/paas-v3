@@ -59,11 +59,11 @@ export default function PipelinesPage() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-[100rem] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
       <PageHeader guide="pipelines" title="パイプライン" actions={createButton} />
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[0.875rem] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : pipelines.length === 0 ? (
         <EmptyState icon={<Workflow className="size-5" aria-hidden />} title="パイプラインはまだありません。" description="データを集めてから送る、のような、順番のある仕事を作れます。" action={createButton} />
       ) : (
@@ -74,7 +74,7 @@ export default function PipelinesPage() {
                 <Th>パイプライン</Th>
                 <Th>step</Th>
                 <Th>最後の実行</Th>
-                <Th className="w-[16.25rem]">操作</Th>
+                <Th className="w-[260px]">操作</Th>
               </tr>
             </thead>
             <tbody>
@@ -83,22 +83,22 @@ export default function PipelinesPage() {
                 return (
                   <tr key={pipeline.id} className="border-t border-line transition-colors hover:bg-inset/70">
                     <Td>
-                      <Link href={`${base}/${pipeline.id}`} className="font-mono text-[0.875rem] font-semibold text-foreground hover:text-accent">
+                      <Link href={`${base}/${pipeline.id}`} className="font-mono text-[14px] font-semibold text-foreground hover:text-accent">
                         {pipeline.name}
                       </Link>
                       {pipeline.builtin && (
                         <>
-                          <span className="ml-2 rounded-md bg-accent-soft px-1.5 py-0.5 text-[0.71875rem] font-medium text-accent">組み込み</span>
-                          <span className="mt-0.5 block font-mono text-[0.75rem] text-muted-foreground">
+                          <span className="ml-2 rounded-md bg-accent-soft px-1.5 py-0.5 text-[11.5px] font-medium text-accent">組み込み</span>
+                          <span className="mt-0.5 block font-mono text-[12px] text-muted-foreground">
                             {buildOf(pipeline.id)?.repository}@{buildOf(pipeline.id)?.branch}
                           </span>
                         </>
                       )}
                     </Td>
-                    <Td className="text-[0.8125rem]">
+                    <Td className="text-[13px]">
                       {pipeline.builtin && <span className="text-muted-foreground">取得 → ビルド → 保存</span>}
                       <span className={pipeline.builtin ? 'hidden' : 'block text-muted-foreground tnum'}>{pipeline.steps.length} 個</span>
-                      <span className="mt-0.5 flex max-w-[28.75rem] flex-wrap items-center gap-1 font-mono text-[0.78125rem] text-foreground">
+                      <span className="mt-0.5 flex max-w-[460px] flex-wrap items-center gap-1 font-mono text-[12.5px] text-foreground">
                         {pipeline.steps.map((step, index) => (
                           <span key={step.name} className="inline-flex items-center gap-1">
                             {index > 0 && <ChevronRight className="size-3 text-faint" aria-hidden />}
@@ -111,12 +111,12 @@ export default function PipelinesPage() {
                       {last ? (
                         <Link href={`${base}/${pipeline.id}/runs/${last.id}`} className="inline-block">
                           <PipelineStateMark state={last.state} />
-                          <span className="mt-0.5 block text-[0.78125rem] text-muted-foreground tnum">
+                          <span className="mt-0.5 block text-[12.5px] text-muted-foreground tnum">
                             #{last.number}・{dateTime(last.created_at)}
                           </span>
                         </Link>
                       ) : (
-                        <span className="text-[0.8125rem] text-muted-foreground">まだ実行していません</span>
+                        <span className="text-[13px] text-muted-foreground">まだ実行していません</span>
                       )}
                     </Td>
                     <Td>

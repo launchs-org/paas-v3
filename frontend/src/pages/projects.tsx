@@ -53,15 +53,15 @@ function ProjectCard({ row, delay }: { row: Row; delay: number }) {
           gradientFrom="var(--kind-route)"
           gradientTo="var(--kind-service)"
         >
-          <div className="flex h-full min-h-[10.5rem] flex-col p-5">
-            <p className="truncate text-[1.0625rem] font-semibold tracking-tight text-foreground">{row.name}</p>
-            <p className="mt-0.5 text-[0.78125rem] text-muted-foreground">{new Date(row.created_at).toLocaleDateString('ja-JP')} に作成</p>
+          <div className="flex h-full min-h-[168px] flex-col p-5">
+            <p className="truncate text-[17px] font-semibold tracking-tight text-foreground">{row.name}</p>
+            <p className="mt-0.5 text-[12.5px] text-muted-foreground">{new Date(row.created_at).toLocaleDateString('ja-JP')} に作成</p>
             <div className="mt-4 flex flex-wrap content-start gap-1.5">
               {row.names.length === 0 ? (
-                <span className="text-[0.8125rem] text-faint">ワークロードはありません</span>
+                <span className="text-[13px] text-faint">ワークロードはありません</span>
               ) : (
                 row.names.map((name, position) => (
-                  <span key={name} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-inset px-2 py-0.5 font-mono text-[0.75rem]">
+                  <span key={name} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-inset px-2 py-0.5 font-mono text-[12px]">
                     <ToneDot tone={row.statuses[position] === 'running' ? 'success' : row.statuses[position] === 'problem' ? 'warning' : 'muted'} />
                     {name}
                   </span>
@@ -70,7 +70,7 @@ function ProjectCard({ row, delay }: { row: Row; delay: number }) {
             </div>
             <div className="mt-auto flex items-center justify-between pt-4">
               {state.status === 'empty' ? (
-                <span className="text-[0.8125rem] text-muted-foreground">{state.label}</span>
+                <span className="text-[13px] text-muted-foreground">{state.label}</span>
               ) : (
                 <StatusMark status={state.status} label={state.label} />
               )}
@@ -99,15 +99,15 @@ function QuotaStrip() {
     <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line shadow-card lg:grid-cols-4">
       {items.map((item) => (
         <div key={item.label} className="bg-surface px-4 py-3">
-          <dt className="text-[0.78125rem] text-muted-foreground">{item.label}</dt>
+          <dt className="text-[12.5px] text-muted-foreground">{item.label}</dt>
           <dd className="mt-0.5 flex items-baseline gap-1">
             {/* 0 は数え上げる必要が無いので、そのまま書く */}
             {item.used === 0 ? (
-              <span className="text-[1.5rem] font-bold tnum">0</span>
+              <span className="text-[24px] font-bold tnum">0</span>
             ) : (
-              <NumberTicker value={item.used} decimalPlaces={Number.isInteger(item.used) ? 0 : item.places} className="text-[1.5rem] font-bold tracking-tight text-foreground dark:text-foreground" />
+              <NumberTicker value={item.used} decimalPlaces={Number.isInteger(item.used) ? 0 : item.places} className="text-[24px] font-bold tracking-tight text-foreground dark:text-foreground" />
             )}
-            <span className="text-[0.78125rem] text-muted-foreground tnum">
+            <span className="text-[12.5px] text-muted-foreground tnum">
               / {item.limit.toLocaleString('ja-JP')} {item.unit}
             </span>
           </dd>
@@ -179,7 +179,7 @@ export default function ProjectsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[87.5rem] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 lg:px-6">
       <PageHeader
         title="プロジェクト"
         description="アプリと、そのデータや公開 URL をまとめる場所です。1 つのプロジェクトの中で、いくつものワークロードを動かせます。"
@@ -206,11 +206,11 @@ export default function ProjectsPage() {
               create()
             }}
           >
-            <label htmlFor="project-name" className="text-[0.84375rem] font-medium">
+            <label htmlFor="project-name" className="text-[13.5px] font-medium">
               プロジェクトの名前
             </label>
             <div className="mt-1.5 flex flex-wrap items-start gap-2">
-              <div className="min-w-[13.75rem] flex-1">
+              <div className="min-w-[220px] flex-1">
                 <input
                   id="project-name"
                   value={name}
@@ -248,7 +248,7 @@ export default function ProjectsPage() {
       {loadError && !data ? (
         <Callout tone="danger" title="読み込めませんでした。">{errorText(loadError)}</Callout>
       ) : !data ? (
-        <p role="status" className="py-10 text-center text-[0.875rem] text-muted-foreground">読み込んでいます...</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">読み込んでいます...</p>
       ) : rows.length === 0 ? (
         <EmptyState
           title="まだプロジェクトがありません。"

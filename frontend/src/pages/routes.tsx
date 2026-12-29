@@ -64,13 +64,13 @@ function RouteLogs({ projectId, route }: { projectId: string; route: Route }) {
           ]}
         />
         {data?.has_more && (
-          <span className="text-[0.78125rem] text-muted-foreground">
+          <span className="text-[12.5px] text-muted-foreground">
             新しい方から {LOG_LIMIT.toLocaleString('ja-JP')} 件までを表示しています。
           </span>
         )}
       </div>
       {!data ? (
-        <p className="py-6 text-center text-[0.84375rem] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p className="py-6 text-center text-[13.5px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : (
         <AccessLogTable entries={data.items} workloadName={(id) => names.get(id) ?? '今は無いワークロード'} />
       )}
@@ -129,7 +129,7 @@ export default function RoutesPage() {
   const filtering = query.trim() !== '' || destFilter !== 'all'
 
   return (
-    <div className="mx-auto w-full max-w-[100rem] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
       <PageHeader guide="routes"
         title="ルート"
         actions={
@@ -141,7 +141,7 @@ export default function RoutesPage() {
       />
 
       {!data ? (
-        <p role="status" className="py-10 text-center text-[0.875rem] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
+        <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">{error ? errorText(error) : '読み込んでいます...'}</p>
       ) : routes.length === 0 ? (
         <EmptyState
           title="ルートはまだありません。"
@@ -171,7 +171,7 @@ export default function RoutesPage() {
               aria-label="届け先のワークロードで絞り込む"
               value={destFilter}
               onChange={(event) => setDestFilter(event.target.value)}
-              className="w-full sm:w-[15rem]"
+              className="w-full sm:w-[240px]"
             >
               <option value="all">すべての届け先</option>
               {httpWorkloads.map((workload) => (
@@ -180,7 +180,7 @@ export default function RoutesPage() {
                 </option>
               ))}
             </Select>
-            <span className="text-[0.8125rem] text-muted-foreground tnum">
+            <span className="text-[13px] text-muted-foreground tnum">
               {filtered.length} / {routes.length} 件
             </span>
             {filtering && (
@@ -198,7 +198,7 @@ export default function RoutesPage() {
           </div>
 
           {filtered.length === 0 ? (
-            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[0.875rem] text-muted-foreground">
+            <p className="rounded-card border border-dashed border-line bg-inset px-4 py-10 text-center text-[14px] text-muted-foreground">
               条件に合うルートはありません。
             </p>
           ) : (
@@ -215,11 +215,11 @@ export default function RoutesPage() {
                             href={route.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex max-w-full items-center font-mono text-[0.84375rem] font-semibold text-accent underline-offset-4 hover:underline"
+                            className="inline-flex max-w-full items-center font-mono text-[13.5px] font-semibold text-accent underline-offset-4 hover:underline"
                           >
                             <span className="truncate">{route.url}</span>
                           </a>
-                          <span className="rounded-md bg-subtle px-1.5 py-px text-[0.71875rem] font-medium text-muted-foreground">
+                          <span className="rounded-md bg-subtle px-1.5 py-px text-[11.5px] font-medium text-muted-foreground">
                             自動で割り当て
                           </span>
                           <CopyButton value={route.url} />
@@ -230,11 +230,11 @@ export default function RoutesPage() {
                               href={route.alias_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex max-w-full items-center font-mono text-[0.875rem] font-medium text-accent underline-offset-4 hover:underline"
+                              className="inline-flex max-w-full items-center font-mono text-[14px] font-medium text-accent underline-offset-4 hover:underline"
                             >
                               <span className="truncate">{route.alias_url}</span>
                             </a>
-                            <span className="rounded-md bg-accent-soft px-1.5 py-px font-mono text-[0.71875rem] font-medium text-accent">
+                            <span className="rounded-md bg-accent-soft px-1.5 py-px font-mono text-[11.5px] font-medium text-accent">
                               -run
                             </span>
                             <CopyButton value={route.alias_url} />
@@ -249,7 +249,7 @@ export default function RoutesPage() {
                             好きな名前の URL を足す
                           </Button>
                         )}
-                        <div className="flex flex-wrap items-center gap-2 text-[0.78125rem] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
                           <span className={cn('inline-flex items-center gap-1.5', ready ? 'text-success' : 'text-warning')}>
                             <span className={cn('inline-block size-1.5 rounded-full', ready ? 'bg-success' : 'bg-warning')} aria-hidden />
                             {ready ? '公開中' : route.paths.some((item) => item.status === 'deleting') ? '削除中' : (route.paths.find((item) => item.status !== 'ready')?.reason || '準備しています')}
@@ -282,7 +282,7 @@ export default function RoutesPage() {
                           onClick={() => setTabByRoute((prev) => ({ ...prev, [route.name]: key }))}
                           aria-current={tab === key ? 'page' : undefined}
                           className={cn(
-                            'relative h-9 px-2.5 text-[0.84375rem] font-medium transition-colors',
+                            'relative h-9 px-2.5 text-[13.5px] font-medium transition-colors',
                             tab === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
@@ -299,10 +299,10 @@ export default function RoutesPage() {
                             <table>
                               <thead>
                                 <tr className="bg-inset/70">
-                                  <Th className="w-[11.25rem]">パス</Th>
+                                  <Th className="w-[180px]">パス</Th>
                                   <Th>届け先のワークロード</Th>
-                                  <Th className="w-[7.25rem]">ポート</Th>
-                                  <Th className="w-[4rem]">
+                                  <Th className="w-[116px]">ポート</Th>
+                                  <Th className="w-[64px]">
                                     <span className="sr-only">削除</span>
                                   </Th>
                                 </tr>
@@ -311,13 +311,13 @@ export default function RoutesPage() {
                                 {route.paths.map((path) => (
                                   <tr key={path.id} className="border-t border-line">
                                     <Td>
-                                      <Mono className="text-[0.84375rem] font-medium">{path.path}</Mono>
+                                      <Mono className="text-[13.5px] font-medium">{path.path}</Mono>
                                     </Td>
                                     <Td>
                                       <Select
                                         aria-label={`${path.path} の届け先`}
                                         value={path.workload_id}
-                                        className="max-w-[17.5rem] [&_select]:h-8 [&_select]:text-[0.84375rem]"
+                                        className="max-w-[280px] [&_select]:h-8 [&_select]:text-[13.5px]"
                                         onChange={(event) => {
                                           if (event.target.value === path.workload_id) return
                                           setPendingDest({ routeName: route.name, pathId: path.id, workloadId: event.target.value })
@@ -350,7 +350,7 @@ export default function RoutesPage() {
                             </table>
                           </TableWrap>
                           <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-                            <p className="text-[0.78125rem] text-muted-foreground">
+                            <p className="text-[12.5px] text-muted-foreground">
                               <TermLink term="パス">パス</TermLink>ごとに、届け先を決めます。HTTP のポートを持つワークロードだけが選べます（UDP や TCP だけのワークロードには届けられません）。
                             </p>
                             <Button variant="outline" size="sm" onClick={() => setAddPathFor(route)}>
@@ -556,7 +556,7 @@ function AddPathDialog({
               data-autofocus
               spellCheck={false}
               onChange={(event) => setPath(event.target.value)}
-              className={cn(inputClass, 'font-mono text-[0.84375rem]')}
+              className={cn(inputClass, 'font-mono text-[13.5px]')}
             />
           </Field>
           <Field label="届け先のワークロード" htmlFor="path-workload">
@@ -569,7 +569,7 @@ function AddPathDialog({
             </Select>
           </Field>
           {others.length > 0 && (
-            <p className="text-[0.78125rem] leading-relaxed text-muted-foreground">
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
               UDP や TCP だけのワークロード（{others.map((workload) => workload.name).join('、')}）には届けられません。
             </p>
           )}
@@ -618,7 +618,7 @@ function AliasDialog({ route, onClose, onSet }: { route: Route; onClose: () => v
           spellCheck={false}
           autoComplete="off"
           onChange={(event) => setAlias(event.target.value)}
-          className={cn(inputClass, 'font-mono text-[0.84375rem]')}
+          className={cn(inputClass, 'font-mono text-[13.5px]')}
         />
       </Field>
     </Dialog>

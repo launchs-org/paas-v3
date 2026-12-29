@@ -62,7 +62,7 @@ export function AccessLogTable({
             { value: '5xx', label: '5xx' },
           ]}
         />
-        <div className="relative min-w-0 flex-1 sm:max-w-[13.75rem]">
+        <div className="relative min-w-0 flex-1 sm:max-w-[220px]">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint" aria-hidden />
           <input
             type="search"
@@ -70,7 +70,7 @@ export function AccessLogTable({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="パスで絞り込む"
             aria-label="パスで絞り込む"
-            className={cn(inputClass, 'h-7 pl-7 text-[0.8125rem]')}
+            className={cn(inputClass, 'h-7 pl-7 text-[13px]')}
           />
         </div>
         <Button
@@ -87,7 +87,7 @@ export function AccessLogTable({
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-8 text-center text-[0.84375rem] text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-8 text-center text-[13.5px] text-muted-foreground">
           条件に合うアクセスはありません。
         </p>
       ) : (
@@ -95,14 +95,14 @@ export function AccessLogTable({
           <table className="w-full border-collapse">
             <thead>
               <tr className="bg-inset/70">
-                <Th className="w-[7.375rem]">時刻</Th>
-                <Th className="w-[3.375rem]">方法</Th>
+                <Th className="w-[118px]">時刻</Th>
+                <Th className="w-[54px]">方法</Th>
                 <Th>パス</Th>
-                <Th className="w-[3.375rem] text-right">状態</Th>
-                <Th className="w-[4.625rem] text-right">かかった時間</Th>
-                {!compact && <Th className="w-[5.375rem] text-right">送った量</Th>}
-                <Th className="w-[7.25rem]">接続元</Th>
-                <Th className="w-[2.125rem]">
+                <Th className="w-[54px] text-right">状態</Th>
+                <Th className="w-[74px] text-right">かかった時間</Th>
+                {!compact && <Th className="w-[86px] text-right">送った量</Th>}
+                <Th className="w-[116px]">接続元</Th>
+                <Th className="w-[34px]">
                   <span className="sr-only">詳細</span>
                 </Th>
               </tr>
@@ -119,19 +119,19 @@ export function AccessLogTable({
                         open ? 'bg-accent-soft/40' : 'hover:bg-inset/70',
                       )}
                     >
-                      <Td className="text-[0.8125rem] text-muted-foreground tnum whitespace-nowrap">{logTime(entry.time)}</Td>
-                      <Td className="font-mono text-[0.78125rem] font-medium">{entry.method}</Td>
-                      <Td className="max-w-[15rem]">
-                        <span className="block truncate font-mono text-[0.8125rem]" title={entry.path}>
+                      <Td className="text-[13px] text-muted-foreground tnum whitespace-nowrap">{logTime(entry.time)}</Td>
+                      <Td className="font-mono text-[12.5px] font-medium">{entry.method}</Td>
+                      <Td className="max-w-[240px]">
+                        <span className="block truncate font-mono text-[13px]" title={entry.path}>
                           {entry.path}
                         </span>
                       </Td>
-                      <Td className={cn('text-right text-[0.8125rem] tnum', statusTone(entry.status))}>{entry.status}</Td>
-                      <Td className={cn('text-right text-[0.8125rem] tnum', entry.duration_ms > 1000 && 'text-warning')}>
+                      <Td className={cn('text-right text-[13px] tnum', statusTone(entry.status))}>{entry.status}</Td>
+                      <Td className={cn('text-right text-[13px] tnum', entry.duration_ms > 1000 && 'text-warning')}>
                         {entry.duration_ms.toLocaleString('ja-JP')} ms
                       </Td>
-                      {!compact && <Td className="text-right text-[0.8125rem] text-muted-foreground tnum">{formatBytes(entry.sent_bytes)}</Td>}
-                      <Td className="font-mono text-[0.78125rem] text-muted-foreground">
+                      {!compact && <Td className="text-right text-[13px] text-muted-foreground tnum">{formatBytes(entry.sent_bytes)}</Td>}
+                      <Td className="font-mono text-[12.5px] text-muted-foreground">
                         {entry.client_ip ? (showIp ? entry.client_ip : '•••.•••.•••.•••') : '隠しています'}
                       </Td>
                       <Td className="pr-2">
@@ -149,7 +149,7 @@ export function AccessLogTable({
                     {open && (
                       <tr className="border-t border-line bg-inset/70">
                         <td colSpan={compact ? 7 : 8} className="px-3 py-3">
-                          <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-[0.8125rem] sm:grid-cols-4">
+                          <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-[13px] sm:grid-cols-4">
                             <Detail label="時刻" value={logTime(entry.time)} />
                             <Detail label="方法" value={entry.method} mono />
                             <Detail label="ホスト" value={entry.host} mono />
@@ -175,7 +175,7 @@ export function AccessLogTable({
         </TableWrap>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[0.78125rem] text-muted-foreground">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted-foreground">
         <span className="tnum">
           {visible.length.toLocaleString('ja-JP')} / {filtered.length.toLocaleString('ja-JP')} 件
           <Dot />
@@ -198,8 +198,8 @@ function RowGroup({ children }: { children: React.ReactNode }) {
 function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[0.75rem] text-muted-foreground">{label}</dt>
-      <dd className={cn('mt-0.5 truncate text-foreground', mono && 'font-mono text-[0.78125rem]')} title={value}>
+      <dt className="text-[12px] text-muted-foreground">{label}</dt>
+      <dd className={cn('mt-0.5 truncate text-foreground', mono && 'font-mono text-[12.5px]')} title={value}>
         {value}
       </dd>
     </div>

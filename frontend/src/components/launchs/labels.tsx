@@ -10,7 +10,7 @@ function Chip({ label, onRemove }: { label: Label; onRemove?: () => void }) {
   return (
     <span
       className={cn(
-        'inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[0.75rem] font-medium whitespace-nowrap',
+        'inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap',
         label.system ? 'bg-subtle text-muted-foreground' : 'bg-accent-soft text-accent',
       )}
     >
@@ -62,7 +62,7 @@ export function LabelEditor({ labels, onChange }: { labels: Label[]; onChange: (
           maxLength={30}
           aria-label="足すラベル"
           placeholder="例: 本番"
-          className={cn(inputClass, 'h-8 w-[12.5rem]')}
+          className={cn(inputClass, 'h-8 w-[200px]')}
         />
         <Button type="submit" variant="outline" size="sm" disabled={!text.trim() || own.length >= 10}>
           ラベルを足す

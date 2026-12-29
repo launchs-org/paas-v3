@@ -149,7 +149,7 @@ export function PipelineDialog({
               spellCheck={false}
               placeholder="例: report"
               onChange={(event) => setName(event.target.value)}
-              className={cn(inputClass, 'font-mono text-[0.84375rem]')}
+              className={cn(inputClass, 'font-mono text-[13.5px]')}
             />
           </Field>
           <Field label="全体の制限時間(分)" htmlFor="pipeline-timeout" error={touched ? timeoutError : ''}>
@@ -160,9 +160,9 @@ export function PipelineDialog({
         <div className="rounded-xl border border-line bg-inset p-3">
           <div className="flex items-center gap-2">
             <Toggle checked={useWorkspace} onChange={setUseWorkspace} label="作業用の領域を使う" />
-            <span className="text-[0.84375rem] font-medium">作業用の領域を使う</span>
+            <span className="text-[13.5px] font-medium">作業用の領域を使う</span>
           </div>
-          <p className="mt-1.5 text-[0.78125rem] text-muted-foreground">step の間でファイルを渡せます。実行のたびに作り、終わると消えます。</p>
+          <p className="mt-1.5 text-[12.5px] text-muted-foreground">step の間でファイルを渡せます。実行のたびに作り、終わると消えます。</p>
           {useWorkspace && (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field label="大きさ" htmlFor="pipeline-workspace-size">
@@ -177,7 +177,7 @@ export function PipelineDialog({
                 </Select>
               </Field>
               <Field label="置くパス" htmlFor="pipeline-workspace-path" error={touched ? pathError : ''}>
-                <input id="pipeline-workspace-path" value={path} spellCheck={false} onChange={(event) => setPath(event.target.value)} className={cn(inputClass, 'font-mono text-[0.84375rem]')} />
+                <input id="pipeline-workspace-path" value={path} spellCheck={false} onChange={(event) => setPath(event.target.value)} className={cn(inputClass, 'font-mono text-[13.5px]')} />
               </Field>
             </div>
           )}
@@ -190,7 +190,7 @@ export function PipelineDialog({
             return (
               <li key={step.key} className="rounded-xl border border-line bg-surface p-3">
                 <div className="mb-2 flex items-center gap-1">
-                  <span className="mr-auto text-[0.84375rem] font-semibold tnum">step {index + 1}</span>
+                  <span className="mr-auto text-[13.5px] font-semibold tnum">step {index + 1}</span>
                   <Button variant="ghost" size="icon-xs" aria-label={`step ${index + 1} を上へ`} disabled={index === 0} onClick={() => move(index, -1)}>
                     <ArrowUp className="size-3.5" aria-hidden />
                   </Button>
@@ -209,7 +209,7 @@ export function PipelineDialog({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="名前" htmlFor={id + '-name'}>
-                    <input id={id + '-name'} value={step.name} spellCheck={false} onChange={(event) => change(step.key, { name: event.target.value })} className={cn(inputClass, 'font-mono text-[0.84375rem]')} />
+                    <input id={id + '-name'} value={step.name} spellCheck={false} onChange={(event) => change(step.key, { name: event.target.value })} className={cn(inputClass, 'font-mono text-[13.5px]')} />
                   </Field>
                   <Field label="動かす spec" htmlFor={id + '-spec'}>
                     <Select id={id + '-spec'} value={spec?.id ?? ''} onChange={(event) => change(step.key, { spec_id: event.target.value, volumes: {} })}>
@@ -228,11 +228,11 @@ export function PipelineDialog({
                     spellCheck={false}
                     placeholder="例: sh -c 'date > /workspace/date.txt'"
                     onChange={(event) => change(step.key, { command: event.target.value })}
-                    className={cn(inputClass, 'font-mono text-[0.84375rem]')}
+                    className={cn(inputClass, 'font-mono text-[13.5px]')}
                   />
                 </Field>
                 <div className="mt-3">
-                  <p className="mb-1.5 text-[0.84375rem] font-medium">大きさ</p>
+                  <p className="mb-1.5 text-[13.5px] font-medium">大きさ</p>
                   <SizePicker value={{ cpu: step.cpu, memory_mb: step.memory_mb }} onChange={(size) => change(step.key, size)} ariaLabel={`step ${index + 1} の大きさ`} />
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -260,7 +260,7 @@ export function PipelineDialog({
                   </div>
                 )}
                 {touched && stepError(step, index) && (
-                  <p role="alert" className="mt-2 text-[0.8125rem] text-danger">
+                  <p role="alert" className="mt-2 text-[13px] text-danger">
                     {stepError(step, index)}
                   </p>
                 )}

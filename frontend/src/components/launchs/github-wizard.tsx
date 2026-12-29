@@ -114,19 +114,19 @@ function RepoRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="font-mono text-[0.84375rem] text-muted-foreground">
+          <span className="font-mono text-[13.5px] text-muted-foreground">
             {owner}/<span className="font-semibold text-foreground">{name}</span>
           </span>
           {repo.archived && (
-            <span className="rounded bg-subtle px-1.5 py-px text-[0.71875rem] font-medium text-muted-foreground">
+            <span className="rounded bg-subtle px-1.5 py-px text-[11.5px] font-medium text-muted-foreground">
               アーカイブされているので選べません
             </span>
           )}
         </span>
         {repo.description && (
-          <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted-foreground">{repo.description}</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{repo.description}</span>
         )}
-        <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.75rem] text-muted-foreground">
+        <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-muted-foreground">
           {repo.language && <span>{repo.language}</span>}
           <span>ブランチ {repo.default_branch}</span>
           {repo.pushed_at && <span>{ago(repo.pushed_at)}に更新</span>}
@@ -171,8 +171,8 @@ function RadioCard({
         {checked && <Check className="size-3 text-primary-foreground" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.875rem] font-medium text-foreground">{title}</span>
-        <span className="mt-0.5 block text-[0.8125rem] leading-relaxed text-muted-foreground">{description}</span>
+        <span className="block text-[14px] font-medium text-foreground">{title}</span>
+        <span className="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">{description}</span>
       </span>
     </button>
   )
@@ -502,7 +502,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                 onClick={() => goTo(index)}
                 aria-current={current ? 'step' : undefined}
                 className={cn(
-                  'inline-flex h-7 items-center gap-0.5 rounded-full border px-1.5 text-[0.71875rem] font-medium whitespace-nowrap transition-colors disabled:cursor-default',
+                  'inline-flex h-7 items-center gap-0.5 rounded-full border px-1.5 text-[11.5px] font-medium whitespace-nowrap transition-colors disabled:cursor-default',
                   done
                     ? 'border-success/30 bg-success-soft text-success hover:border-success'
                     : current
@@ -519,7 +519,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
         })}
       </ol>
       {draft.repoName && (
-        <p className="mt-0.5 flex items-center gap-1.5 text-[0.78125rem] text-muted-foreground">
+        <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
           <GitBranch className="size-3" aria-hidden />
           <Mono className="text-foreground">{draft.repoName}</Mono>
           {draft.branch && <span>({draft.branch})</span>}
@@ -539,8 +539,8 @@ export function GithubWizard({ projectId }: { projectId: string }) {
     if (githubState === 'error') {
       return (
         <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft/60 px-3.5 py-3">
-          <p className="text-[0.875rem] font-medium text-foreground">GitHub の情報を読み込めませんでした。</p>
-          <p className="mt-1 text-[0.84375rem] leading-relaxed text-muted-foreground">
+          <p className="text-[14px] font-medium text-foreground">GitHub の情報を読み込めませんでした。</p>
+          <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
             {errorText(connection.error ?? repoList.error)}
           </p>
           <Button variant="outline" size="xs" className="mt-2" onClick={() => {
@@ -563,17 +563,17 @@ export function GithubWizard({ projectId }: { projectId: string }) {
     if (githubState === 'disconnected') {
       return (
         <div className="rounded-xl border border-line bg-inset/60 px-4 py-4">
-          <p className="text-[0.875rem] leading-relaxed text-foreground">
+          <p className="text-[14px] leading-relaxed text-foreground">
             GitHub のリポジトリを選ぶには、まず GitHub とつなぎます。GitHub の画面で、このサービスに許可を出してください。
           </p>
-          <p className="mt-1.5 text-[0.84375rem] leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
             許可すると、公開のリポジトリの一覧を読み、自動更新用のファイルを 1 つ追加できます。許可は、あとから GitHub の設定で取り消せます。
           </p>
           <Button variant="primary" size="md" className="mt-3" onClick={() => void connectGithub()}>
             GitHub につなぐ
           </Button>
           {submitError && (
-            <p role="alert" className="mt-2 text-[0.84375rem] text-danger">
+            <p role="alert" className="mt-2 text-[13.5px] text-danger">
               {submitError}
             </p>
           )}
@@ -583,12 +583,12 @@ export function GithubWizard({ projectId }: { projectId: string }) {
 
     return (
       <div className="space-y-3">
-        <p className="text-[0.84375rem] text-muted-foreground">
+        <p className="text-[13.5px] text-muted-foreground">
           GitHub の <span className="font-medium text-foreground">{connection.data?.login}</span> さんのリポジトリです。(公開のリポジトリだけ選べます)
         </p>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative min-w-[12.5rem] flex-1">
+          <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" aria-hidden />
             <label htmlFor="wizard-repo-search" className="sr-only">
               リポジトリを探す
@@ -606,7 +606,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
             aria-label="所有者で絞り込む"
             value={ownerFilter}
             onChange={(event) => setOwnerFilter(event.target.value)}
-            className="w-[8.25rem]"
+            className="w-[132px]"
           >
             {owners.map((owner) => (
               <option key={owner} value={owner}>
@@ -619,7 +619,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
               aria-label="言語で絞り込む"
               value={languageFilter}
               onChange={(event) => setLanguageFilter(event.target.value)}
-              className="w-[8rem]"
+              className="w-[128px]"
             >
               {['すべて', ...languages].map((language) => (
                 <option key={language} value={language}>
@@ -630,19 +630,19 @@ export function GithubWizard({ projectId }: { projectId: string }) {
           )}
         </div>
 
-        <p className="text-[0.78125rem] text-muted-foreground tnum" aria-live="polite">
+        <p className="text-[12.5px] text-muted-foreground tnum" aria-live="polite">
           {githubRepos.length} 件のうち {matchingRepos.length} 件
         </p>
 
         {shownRepos.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-6 text-center text-[0.84375rem] text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-line bg-inset px-4 py-6 text-center text-[13.5px] text-muted-foreground">
             {githubRepos.length === 0 ? '書き込める公開のリポジトリが見つかりませんでした。' : '当てはまるリポジトリはありません。'}
           </p>
         ) : (
           <div
             role="radiogroup"
             aria-label="リポジトリ"
-            className="scroll-thin max-h-[16.25rem] space-y-1.5 overflow-y-auto rounded-xl border border-line bg-inset/50 p-1.5"
+            className="scroll-thin max-h-[260px] space-y-1.5 overflow-y-auto rounded-xl border border-line bg-inset/50 p-1.5"
           >
             {shownRepos.map((item) => (
               <RepoRow
@@ -656,13 +656,13 @@ export function GithubWizard({ projectId }: { projectId: string }) {
         )}
 
         {readingRepo && (
-          <p role="status" className="inline-flex items-center gap-2 text-[0.84375rem] text-muted-foreground">
+          <p role="status" className="inline-flex items-center gap-2 text-[13.5px] text-muted-foreground">
             <LoaderCircle className="size-3.5 ls-spin text-accent" aria-hidden />
             リポジトリの中を読んでいます...
           </p>
         )}
         {sourceResult.error && (
-          <p role="alert" className="text-[0.84375rem] text-danger">
+          <p role="alert" className="text-[13.5px] text-danger">
             {errorText(sourceResult.error)}
           </p>
         )}
@@ -708,8 +708,8 @@ export function GithubWizard({ projectId }: { projectId: string }) {
     if (questionStep === 1) {
       return (
         <div className="space-y-3">
-          <p className="text-[0.875rem] leading-relaxed text-muted-foreground">アプリのコードがあるフォルダを選びます。</p>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-[0.8125rem]">
+          <p className="text-[14px] leading-relaxed text-muted-foreground">アプリのコードがあるフォルダを選びます。</p>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-[13px]">
             <Mono className="font-medium text-foreground">{draft.repoName}</Mono>
             <span className="text-muted-foreground">
               {draft.branch && <>ブランチ <Mono>{draft.branch}</Mono></>}
@@ -751,7 +751,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                     {path === '' ? '一番上(/)' : path}
                   </Mono>
                   {dockerfile && (
-                    <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-px text-[0.71875rem] font-medium text-accent">
+                    <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-px text-[11.5px] font-medium text-accent">
                       Dockerfile あり
                     </span>
                   )}
@@ -770,7 +770,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
         <div className="space-y-3">
           <p
             className={cn(
-              'flex items-start gap-1.5 text-[0.84375rem] leading-relaxed',
+              'flex items-start gap-1.5 text-[13.5px] leading-relaxed',
               hasDockerfile ? 'text-success' : 'text-muted-foreground',
             )}
           >
@@ -803,7 +803,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
     if (questionStep === 3) {
       return (
         <div className="space-y-3">
-          <p className="text-[0.875rem] leading-relaxed text-muted-foreground">
+          <p className="text-[14px] leading-relaxed text-muted-foreground">
             .env は、秘密の値を書いておくファイルです。
           </p>
           <div role="radiogroup" aria-label=".env はあるか" className="space-y-1.5">
@@ -822,7 +822,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
           </div>
           {draft.envChoice === 'yes' && (
             <div>
-              <label htmlFor="wizard-env" className="mb-1.5 block text-[0.84375rem] font-medium text-foreground">
+              <label htmlFor="wizard-env" className="mb-1.5 block text-[13.5px] font-medium text-foreground">
                 .env の中身
               </label>
               <textarea
@@ -856,7 +856,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
     if (questionStep === 4) {
       return (
         <div className="space-y-3">
-          <p className="text-[0.875rem] leading-relaxed text-muted-foreground">
+          <p className="text-[14px] leading-relaxed text-muted-foreground">
             コードを変えずに差し替えたいファイルです。指定した場所に置きます。秘密の値は .env に入れてください。
           </p>
           <div role="radiogroup" aria-label="設定ファイルはあるか" className="space-y-1.5">
@@ -885,7 +885,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                 return (
                   <div key={index} className="rounded-xl border border-line bg-inset/60 p-2.5">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <p className="text-[0.78125rem] font-medium text-muted-foreground">{index + 1} つ目のファイル</p>
+                      <p className="text-[12.5px] font-medium text-muted-foreground">{index + 1} つ目のファイル</p>
                       <Button
                         variant="ghost"
                         size="xs"
@@ -898,7 +898,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                     </div>
                     <div className="space-y-2">
                       <div>
-                        <label htmlFor={`wizard-file-path-${index}`} className="mb-1 block text-[0.8125rem] font-medium text-foreground">
+                        <label htmlFor={`wizard-file-path-${index}`} className="mb-1 block text-[13px] font-medium text-foreground">
                           置き場所(アプリの中のパス)
                         </label>
                         <input
@@ -914,12 +914,12 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                               ),
                             })
                           }
-                          className={cn(inputClass, 'font-mono text-[0.8125rem]', error && 'border-danger focus:border-danger')}
+                          className={cn(inputClass, 'font-mono text-[13px]', error && 'border-danger focus:border-danger')}
                         />
                         {error && <FieldError>{error}</FieldError>}
                       </div>
                       <div>
-                        <label htmlFor={`wizard-file-content-${index}`} className="mb-1 block text-[0.8125rem] font-medium text-foreground">
+                        <label htmlFor={`wizard-file-content-${index}`} className="mb-1 block text-[13px] font-medium text-foreground">
                           中身
                         </label>
                         <textarea
@@ -999,14 +999,14 @@ export function GithubWizard({ projectId }: { projectId: string }) {
           {draft.publish === true && (
             <div className="space-y-3 rounded-xl border border-line bg-inset/50 p-3.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex h-5 items-center rounded-md bg-kroute-soft px-1.5 font-mono text-[0.71875rem] font-semibold text-kroute">
+                <span className="inline-flex h-5 items-center rounded-md bg-kroute-soft px-1.5 font-mono text-[11.5px] font-semibold text-kroute">
                   HTTP
                 </span>
-                <span className="text-[0.8125rem] text-muted-foreground">公開できるのは HTTP だけです。</span>
+                <span className="text-[13px] text-muted-foreground">公開できるのは HTTP だけです。</span>
               </div>
 
               <div>
-                <label htmlFor="wizard-port" className="mb-1.5 block text-[0.84375rem] font-medium text-foreground">
+                <label htmlFor="wizard-port" className="mb-1.5 block text-[13.5px] font-medium text-foreground">
                   どのポートで待ち受けていますか?
                 </label>
                 <input
@@ -1017,7 +1017,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                   onChange={(event) => update({ port: event.target.value, portTouched: true })}
                   className={cn(
                     inputClass,
-                    'w-[8.75rem] font-mono text-[0.84375rem] tnum',
+                    'w-[140px] font-mono text-[13.5px] tnum',
                     portError && 'border-danger focus:border-danger',
                   )}
                 />
@@ -1033,10 +1033,10 @@ export function GithubWizard({ projectId }: { projectId: string }) {
               </div>
 
               <div>
-                <p className="mb-1.5 text-[0.84375rem] font-medium text-foreground">公開 URL</p>
+                <p className="mb-1.5 text-[13.5px] font-medium text-foreground">公開 URL</p>
                 <div
                   className={cn(
-                    'flex h-[2.125rem] items-center rounded-lg border bg-surface px-2.5 text-[0.84375rem] focus-within:ring-2 focus-within:ring-accent/15',
+                    'flex h-[34px] items-center rounded-lg border bg-surface px-2.5 text-[13.5px] focus-within:ring-2 focus-within:ring-accent/15',
                     hostError ? 'border-danger' : 'border-line hover:border-line-strong focus-within:border-accent',
                   )}
                 >
@@ -1048,19 +1048,19 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                     aria-invalid={Boolean(hostError) || undefined}
                     spellCheck={false}
                     autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent px-0.5 font-mono text-[0.84375rem] text-foreground outline-none"
+                    className="min-w-0 flex-1 bg-transparent px-0.5 font-mono text-[13.5px] text-foreground outline-none"
                   />
                   <span className="shrink-0 font-mono text-muted-foreground select-none">{suffix}</span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
-                  <p className="text-[0.8125rem] text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     できあがる URL:{' '}
                     <Mono className="text-foreground">{`${scheme}://${hostName || '…'}${suffix}`}</Mono>
                   </p>
                   <button
                     type="button"
                     onClick={() => update({ hostName: `app-${randomSuffix(6)}` })}
-                    className="inline-flex shrink-0 items-center gap-1 text-[0.78125rem] font-medium text-accent hover:underline"
+                    className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-accent hover:underline"
                   >
                     <RefreshCw className="size-3" aria-hidden />
                     別のランダムな名前にする
@@ -1096,7 +1096,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
           {draft.exposeService === true && (
             <div className="grid gap-3 rounded-xl border border-line bg-inset/50 p-3.5 sm:grid-cols-2">
               <div>
-                <p className="mb-1.5 text-[0.84375rem] font-medium text-foreground">通信の種類</p>
+                <p className="mb-1.5 text-[13.5px] font-medium text-foreground">通信の種類</p>
                 <Segmented
                   ariaLabel="通信の種類"
                   value={draft.serviceProtocol}
@@ -1108,7 +1108,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                 />
               </div>
               <div>
-                <label htmlFor="wizard-service-port" className="mb-1.5 block text-[0.84375rem] font-medium text-foreground">
+                <label htmlFor="wizard-service-port" className="mb-1.5 block text-[13.5px] font-medium text-foreground">
                   ポート
                 </label>
                 <input
@@ -1119,7 +1119,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                   onChange={(event) => update({ servicePort: event.target.value })}
                   className={cn(
                     inputClass,
-                    'w-[8.75rem] font-mono text-[0.84375rem] tnum',
+                    'w-[140px] font-mono text-[13.5px] tnum',
                     servicePortError && 'border-danger focus:border-danger',
                   )}
                 />
@@ -1152,7 +1152,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
 
           {draft.persistData === true && (
             <div className="space-y-2.5 rounded-xl border border-line bg-inset/50 p-3.5">
-              <p className="text-[0.84375rem] leading-relaxed text-muted-foreground">
+              <p className="text-[13.5px] leading-relaxed text-muted-foreground">
                 アプリがデータを保存するフォルダパスを入れてください。絶対パス(/ で始まるパス)をおすすめします。
               </p>
               {draft.mounts.map((mount, index) => {
@@ -1161,7 +1161,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                   <div key={index} className="rounded-lg border border-line bg-surface px-2.5 py-2">
                     <div className="flex flex-wrap items-end gap-2">
                       <div>
-                        <label htmlFor={`wizard-mount-size-${index}`} className="mb-1 block text-[0.78125rem] text-muted-foreground">
+                        <label htmlFor={`wizard-mount-size-${index}`} className="mb-1 block text-[12.5px] text-muted-foreground">
                           容量(MB)
                         </label>
                         <input
@@ -1175,12 +1175,12 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                               ),
                             })
                           }
-                          className={cn(inputClass, 'h-8 w-[6.5rem] font-mono text-[0.8125rem] tnum')}
+                          className={cn(inputClass, 'h-8 w-[104px] font-mono text-[13px] tnum')}
                         />
                       </div>
                       <ArrowRight className="mb-2 size-3.5 shrink-0 text-faint" aria-hidden />
-                      <div className="min-w-[10rem] flex-1">
-                        <label htmlFor={`wizard-mount-path-${index}`} className="mb-1 block text-[0.78125rem] text-muted-foreground">
+                      <div className="min-w-[160px] flex-1">
+                        <label htmlFor={`wizard-mount-path-${index}`} className="mb-1 block text-[12.5px] text-muted-foreground">
                           マウントするパス
                         </label>
                         <input
@@ -1195,7 +1195,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                               ),
                             })
                           }
-                          className={cn(inputClass, 'h-8 font-mono text-[0.8125rem]')}
+                          className={cn(inputClass, 'h-8 font-mono text-[13px]')}
                         />
                       </div>
                       {draft.mounts.length >= 2 && (
@@ -1234,7 +1234,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                       ),
                     })
                   }}
-                  className="w-[15rem] [&>select]:h-7 [&>select]:text-[0.8125rem]"
+                  className="w-[240px] [&>select]:h-7 [&>select]:text-[13px]"
                 >
                   <option value="">よく使う容量を入れる…</option>
                   {capacityOptions.map((size) => (
@@ -1247,7 +1247,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
             </div>
           )}
 
-          <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
+          <p className="text-[13px] leading-relaxed text-muted-foreground">
             データベースは、別のワークロードとして、あとからテンプレートで追加します。
           </p>
         </div>
@@ -1259,7 +1259,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
       return (
         <div className="space-y-4">
           <div>
-            <p className="mb-1.5 text-[0.84375rem] font-medium text-foreground">ビルドの後、どうしますか?</p>
+            <p className="mb-1.5 text-[13.5px] font-medium text-foreground">ビルドの後、どうしますか?</p>
             <div role="radiogroup" aria-label="ビルドの後どうするか" className="space-y-1.5">
               <RadioCard
                 checked={draft.runMode === 'workload'}
@@ -1280,12 +1280,12 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                 description="あとで、spec の画面から起動します。"
               />
             </div>
-            <p className="mt-1.5 text-[0.78125rem] text-muted-foreground">どれを選んでも、中で spec(起動の設定)が作られます。</p>
+            <p className="mt-1.5 text-[12.5px] text-muted-foreground">どれを選んでも、中で spec(起動の設定)が作られます。</p>
           </div>
 
           {draft.runMode === 'job' && (
             <div>
-              <label htmlFor="wizard-job-command" className="mb-1.5 block text-[0.84375rem] font-medium text-foreground">
+              <label htmlFor="wizard-job-command" className="mb-1.5 block text-[13.5px] font-medium text-foreground">
                 実行するコマンド
               </label>
               <input
@@ -1294,7 +1294,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                 spellCheck={false}
                 placeholder="python send_digest.py"
                 onChange={(event) => update({ jobCommand: event.target.value })}
-                className={cn(inputClass, 'font-mono text-[0.84375rem]')}
+                className={cn(inputClass, 'font-mono text-[13.5px]')}
               />
             </div>
           )}
@@ -1302,7 +1302,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
           {draft.runMode !== null && (
             <>
               <div>
-                <p className="mb-2 text-[0.84375rem] font-medium text-foreground">1 台の CPU とメモリ</p>
+                <p className="mb-2 text-[13.5px] font-medium text-foreground">1 台の CPU とメモリ</p>
                 <SizePicker
                   value={{ cpu: draft.cpu, memory_mb: draft.memoryMb }}
                   onChange={(size) => update({ cpu: size.cpu, memoryMb: size.memory_mb })}
@@ -1311,7 +1311,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
 
               {draft.runMode === 'workload' && (
                 <div>
-                  <p className="mb-1.5 text-[0.84375rem] font-medium text-foreground">台数</p>
+                  <p className="mb-1.5 text-[13.5px] font-medium text-foreground">台数</p>
                   <ReplicaPicker
                     value={replicas}
                     onChange={(count) => update({ count })}
@@ -1319,7 +1319,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                     max={draft.persistData ? 1 : 5}
                     disabled={Boolean(draft.persistData)}
                   />
-                  <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
                     {draft.persistData
                       ? 'データを残すワークロードは、1 台で動かします。'
                       : '2 台以上にすると、1 台が止まっても開けます。同じものが並んで動くので、台数の分だけ CPU とメモリを使います。'}
@@ -1329,7 +1329,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
 
               <div
                 className={cn(
-                  'rounded-xl border px-3 py-2.5 text-[0.8125rem]',
+                  'rounded-xl border px-3 py-2.5 text-[13px]',
                   overLimit ? 'border-danger-border bg-danger-soft/50' : 'border-line bg-inset',
                 )}
               >
@@ -1406,7 +1406,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
     return (
       <div className="space-y-3">
         <div>
-          <label htmlFor="wizard-name" className="mb-1.5 block text-[0.84375rem] font-medium text-foreground">
+          <label htmlFor="wizard-name" className="mb-1.5 block text-[13.5px] font-medium text-foreground">
             ワークロードの名前
           </label>
           <input
@@ -1419,7 +1419,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
             onChange={(event) => update({ workloadName: event.target.value })}
             className={cn(
               inputClass,
-              'max-w-sm font-mono text-[0.84375rem]',
+              'max-w-sm font-mono text-[13.5px]',
               trimmedName !== '' && nameError && 'border-danger focus:border-danger',
             )}
           />
@@ -1431,12 +1431,12 @@ export function GithubWizard({ projectId }: { projectId: string }) {
         </div>
 
         <div className="relative scroll-thin overflow-x-auto rounded-card border border-line">
-          <table className="w-full min-w-[32.5rem] text-left text-[0.84375rem]">
-            <thead className="bg-inset/70 text-[0.78125rem] text-muted-foreground">
+          <table className="w-full min-w-[520px] text-left text-[13.5px]">
+            <thead className="bg-inset/70 text-[12.5px] text-muted-foreground">
               <tr>
-                <th scope="col" className="w-[6.75rem] px-3 py-2 font-medium">項目</th>
+                <th scope="col" className="w-[108px] px-3 py-2 font-medium">項目</th>
                 <th scope="col" className="px-3 py-2 font-medium">内容</th>
-                <th scope="col" className="w-[4rem] px-3 py-2 font-medium">
+                <th scope="col" className="w-[64px] px-3 py-2 font-medium">
                   <span className="sr-only">直す</span>
                 </th>
               </tr>
@@ -1453,7 +1453,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
                       type="button"
                       onClick={() => goTo(row.step)}
                       aria-label={`${row.label} を直す`}
-                      className="text-[0.8125rem] font-medium text-accent underline-offset-4 hover:underline"
+                      className="text-[13px] font-medium text-accent underline-offset-4 hover:underline"
                     >
                       直す
                     </button>
@@ -1469,7 +1469,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
         </Callout>
 
         {submitError && (
-          <p role="alert" className="rounded-lg border border-danger-border bg-danger-soft/60 px-3 py-2 text-[0.84375rem] font-medium text-danger">
+          <p role="alert" className="rounded-lg border border-danger-border bg-danger-soft/60 px-3 py-2 text-[13.5px] font-medium text-danger">
             {submitError}
           </p>
         )}
@@ -1480,15 +1480,15 @@ export function GithubWizard({ projectId }: { projectId: string }) {
   /* -------------------------- 画面 -------------------------- */
 
   return (
-    <div className="mx-auto max-w-[61.25rem] px-4 py-5 lg:px-6">
-      <h1 className="mb-2 text-[1.25rem] leading-tight font-semibold text-foreground">ワークロードを追加する</h1>
+    <div className="mx-auto max-w-[980px] px-4 py-5 lg:px-6">
+      <h1 className="mb-2 text-[20px] leading-tight font-semibold text-foreground">ワークロードを追加する</h1>
       {rail}
 
       {noticeText && (
         <div
           role="status"
           className={cn(
-            'mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[0.84375rem] leading-relaxed',
+            'mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[13.5px] leading-relaxed',
             returnNotice === 'connected'
               ? 'border-success/25 bg-success-soft/70 text-foreground'
               : 'border-danger-border bg-danger-soft/70 text-foreground',
@@ -1505,11 +1505,11 @@ export function GithubWizard({ projectId }: { projectId: string }) {
 
       <section className="mt-3 rounded-card border border-line bg-surface shadow-card">
         <div className="px-4 pt-4 pb-5 sm:px-6">
-          <p className="text-[0.78125rem] font-medium text-muted-foreground tnum">質問 {questionStep + 1} / 10</p>
-          <h2 className="mt-1 text-[1.125rem] leading-snug font-semibold text-balance">
+          <p className="text-[12.5px] font-medium text-muted-foreground tnum">質問 {questionStep + 1} / 10</p>
+          <h2 className="mt-1 text-[18px] leading-snug font-semibold text-balance">
             {QUESTION_TITLES[questionStep]}
             {QUESTION_TERMS[questionStep].length > 0 && (
-              <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle text-[0.8125rem] font-normal">
+              <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle text-[13px] font-normal">
                 {QUESTION_TERMS[questionStep].map((term) => (
                   <TermLink key={term} term={term} />
                 ))}
@@ -1532,7 +1532,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
           )}
           <div className="flex items-center gap-2">
             {!canNext && (
-              <span className="hidden text-[0.78125rem] text-muted-foreground sm:inline" aria-live="polite">
+              <span className="hidden text-[12.5px] text-muted-foreground sm:inline" aria-live="polite">
                 答えを入れると次へ進めます
               </span>
             )}
@@ -1543,7 +1543,7 @@ export function GithubWizard({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <p className="mt-3 text-[0.78125rem] text-muted-foreground">
+      <p className="mt-3 text-[12.5px] text-muted-foreground">
         入力は自動で下書きに保存されます。閉じても「続きから」で、同じ問いに戻れます。
       </p>
 

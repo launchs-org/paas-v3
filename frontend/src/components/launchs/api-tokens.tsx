@@ -77,7 +77,7 @@ export function ApiTokensCard() {
           </Callout>
         )}
         {tokens.length === 0 ? (
-          <p className="text-[0.84375rem] text-muted-foreground">トークンはありません。`launchs login` を実行すると、ここに増えます。</p>
+          <p className="text-[13.5px] text-muted-foreground">トークンはありません。`launchs login` を実行すると、ここに増えます。</p>
         ) : (
           <TableWrap className="shadow-none">
             <table className="w-full border-collapse">
@@ -97,13 +97,13 @@ export function ApiTokensCard() {
                 {tokens.map((token) => (
                   <tr key={token.id} className="border-t border-line">
                     <Td>
-                      <span className="block text-[0.84375rem]">{token.name}</span>
-                      <span className="block font-mono text-[0.75rem] text-muted-foreground">{token.prefix}…</span>
+                      <span className="block text-[13.5px]">{token.name}</span>
+                      <span className="block font-mono text-[12px] text-muted-foreground">{token.prefix}…</span>
                     </Td>
-                    <Td className="text-[0.8125rem] whitespace-nowrap">{SCOPE_LABEL[token.scope]}</Td>
-                    <Td className="text-[0.8125rem]">{projectNames(token.project_ids)}</Td>
-                    <Td className="text-[0.8125rem] whitespace-nowrap tnum">{expiryText(token)}</Td>
-                    <Td className="text-[0.8125rem] whitespace-nowrap text-muted-foreground tnum">{token.last_used_at ? dateTime(token.last_used_at) : 'まだ使っていません'}</Td>
+                    <Td className="text-[13px] whitespace-nowrap">{SCOPE_LABEL[token.scope]}</Td>
+                    <Td className="text-[13px]">{projectNames(token.project_ids)}</Td>
+                    <Td className="text-[13px] whitespace-nowrap tnum">{expiryText(token)}</Td>
+                    <Td className="text-[13px] whitespace-nowrap text-muted-foreground tnum">{token.last_used_at ? dateTime(token.last_used_at) : 'まだ使っていません'}</Td>
                     <Td className="text-right">
                       <Button variant="danger-outline" size="xs" onClick={() => setRevoking(token)}>
                         失効させる

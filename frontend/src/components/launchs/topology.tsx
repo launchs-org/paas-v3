@@ -1,4 +1,3 @@
-import { uiScale } from '@/lib/ui-scale'
 import {
   Boxes,
   Cable,
@@ -84,11 +83,11 @@ const PANEL_STORE_KEY = 'launchs.panel-width'
 function readPanelWidth() {
   try {
     const value = Number(window.localStorage.getItem(PANEL_STORE_KEY))
-    if (value >= PANEL_MIN * uiScale() && value <= PANEL_MAX * uiScale()) return value
+    if (value >= PANEL_MIN && value <= PANEL_MAX) return value
   } catch {
     /* 保存できない環境では既定の幅を使う */
   }
-  return Math.round(PANEL_DEFAULT * uiScale())
+  return PANEL_DEFAULT
 }
 
 function storePanelWidth(width: number) {
@@ -573,7 +572,7 @@ export function Topology({
   const refresh = useRefresh(projectId)
   const [failure, setFailure] = useState('')
   const [selected, setSelected] = useState<Selection>(null)
-  const [panelW, setPanelW] = useState(() => Math.round(PANEL_DEFAULT * uiScale()))
+  const [panelW, setPanelW] = useState(PANEL_DEFAULT)
   const [view, setView] = useState({ x: 0, y: 0, k: 0.85 })
   const [volumeOpen, setVolumeOpen] = useState(false)
   const [routeOpen, setRouteOpen] = useState(false)
@@ -631,7 +630,7 @@ export function Topology({
     const bottomInset = 52
     const availW = Math.max(140, width - leftInset - rightInset)
     const availH = Math.max(140, height - topInset - bottomInset)
-    const key = Math.max(0.45, Math.min(availW / layout.width, availH / layout.height, 1.05 * uiScale()))
+    const key = Math.max(0.45, Math.min(availW / layout.width, availH / layout.height, 1.05))
     setView({
       k: key,
       x: leftInset + Math.max(0, (availW - layout.width * key) / 2),
@@ -776,9 +775,9 @@ export function Topology({
   function handleResizeMove(event: React.PointerEvent<HTMLDivElement>) {
     const resize = resizeRef.current
     if (!resize) return
-    const frameWidth = frameRef.current?.clientWidth ?? (PANEL_MAX * uiScale()) + 120
-    const maxWidth = Math.min((PANEL_MAX * uiScale()), Math.max((PANEL_MIN * uiScale()), frameWidth - 64))
-    const next = Math.round(Math.min(maxWidth, Math.max((PANEL_MIN * uiScale()), resize.startW + (resize.startX - event.clientX))))
+    const frameWidth = frameRef.current?.clientWidth ?? PANEL_MAX + 120
+    const maxWidth = Math.min(PANEL_MAX, Math.max(PANEL_MIN, frameWidth - 64))
+    const next = Math.round(Math.min(maxWidth, Math.max(PANEL_MIN, resize.startW + (resize.startX - event.clientX))))
     setPanelW(next)
     storePanelWidth(next)
   }
@@ -791,9 +790,9 @@ export function Topology({
   }
 
   function resizeByKeyboard(delta: number) {
-    const frameWidth = frameRef.current?.clientWidth ?? (PANEL_MAX * uiScale()) + 120
-    const maxWidth = Math.min((PANEL_MAX * uiScale()), Math.max((PANEL_MIN * uiScale()), frameWidth - 64))
-    const next = Math.round(Math.min(maxWidth, Math.max((PANEL_MIN * uiScale()), panelW + delta)))
+    const frameWidth = frameRef.current?.clientWidth ?? PANEL_MAX + 120
+    const maxWidth = Math.min(PANEL_MAX, Math.max(PANEL_MIN, frameWidth - 64))
+    const next = Math.round(Math.min(maxWidth, Math.max(PANEL_MIN, panelW + delta)))
     setPanelW(next)
     storePanelWidth(next)
   }
@@ -895,7 +894,7 @@ export function Topology({
             key={`label-${edge.id}`}
             title={edge.label}
             className={cn(
-              'pointer-events-none absolute max-w-[7.25rem] -translate-x-1/2 -translate-y-1/2 truncate rounded-md border bg-background px-1.5 py-px font-mono text-[0.625rem] leading-[1.6] whitespace-nowrap',
+              'pointer-events-none absolute max-w-[116px] -translate-x-1/2 -translate-y-1/2 truncate rounded-md border bg-background px-1.5 py-px font-mono text-[10px] leading-[1.6] whitespace-nowrap',
               lit && selectedKey ? 'text-foreground' : 'text-muted-foreground',
             )}
             style={{
@@ -977,7 +976,7 @@ export function Topology({
             width: layout.jobsArea.w,
           }}
         >
-          <span className="text-[0.71875rem] font-semibold tracking-wide text-muted-foreground">
+          <span className="text-[11.5px] font-semibold tracking-wide text-muted-foreground">
             ジョブ
           </span>
           <span className="h-px flex-1 bg-line-strong" />
@@ -999,18 +998,18 @@ export function Topology({
   )
 
   return (
-    <div className="relative flex h-[calc(100dvh-6.5rem)] min-h-[35rem] md:h-[calc(100dvh-3rem)] flex-col gap-2 p-2 sm:p-3">
+    <div className="relative flex h-[calc(100dvh-104px)] min-h-[560px] md:h-[calc(100dvh-48px)] flex-col gap-2 p-2 sm:p-3">
       {/* 題と追加 */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-1">
-        <h1 className="text-[1.25rem] font-bold tracking-tight text-foreground">構成図</h1>
+        <h1 className="text-[20px] font-bold tracking-tight text-foreground">構成図</h1>
         <Dropdown
           align="end"
-          menuClassName="w-[19rem] p-1.5"
+          menuClassName="w-[304px] p-1.5"
           trigger={
             <button
               type="button"
               aria-haspopup="menu"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[0.78125rem] font-medium text-primary-foreground shadow-card transition-opacity hover:opacity-90"
+              className="inline-flex h-9.5 items-center gap-1.5 rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground shadow-card transition-opacity hover:opacity-90"
             >
               <Plus className="size-4" aria-hidden />
               追加
@@ -1029,8 +1028,8 @@ export function Topology({
                   <Boxes className="size-3.5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.8125rem] font-medium text-foreground">ワークロード</span>
-                  <span className="mt-0.5 block text-[0.71875rem] leading-snug text-muted-foreground">
+                  <span className="block text-[13px] font-medium text-foreground">ワークロード</span>
+                  <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">
                     GitHub、テンプレート、イメージから、アプリを作る
                   </span>
                 </span>
@@ -1045,8 +1044,8 @@ export function Topology({
                   <HardDrive className="size-3.5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.8125rem] font-medium text-foreground">ボリューム</span>
-                  <span className="mt-0.5 block text-[0.71875rem] leading-snug text-muted-foreground">消えないデータの置き場所</span>
+                  <span className="block text-[13px] font-medium text-foreground">ボリューム</span>
+                  <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">消えないデータの置き場所</span>
                 </span>
               </button>
               <button
@@ -1059,8 +1058,8 @@ export function Topology({
                   <RouteIcon className="size-3.5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.8125rem] font-medium text-foreground">公開 URL</span>
-                  <span className="mt-0.5 block text-[0.71875rem] leading-snug text-muted-foreground">
+                  <span className="block text-[13px] font-medium text-foreground">公開 URL</span>
+                  <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">
                     インターネットに公開する入口
                   </span>
                 </span>
@@ -1084,7 +1083,7 @@ export function Topology({
             onPointerCancel={handlePointerUp}
             role="application"
             aria-label="構成図。ドラッグで動かし、ホイールかピンチで拡大縮小できます。"
-            className="dot-grid absolute inset-0 hidden touch-none overflow-hidden rounded-[0.875rem] border border-line bg-background select-none md:block"
+            className="dot-grid absolute inset-0 hidden touch-none overflow-hidden rounded-[14px] border border-line bg-background select-none md:block"
             style={{
               backgroundPosition: `${view.x}px ${view.y}px`,
               cursor: dragRef.current?.moved ? 'grabbing' : 'grab',
@@ -1092,14 +1091,14 @@ export function Topology({
           >
             {phase === 'loading' && (
               <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-4">
-                <LoadingBlock label="読み込んでいます..." className="w-[18.75rem] bg-surface" />
+                <LoadingBlock label="読み込んでいます..." className="w-[300px] bg-surface" />
               </div>
             )}
 
             {phase === 'error' && (
               <div className="pointer-events-auto absolute inset-0 z-10 grid place-items-center px-4">
                 <ErrorBlock
-                  className="w-[22.5rem]"
+                  className="w-[360px]"
                   reason="サーバーから返事がありませんでした。時間をおいて、もう一度お試しください。"
                   onRetry={onRetry}
                 />
@@ -1114,7 +1113,7 @@ export function Topology({
 
             {showGraph && (
               <div
-                className="absolute top-0 left-0 origin-top-left [--spacing:4px]"
+                className="absolute top-0 left-0 origin-top-left"
                 style={{
                   width: layout.width,
                   height: layout.height,
@@ -1135,7 +1134,7 @@ export function Topology({
               >
                 <Minus className="size-3.5" aria-hidden />
               </button>
-              <span className="w-11 text-center text-[0.71875rem] text-muted-foreground tnum" aria-live="polite">
+              <span className="w-11 text-center text-[11.5px] text-muted-foreground tnum" aria-live="polite">
                 {Math.round(view.k * 100)}%
               </span>
               <button
@@ -1153,7 +1152,7 @@ export function Topology({
                   touchedRef.current = false
                   fit()
                 }}
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[0.71875rem] font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
               >
                 <Maximize2 className="size-3.5" aria-hidden />
                 全体を表示
@@ -1161,7 +1160,7 @@ export function Topology({
             </div>
 
             {!panelOpen && (
-              <p className="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 rounded-full border border-line bg-surface/86 px-3 py-1 text-[0.6875rem] text-faint backdrop-blur lg:block">
+              <p className="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 rounded-full border border-line bg-surface/86 px-3 py-1 text-[11px] text-faint backdrop-blur lg:block">
                 ドラッグで動かす ・ ホイールで拡大 ・ カードを押すと中身が見られます
               </p>
             )}
@@ -1186,13 +1185,13 @@ export function Topology({
                 {routes.length > 0 && (
                   <MobileGroup title="公開 URL">
                     {layout.internet && (
-                      <li className="flex items-center gap-2.5 rounded-[0.875rem] border border-dashed border-line-strong bg-surface/70 px-3 py-2.5">
+                      <li className="flex items-center gap-2.5 rounded-[14px] border border-dashed border-line-strong bg-surface/70 px-3 py-2.5">
                         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-kinet-soft text-kinet">
                           <Globe className="size-4" aria-hidden />
                         </span>
                         <span>
-                          <span className="block text-[0.8125rem] font-semibold text-foreground">インターネット</span>
-                          <span className="block text-[0.71875rem] text-muted-foreground">外からのアクセス（入口）</span>
+                          <span className="block text-[13px] font-semibold text-foreground">インターネット</span>
+                          <span className="block text-[11.5px] text-muted-foreground">外からのアクセス（入口）</span>
                         </span>
                       </li>
                     )}
@@ -1201,7 +1200,7 @@ export function Topology({
                       if (!node) return null
                       const label = node.status === 'running' ? '稼働中' : node.status === 'deleting' ? '削除中' : '準備中'
                       return (
-                        <li key={route.name} className="rounded-[0.875rem] border border-line bg-surface shadow-card">
+                        <li key={route.name} className="rounded-[14px] border border-line bg-surface shadow-card">
                           <button
                             type="button"
                             aria-label={`${route.alias || route.host}（公開 URL・${label}）`}
@@ -1212,10 +1211,10 @@ export function Topology({
                               <RouteIcon className="size-4" aria-hidden />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate font-mono text-[0.8125rem] font-semibold text-foreground">
+                              <span className="block truncate font-mono text-[13px] font-semibold text-foreground">
                                 {route.alias ? route.alias.split('.')[0] : route.name}
                               </span>
-                              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.71875rem] text-muted-foreground">
+                              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
                                 <span>パス {route.paths.length} 件</span>
                                 <GraphStatus status={node.status} label={label} />
                               </span>
@@ -1226,7 +1225,7 @@ export function Topology({
                               href={route.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="flex max-w-full items-center gap-1 font-mono text-[0.71875rem] text-accent hover:underline"
+                              className="flex max-w-full items-center gap-1 font-mono text-[11.5px] text-accent hover:underline"
                             >
                               <span className="truncate">{route.host}</span>
                               <ExternalLink className="size-3 shrink-0" aria-hidden />
@@ -1236,7 +1235,7 @@ export function Topology({
                                 href={route.alias_url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="flex max-w-full items-center gap-1 font-mono text-[0.71875rem] text-accent hover:underline"
+                                className="flex max-w-full items-center gap-1 font-mono text-[11.5px] text-accent hover:underline"
                               >
                                 <span className="truncate">{route.alias}</span>
                                 <ExternalLink className="size-3 shrink-0" aria-hidden />
@@ -1244,7 +1243,7 @@ export function Topology({
                             )}
                             <ul className="mt-1.5 space-y-1">
                               {route.paths.map((path) => (
-                                <li key={path.id} className="flex items-center gap-1.5 font-mono text-[0.6875rem] text-muted-foreground">
+                                <li key={path.id} className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                                   <span className="text-foreground">{path.path}</span>
                                   <span aria-hidden>→</span>
                                   <span className="truncate text-kwork">{path.workload_name}</span>
@@ -1261,7 +1260,7 @@ export function Topology({
                 {services.length > 0 && (
                   <MobileGroup title="サービス">
                     {services.map((service) => (
-                      <li key={nodeKey.service(service)} className="rounded-[0.875rem] border border-line bg-surface shadow-card">
+                      <li key={nodeKey.service(service)} className="rounded-[14px] border border-line bg-surface shadow-card">
                         <button
                           type="button"
                           aria-label={`${service.name}（サービス・${protocolLabel(service.protocol)} ${service.port}）`}
@@ -1272,18 +1271,18 @@ export function Topology({
                             <Cable className="size-4" aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-mono text-[0.8125rem] font-semibold text-foreground">
+                            <span className="block truncate font-mono text-[13px] font-semibold text-foreground">
                               {service.name}
                             </span>
-                            <span className="mt-0.5 block truncate font-mono text-[0.6875rem] text-muted-foreground">
+                            <span className="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">
                               {service.address}
                             </span>
-                            <span className="mt-0.5 block text-[0.71875rem] text-muted-foreground tnum">
+                            <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">
                               {protocolLabel(service.protocol)} :{service.port}
                             </span>
                           </span>
                         </button>
-                        <ul className="space-y-0.5 border-t border-line px-3 py-2 text-[0.6875rem]">
+                        <ul className="space-y-0.5 border-t border-line px-3 py-2 text-[11px]">
                           <li className="flex items-center gap-1.5 font-mono text-muted-foreground">
                             <span className="text-ksvc">{service.name}</span>
                             <span aria-hidden>→</span>
@@ -1306,7 +1305,7 @@ export function Topology({
                       volume.mounted_by.filter((mount) => mount.workload_id === workload.id).map((mount) => `${volume.name} → ${mount.path}`),
                     )
                     return (
-                      <li key={workload.id} className="rounded-[0.875rem] border border-line bg-surface shadow-card">
+                      <li key={workload.id} className="rounded-[14px] border border-line bg-surface shadow-card">
                         <button
                           type="button"
                           aria-label={`${workload.name}（${STATUS_LABEL[workload.status]}）`}
@@ -1317,15 +1316,15 @@ export function Topology({
                             <WorkloadIcon workload={workload} />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-mono text-[0.8125rem] font-semibold text-foreground">{workload.name}</span>
-                            <span className="mt-0.5 block text-[0.71875rem] text-muted-foreground tnum">{meta}</span>
+                            <span className="block truncate font-mono text-[13px] font-semibold text-foreground">{workload.name}</span>
+                            <span className="mt-0.5 block text-[11.5px] text-muted-foreground tnum">{meta}</span>
                             <span className="mt-1 flex items-center">
                               <GraphStatus status={workload.status} />
                             </span>
                           </span>
                         </button>
                         {(workload.internal_address || mounts.length > 0) && (
-                          <div className="space-y-1 border-t border-line px-3 py-2 text-[0.6875rem]">
+                          <div className="space-y-1 border-t border-line px-3 py-2 text-[11px]">
                             <p className="truncate font-mono text-faint">{workload.internal_address || shortImage(workload.image)}</p>
                             {mounts.length > 0 && (
                               <ul className="space-y-0.5">
@@ -1344,13 +1343,13 @@ export function Topology({
                     )
                   })}
         {layout.egress && (
-          <li className="flex items-center gap-2.5 rounded-[0.875rem] border border-dashed border-kroute/50 bg-surface/70 px-3 py-2.5">
+          <li className="flex items-center gap-2.5 rounded-[14px] border border-dashed border-kroute/50 bg-surface/70 px-3 py-2.5">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-kroute-soft text-kroute">
               <Globe className="size-4" aria-hidden />
                       </span>
                       <span>
-                        <span className="block text-[0.8125rem] font-semibold text-foreground">インターネット</span>
-                        <span className="block text-[0.71875rem] text-muted-foreground">外へのアクセス（出口）・すべてのワークロードから</span>
+                        <span className="block text-[13px] font-semibold text-foreground">インターネット</span>
+                        <span className="block text-[11.5px] text-muted-foreground">外へのアクセス（出口）・すべてのワークロードから</span>
                       </span>
                     </li>
                   )}
@@ -1363,7 +1362,7 @@ export function Topology({
                       if (!node) return null
                       const label = node.status === 'ready' ? '利用可能' : node.status === 'deleting' ? '削除中' : '準備中'
                       return (
-                        <li key={volume.id} className="rounded-[0.875rem] border border-line bg-surface shadow-card">
+                        <li key={volume.id} className="rounded-[14px] border border-line bg-surface shadow-card">
                           <button
                             type="button"
                             aria-label={`${volume.name}（${volume.size_mb} MB・${volume.shared ? '共有' : '専用'}・${label}）`}
@@ -1374,8 +1373,8 @@ export function Topology({
                               <HardDrive className="size-4" aria-hidden />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate font-mono text-[0.8125rem] font-semibold text-foreground">{volume.name}</span>
-                              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.71875rem] text-muted-foreground tnum">
+                              <span className="block truncate font-mono text-[13px] font-semibold text-foreground">{volume.name}</span>
+                              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground tnum">
                                 <span>
                                   {volume.size_mb.toLocaleString('ja-JP')} MB・{volume.shared ? '共有' : '専用'}
                                 </span>
@@ -1384,7 +1383,7 @@ export function Topology({
                             </span>
                           </button>
                           {volume.mounted_by.length > 0 && (
-                            <ul className="space-y-0.5 border-t border-line px-3 py-2 text-[0.6875rem]">
+                            <ul className="space-y-0.5 border-t border-line px-3 py-2 text-[11px]">
                               {volume.mounted_by.map((mount) => (
                                 <li key={mount.workload_id} className="flex items-center gap-1.5 font-mono text-muted-foreground">
                                   <span className="text-kwork">{mount.workload_name}</span>
@@ -1403,12 +1402,12 @@ export function Topology({
                 {pipelines.length > 0 && (
                   <MobileGroup title="実行中のジョブ(パイプライン)">
                     {pipelines.map((item) => (
-                      <li key={item.run.id} className="rounded-[0.875rem] border border-accent bg-surface shadow-card">
+                      <li key={item.run.id} className="rounded-[14px] border border-accent bg-surface shadow-card">
                         <Link href={runningPipelineHref(projectId, item)} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
                           <Timer className="size-4 shrink-0 text-accent" aria-hidden />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-mono text-[0.8125rem] font-semibold text-foreground">{runningStepName(item)}</span>
-                            <span className="block text-[0.71875rem] text-muted-foreground">{pipelineProgress(item.run)}</span>
+                            <span className="block truncate font-mono text-[13px] font-semibold text-foreground">{runningStepName(item)}</span>
+                            <span className="block text-[11.5px] text-muted-foreground">{pipelineProgress(item.run)}</span>
                           </span>
                           <PipelineStateMark state={item.run.state} />
                         </Link>
@@ -1420,7 +1419,7 @@ export function Topology({
                 {jobs.length > 0 && (
                   <MobileGroup title="ジョブ">
                     {jobs.map((job) => (
-                      <li key={job.id} className="rounded-[0.875rem] border border-line bg-surface shadow-card">
+                      <li key={job.id} className="rounded-[14px] border border-line bg-surface shadow-card">
                         <Link
                           href={`/projects/${projectId}/jobs`}
                           className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left"
@@ -1429,13 +1428,13 @@ export function Topology({
                             <Timer className="size-4" aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-mono text-[0.8125rem] font-semibold text-foreground">
+                            <span className="block truncate font-mono text-[13px] font-semibold text-foreground">
                               {job.name}
                             </span>
-                            <span className="mt-0.5 block text-[0.71875rem] text-muted-foreground">{job.schedule.text}</span>
+                            <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{job.schedule.text}</span>
                             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                               <JobRunMark job={job} />
-                              <span className="truncate font-mono text-[0.6875rem] text-faint">{job.spec_name}</span>
+                              <span className="truncate font-mono text-[11px] text-faint">{job.spec_name}</span>
                             </span>
                           </span>
                         </Link>
@@ -1455,14 +1454,14 @@ export function Topology({
               data-panel
               aria-label={panelLabel}
               style={{ '--panel-w': `${panelW}px` } as React.CSSProperties}
-              className="ls-panel-in fixed inset-0 z-[70] flex flex-col overflow-hidden bg-surface md:absolute md:inset-auto md:top-2 md:right-2 md:bottom-2 md:z-30 md:w-[var(--panel-w)] md:rounded-[0.875rem] md:border md:border-line md:shadow-float"
+              className="ls-panel-in fixed inset-0 z-[70] flex flex-col overflow-hidden bg-surface md:absolute md:inset-auto md:top-2 md:right-2 md:bottom-2 md:z-30 md:w-[var(--panel-w)] md:rounded-[14px] md:border md:border-line md:shadow-float"
             >
               <div
                 role="separator"
                 aria-orientation="vertical"
                 aria-label="パネルの幅を変える"
-                aria-valuemin={(PANEL_MIN * uiScale())}
-                aria-valuemax={(PANEL_MAX * uiScale())}
+                aria-valuemin={PANEL_MIN}
+                aria-valuemax={PANEL_MAX}
                 aria-valuenow={Math.round(panelW)}
                 tabIndex={0}
                 onPointerDown={handleResizeDown}
@@ -1535,7 +1534,7 @@ function WorkloadSheet({ projectId, workloadId, onClose }: { projectId: string; 
   const { detail, error } = useWorkloadDetail(projectId, workloadId)
   if (!detail) {
     return (
-      <p role="status" className="grid flex-1 place-items-center px-4 text-center text-[0.8125rem] text-muted-foreground">
+      <p role="status" className="grid flex-1 place-items-center px-4 text-center text-[13px] text-muted-foreground">
         {error ? errorText(error) : '読み込んでいます...'}
       </p>
     )
@@ -1548,7 +1547,7 @@ function WorkloadSheet({ projectId, workloadId, onClose }: { projectId: string; 
 function MobileGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="mb-1.5 px-1 text-[0.71875rem] font-semibold tracking-wide text-muted-foreground">{title}</h2>
+      <h2 className="mb-1.5 px-1 text-[11.5px] font-semibold tracking-wide text-muted-foreground">{title}</h2>
       <ul className="space-y-2">{children}</ul>
     </section>
   )

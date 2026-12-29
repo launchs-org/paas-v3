@@ -38,7 +38,7 @@ export function LaunchsMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-[0.4375rem] bg-linear-to-br from-kroute via-kwork to-ksvc text-white',
+        'grid size-6 shrink-0 place-items-center rounded-[7px] bg-linear-to-br from-kroute via-kwork to-ksvc text-white',
         className,
       )}
       aria-hidden
@@ -104,7 +104,7 @@ function NavItem({ item, pathname }: { item: NavDef; pathname: string }) {
       href={item.href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative isolate flex shrink-0 flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[0.65625rem] leading-tight font-medium whitespace-nowrap transition-colors md:w-full md:flex-row md:gap-2.5 md:py-1.5 md:text-[0.84375rem] md:leading-6',
+        'relative isolate flex shrink-0 flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[10.5px] leading-tight font-medium whitespace-nowrap transition-colors md:w-full md:flex-row md:gap-2.5 md:py-1.5 md:text-[13.5px] md:leading-6',
         active ? 'text-foreground' : 'text-muted-foreground hover:bg-subtle hover:text-foreground',
       )}
     >
@@ -146,13 +146,13 @@ function ProjectSwitcher({ currentId }: { currentId: string }) {
   const current = projects.find((project) => project.id === currentId)
   return (
     <Dropdown
-      menuClassName="w-[16.5rem]"
+      menuClassName="w-[264px]"
       trigger={
         <button
           type="button"
           aria-haspopup="menu"
           aria-label="プロジェクトを切り替え"
-          className="inline-flex h-7 max-w-[11.5rem] items-center gap-1.5 rounded-lg px-1.5 text-[0.875rem] font-medium text-foreground transition-colors hover:bg-subtle sm:max-w-[16.25rem]"
+          className="inline-flex h-7 max-w-[184px] items-center gap-1.5 rounded-lg px-1.5 text-[14px] font-medium text-foreground transition-colors hover:bg-subtle sm:max-w-[260px]"
         >
           <span className="truncate">{current?.name ?? 'プロジェクト'}</span>
           {current?.status === 'creating' && <StatusGlyph status="preparing" />}
@@ -208,7 +208,7 @@ function UserMenu({ user, onGuide }: { user: User; onGuide: () => void }) {
   return (
     <Dropdown
       align="end"
-      menuClassName="w-[14.5rem]"
+      menuClassName="w-[232px]"
       trigger={
         <button
           type="button"
@@ -216,7 +216,7 @@ function UserMenu({ user, onGuide }: { user: User; onGuide: () => void }) {
           aria-label={`${user.user_name} さんのメニュー`}
           className="inline-flex h-7 items-center gap-1.5 rounded-lg px-1 pr-1.5 transition-colors hover:bg-subtle"
         >
-          <span className="grid size-6 place-items-center rounded-full bg-kwork-soft text-[0.75rem] font-semibold text-kwork">
+          <span className="grid size-6 place-items-center rounded-full bg-kwork-soft text-[12px] font-semibold text-kwork">
             {user.user_name.slice(0, 1)}
           </span>
           <ChevronDown className="size-3.5 text-faint" aria-hidden />
@@ -226,8 +226,8 @@ function UserMenu({ user, onGuide }: { user: User; onGuide: () => void }) {
       {(close) => (
         <>
           <div className="px-2.5 pt-1.5 pb-2">
-            <p className="text-[0.875rem] font-medium text-foreground">{user.user_name}</p>
-            <p className="text-[0.78125rem] text-muted-foreground">{user.role === 'admin' ? '管理者' : '利用者'}</p>
+            <p className="text-[14px] font-medium text-foreground">{user.user_name}</p>
+            <p className="text-[12.5px] text-muted-foreground">{user.role === 'admin' ? '管理者' : '利用者'}</p>
           </div>
           <MenuDivider />
           <Link href="/" onClick={close} className={menuItemClass}>
@@ -304,17 +304,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // ログインを確かめるまで、中身は出さない。
   if (!user) {
     return (
-      <p role="status" className="grid min-h-dvh place-items-center px-6 text-center text-[0.875rem] text-muted-foreground">
+      <p role="status" className="grid min-h-dvh place-items-center px-6 text-center text-[14px] text-muted-foreground">
         {error && !unauthorized ? 'サーバーにつながりません。しばらくしてから、画面を読み直してください。' : '読み込んでいます...'}
       </p>
     )
   }
 
   return (
-    <div className="ls-aurora flex min-h-dvh flex-col md:pl-[13rem]">
+    <div className="ls-aurora flex min-h-dvh flex-col md:pl-[208px]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[0.875rem] focus:shadow-float"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[14px] focus:shadow-float"
       >
         本文へスキップ
       </a>
@@ -322,15 +322,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* 左のサイドバー(狭い画面では下の帯) */}
       <nav
         aria-label={insideProject ? 'プロジェクトの画面' : '全体の画面'}
-        className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex h-14 items-center gap-1 overflow-x-auto border-t border-line bg-background/90 px-2 backdrop-blur-xl md:inset-y-0 md:right-auto md:h-auto md:w-[13rem] md:flex-col md:items-stretch md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto md:border-t-0 md:border-r md:px-3 md:py-3"
+        className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex h-14 items-center gap-1 overflow-x-auto border-t border-line bg-background/90 px-2 backdrop-blur-xl md:inset-y-0 md:right-auto md:h-auto md:w-[208px] md:flex-col md:items-stretch md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto md:border-t-0 md:border-r md:px-3 md:py-3"
       >
-        <Link href="/" title="プロジェクトの一覧へ" className="mb-2 hidden items-center gap-2 px-2 text-[0.9375rem] font-semibold md:flex">
+        <Link href="/" title="プロジェクトの一覧へ" className="mb-2 hidden items-center gap-2 px-2 text-[15px] font-semibold md:flex">
           <LaunchsMark />
           launchs
         </Link>
         {groups.map((group) => (
           <div key={group.label || 'top'} className="contents md:block">
-            {group.label && <p className="hidden px-2.5 pt-3 pb-0.5 text-[0.71875rem] font-semibold text-faint md:block">{group.label}</p>}
+            {group.label && <p className="hidden px-2.5 pt-3 pb-0.5 text-[11.5px] font-semibold text-faint md:block">{group.label}</p>}
             {group.items.map((item) => (
               <NavItem key={item.key} item={item} pathname={pathname} />
             ))}
@@ -341,7 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-background/60 px-3 backdrop-blur-xl lg:px-4">
-        <Link href="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[0.875rem] font-semibold text-foreground md:hidden">
+        <Link href="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold text-foreground md:hidden">
           <LaunchsMark />
           launchs
         </Link>

@@ -71,17 +71,17 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
 
       <div className="ls-aurora flex flex-col">
         <header className="flex h-14 items-center px-4 lg:hidden">
-          <Link href="/" className="inline-flex items-center gap-2 text-[0.875rem] font-semibold">
+          <Link href="/" className="inline-flex items-center gap-2 text-[14px] font-semibold">
             <LaunchsMark />
             launchs
           </Link>
         </header>
 
         <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-12 sm:items-center sm:pt-0">
-          <BlurFade className="w-full max-w-[23.75rem]">
+          <BlurFade className="w-full max-w-[380px]">
             <div className="mb-5">
-              <h1 className="text-[1.625rem] font-bold tracking-tight">{isSignup ? 'アカウントを登録する' : 'おかえりなさい'}</h1>
-              <p className="mt-1 text-[0.875rem] text-muted-foreground">
+              <h1 className="text-[26px] font-bold tracking-tight">{isSignup ? 'アカウントを登録する' : 'おかえりなさい'}</h1>
+              <p className="mt-1 text-[14px] text-muted-foreground">
                 {isSignup ? '招待コードをお持ちの方が登録できます。' : 'ユーザー名とパスワードでログインします。'}
               </p>
             </div>
@@ -135,7 +135,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
                     value={invite}
                     spellCheck={false}
                     onChange={(event) => setInvite(event.target.value)}
-                    className={cn(inputClass, 'font-mono text-[0.84375rem]', touched && inviteError && 'border-danger')}
+                    className={cn(inputClass, 'font-mono text-[13.5px]', touched && inviteError && 'border-danger')}
                   />
                 </Field>
               )}
@@ -154,7 +154,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
             <BorderBeam size={90} duration={8} colorFrom="var(--kind-route)" colorTo="var(--kind-service)" />
           </div>
 
-            <p className="mt-5 text-center text-[0.84375rem] text-muted-foreground">
+            <p className="mt-5 text-center text-[13.5px] text-muted-foreground">
               {isSignup ? '登録済みの方は' : '招待コードをお持ちの方は'}{' '}
               <Link href={isSignup ? '/login' : '/signup'} className="font-medium text-accent underline-offset-4 hover:underline">
                 {isSignup ? 'ログイン' : '登録'}

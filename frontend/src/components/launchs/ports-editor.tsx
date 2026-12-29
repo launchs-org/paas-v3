@@ -38,14 +38,14 @@ export function PortsEditor({ ports, onChange }: { ports: PortInput[]; onChange:
             value={item.name}
             spellCheck={false}
             onChange={(event) => change(index, { name: event.target.value.toLowerCase() })}
-            className={cn(inputClass, 'min-w-0 flex-1 font-mono text-[0.84375rem]')}
+            className={cn(inputClass, 'min-w-0 flex-1 font-mono text-[13.5px]')}
           />
           <input
             aria-label={`サービス ${index + 1} のポート`}
             value={item.port || ''}
             inputMode="numeric"
             onChange={(event) => change(index, { port: Number(event.target.value.replace(/\D/g, '')) })}
-            className={cn(inputClass, 'w-24 font-mono text-[0.84375rem]')}
+            className={cn(inputClass, 'w-24 font-mono text-[13.5px]')}
           />
           <Select aria-label={`サービス ${index + 1} の種類`} value={item.protocol} onChange={(event) => change(index, { protocol: event.target.value as PortInput['protocol'] })}>
             <option value="http">http</option>

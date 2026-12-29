@@ -30,7 +30,7 @@ function Difference({ before, after }: { before: SpecVersion; after: SpecVersion
   const added = next.filter((line) => !old.includes(line))
   if (removed.length + added.length === 0) return <p className="text-muted-foreground">環境変数か設定ファイルの値が変わっています。</p>
   return (
-    <ul className="space-y-0.5 font-mono text-[0.75rem] break-all">
+    <ul className="space-y-0.5 font-mono text-[12px] break-all">
       {removed.map((line) => (
         <li key={`-${line}`} className="text-danger">- {line}</li>
       ))}
@@ -50,7 +50,7 @@ export function WorkloadSpecCard({ projectId, workloadId, onChanged }: { project
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
 
-  if (error) return <p className="text-[0.84375rem] text-muted-foreground">spec を使っていません。</p>
+  if (error) return <p className="text-[13.5px] text-muted-foreground">spec を使っていません。</p>
   if (!state) return <LoadingBlock />
 
   const behind = state.latest_version > state.applied_version
@@ -82,7 +82,7 @@ export function WorkloadSpecCard({ projectId, workloadId, onChanged }: { project
     run(() => api.post(`/projects/${projectId}/specs/${state.spec_id}/apply`, { workload_id: workloadId, version: reset ? state.applied_version : 0, reset }))
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-line bg-surface px-3 py-3 text-[0.84375rem]">
+    <div className="space-y-2.5 rounded-xl border border-line bg-surface px-3 py-3 text-[13.5px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p>
           <Link href={`/projects/${projectId}/specs`} className="font-mono text-accent underline-offset-4 hover:underline">
@@ -91,7 +91,7 @@ export function WorkloadSpecCard({ projectId, workloadId, onChanged }: { project
           <span className="font-semibold tnum">v{state.applied_version}</span>
           <span className="ml-1.5 text-muted-foreground tnum">(最新 v{state.latest_version})</span>
         </p>
-        <label className="flex items-center gap-2 text-[0.78125rem]">
+        <label className="flex items-center gap-2 text-[12.5px]">
           自動更新
           <Toggle
             checked={state.auto_update}
@@ -126,7 +126,7 @@ export function WorkloadSpecCard({ projectId, workloadId, onChanged }: { project
               spec の値に戻す
             </Button>
           </div>
-          <p className="mt-1 font-mono text-[0.75rem] break-all">{overridden.join('、')}</p>
+          <p className="mt-1 font-mono text-[12px] break-all">{overridden.join('、')}</p>
         </div>
       )}
 
@@ -184,8 +184,8 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={`${spec.name} の変更の履歴`} description="spec を変えるたびに版が増えます。前の版は消えずに残るので、いつでも戻せます。新しい順です。" width="lg">
-      {failure && <p className="mb-2 text-[0.84375rem] text-danger">{failure}</p>}
-      {started > 0 && <p className="mb-2 text-[0.84375rem]">v{started} をもう一度ビルドしています。この操作には時間がかかります。進み具合はパイプラインの画面で見られます。</p>}
+      {failure && <p className="mb-2 text-[13.5px] text-danger">{failure}</p>}
+      {started > 0 && <p className="mb-2 text-[13.5px]">v{started} をもう一度ビルドしています。この操作には時間がかかります。進み具合はパイプラインの画面で見られます。</p>}
       {!data ? (
         <LoadingBlock />
       ) : (
@@ -193,7 +193,7 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
           {data.items.map((version) => (
             <li key={version.version} className="rounded-xl border border-line px-3 py-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[0.84375rem]">
+                <p className="text-[13.5px]">
                   <span className="font-mono font-semibold tnum">v{version.version}</span>
                   <span className="ml-2 text-muted-foreground">
                     {version.source === 'build' ? `ビルド${version.commit ? ` ${version.commit.slice(0, 7)}` : ''}` : '手動'}
@@ -207,7 +207,7 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
                       もう一度ビルド
                     </Button>
                   ) : (
-                    <span className="text-[0.78125rem] text-muted-foreground">もう一度ビルドできません</span>
+                    <span className="text-[12.5px] text-muted-foreground">もう一度ビルドできません</span>
                   )
                 ) : version.version !== spec.version && (
                   <Button size="xs" variant="outline" disabled={busy} onClick={() => void restore(version.version)}>
@@ -216,10 +216,10 @@ export function SpecVersionsDialog({ projectId, spec, onClose, onRestored }: { p
                 )}
               </div>
               <span title={version.image}>
-                <Mono className="mt-1 block text-[0.78125rem] break-all text-muted-foreground">{shortImage(version.image)}</Mono>
+                <Mono className="mt-1 block text-[12.5px] break-all text-muted-foreground">{shortImage(version.image)}</Mono>
               </span>
-              {version.image_deleted && <p className="mt-1 text-[0.78125rem] text-warning">イメージは容量のために削除されています。</p>}
-              <p className="mt-1 text-[0.78125rem] text-muted-foreground">
+              {version.image_deleted && <p className="mt-1 text-[12.5px] text-warning">イメージは容量のために削除されています。</p>}
+              <p className="mt-1 text-[12.5px] text-muted-foreground">
                 {version.size_bytes > 0 && `大きさ ${Math.round(version.size_bytes / 1048576)} MB、`}ポート {version.ports.map((port) => `${port.name} ${port.port}`).join('、') || 'なし'}、環境変数 {version.env_names.length} 件、設定ファイル {version.file_paths.length} 件
               </p>
             </li>

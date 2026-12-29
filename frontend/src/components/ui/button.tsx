@@ -25,13 +25,13 @@ const VARIANTS: Record<ButtonVariant, string> = {
 }
 
 const SIZES: Record<ButtonSize, string> = {
-  xs: 'h-6 gap-1 rounded-md px-2 text-xs',
-  sm: 'h-7 gap-1.5 rounded-lg px-2.5 text-[0.84375rem]',
-  md: 'h-8 gap-1.5 rounded-lg px-3 text-[0.875rem]',
-  lg: 'h-9 gap-2 rounded-lg px-3.5 text-sm',
-  icon: 'size-8 rounded-lg',
-  'icon-sm': 'size-7 rounded-lg',
-  'icon-xs': 'size-6 rounded-md',
+  xs: 'h-7 gap-1 rounded-md px-2.5 text-[13px]',
+  sm: 'h-8.5 gap-1.5 rounded-lg px-3 text-[14px]',
+  md: 'h-9.5 gap-1.5 rounded-lg px-4 text-[14.5px]',
+  lg: 'h-10 gap-2 rounded-lg px-4 text-[15px]',
+  icon: 'size-9.5 rounded-lg',
+  'icon-sm': 'size-8.5 rounded-lg',
+  'icon-xs': 'size-7 rounded-md',
 }
 
 export function buttonClass(variant: ButtonVariant = 'outline', size: ButtonSize = 'md', className?: string) {

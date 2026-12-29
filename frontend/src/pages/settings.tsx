@@ -24,7 +24,7 @@ export default function ProjectSettingsPage() {
 
   if (!project) {
     return (
-      <p role="status" className="py-16 text-center text-[0.875rem] text-muted-foreground">
+      <p role="status" className="py-16 text-center text-[14px] text-muted-foreground">
         {loadError ? errorText(loadError) : '読み込んでいます...'}
       </p>
     )
@@ -61,7 +61,7 @@ export default function ProjectSettingsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[68.75rem] px-4 py-6 lg:px-6">
+    <div className="mx-auto w-full max-w-[1100px] px-4 py-6 lg:px-6">
       <PageHeader title="設定" description="このプロジェクトの名前や、削除についての設定です。" />
 
       <div className="space-y-4">
@@ -89,7 +89,7 @@ export default function ProjectSettingsPage() {
                     setSaved(false)
                   }}
                   aria-invalid={Boolean(touched && error) || undefined}
-                  className={cn(inputClass, 'min-w-[13.75rem] flex-1')}
+                  className={cn(inputClass, 'min-w-[220px] flex-1')}
                 />
                 <Button type="submit" variant="primary" size="md" disabled={trimmed === savedName}>
                   名前を変える
@@ -97,7 +97,7 @@ export default function ProjectSettingsPage() {
               </div>
             </Field>
             {saved && (
-              <p className="mt-2 flex items-center gap-1.5 text-[0.84375rem] text-success" role="status">
+              <p className="mt-2 flex items-center gap-1.5 text-[13.5px] text-success" role="status">
                 名前を変更しました。（{savedName}）
               </p>
             )}
@@ -121,7 +121,7 @@ export default function ProjectSettingsPage() {
               {deleting ? '削除しています' : 'プロジェクトを削除する'}
             </Button>
             {deleting && (
-              <span className="text-[0.84375rem] text-muted-foreground">削除が完了すると、プロジェクトの一覧へ戻ります。</span>
+              <span className="text-[13.5px] text-muted-foreground">削除が完了すると、プロジェクトの一覧へ戻ります。</span>
             )}
           </div>
         </Card>

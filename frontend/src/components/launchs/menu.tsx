@@ -48,7 +48,7 @@ export function Dropdown({
         <div
           role="menu"
           className={cn(
-            'absolute top-full z-50 mt-1.5 w-max min-w-[12.5rem] rounded-xl border border-line bg-surface p-1 shadow-float ls-rise',
+            'absolute top-full z-50 mt-1.5 w-max min-w-[200px] rounded-xl border border-line bg-surface p-1 shadow-float ls-rise',
             align === 'end' ? 'right-0' : 'left-0',
             menuClassName,
           )}
@@ -61,7 +61,7 @@ export function Dropdown({
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
-  return <div className="px-2.5 pt-1.5 pb-1 text-[0.78125rem] font-medium text-faint">{children}</div>
+  return <div className="px-2.5 pt-1.5 pb-1 text-[12.5px] font-medium text-faint">{children}</div>
 }
 
 export function MenuDivider() {
@@ -69,7 +69,7 @@ export function MenuDivider() {
 }
 
 export const menuItemClass =
-  'flex w-full items-center gap-2 rounded-lg px-2.5 py-[0.4375rem] text-left text-[0.875rem] text-foreground transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45'
+  'flex w-full items-center gap-2 rounded-lg px-2.5 py-[7px] text-left text-[14px] text-foreground transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45'
 
 export function MenuItem({
   children,

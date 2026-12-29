@@ -5,7 +5,7 @@ import { buttonClass } from '@/components/ui/button'
 import { Link } from '@/lib/router'
 import { cn } from '@/lib/utils'
 
-const CARD = 'flex w-[14.375rem] items-start gap-2.5 rounded-[0.875rem] border bg-surface px-3 py-3 text-left shadow-card'
+const CARD = 'flex w-[230px] items-start gap-2.5 rounded-[14px] border bg-surface px-3 py-3 text-left shadow-card'
 
 /** 図の中のカード 1 枚 */
 function Node({ icon, tone, title, detail, className }: { icon: React.ReactNode; tone: string; title: string; detail: string; className?: string }) {
@@ -13,8 +13,8 @@ function Node({ icon, tone, title, detail, className }: { icon: React.ReactNode;
     <div className={cn(CARD, 'border-line', className)}>
       <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', tone)}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.8125rem] font-semibold text-foreground">{title}</span>
-        <span className="mt-0.5 block truncate font-mono text-[0.71875rem] text-muted-foreground" title={detail}>
+        <span className="block text-[13px] font-semibold text-foreground">{title}</span>
+        <span className="mt-0.5 block truncate font-mono text-[11.5px] text-muted-foreground" title={detail}>
           {detail}
         </span>
       </span>
@@ -51,7 +51,7 @@ export function NotFound() {
   const path = window.location.pathname
   return (
     <div
-      className="grid min-h-[calc(100dvh-3rem)] place-items-center px-4 py-10 text-center"
+      className="grid min-h-[calc(100dvh-48px)] place-items-center px-4 py-10 text-center"
       style={{ backgroundImage: 'radial-gradient(var(--border-strong) 1px, transparent 1px)', backgroundSize: '20px 20px' }}
     >
       <div className="flex flex-col items-center">
@@ -68,8 +68,8 @@ export function NotFound() {
             className="border-dashed border-danger"
           />
         </div>
-        <h1 className="mt-10 text-[1.375rem] font-semibold text-foreground">ページが見つかりません</h1>
-        <p className="mt-2 max-w-[34em] text-[0.875rem] leading-relaxed text-muted-foreground">
+        <h1 className="mt-10 text-[22px] font-semibold text-foreground">ページが見つかりません</h1>
+        <p className="mt-2 max-w-[34em] text-[14px] leading-relaxed text-muted-foreground">
           アドレスが間違っているか、ページが削除された可能性があります。
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2.5">

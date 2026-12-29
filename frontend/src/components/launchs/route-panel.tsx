@@ -20,7 +20,7 @@ function RouteStatus({ status }: { status: 'running' | 'preparing' | 'deleting' 
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[0.75rem] leading-none font-medium whitespace-nowrap',
+        'inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[12px] leading-none font-medium whitespace-nowrap',
         status === 'running' ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent',
       )}
     >
@@ -234,12 +234,12 @@ export function RoutePanel({
     <>
       <header className="border-b border-line px-5 pt-4">
         <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[0.625rem] bg-kroute-soft text-kroute">
+        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px] bg-kroute-soft text-kroute">
           <Globe className="size-4.5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="truncate font-mono text-[0.875rem] font-semibold">{route.alias || route.host}</h2>
+            <h2 className="truncate font-mono text-[14px] font-semibold">{route.alias || route.host}</h2>
             <RouteStatus status={routeStatus} />
           </div>
         </div>
@@ -282,16 +282,16 @@ export function RoutePanel({
                   href={route.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="min-w-0 flex-1 truncate font-mono text-[0.84375rem] text-accent hover:underline"
+                  className="min-w-0 flex-1 truncate font-mono text-[13.5px] text-accent hover:underline"
                 >
                   {route.url}
                 </a>
-                <span className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[0.71875rem] font-medium text-muted-foreground">
+                <span className="shrink-0 rounded-md bg-subtle px-1.5 py-px text-[11.5px] font-medium text-muted-foreground">
                   自動で割り当て
                 </span>
                 <CopyButton value={route.url} />
               </div>
-              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">この URL は変えられません。</p>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">この URL は変えられません。</p>
             </div>
             {route.alias && route.alias_url && (
               <div className="border-t border-line pt-2">
@@ -300,17 +300,17 @@ export function RoutePanel({
                     href={route.alias_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="min-w-0 flex-1 truncate font-mono text-[0.84375rem] text-accent hover:underline"
+                    className="min-w-0 flex-1 truncate font-mono text-[13.5px] text-accent hover:underline"
                   >
                     {route.alias_url}
                   </a>
-                  <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-px font-mono text-[0.71875rem] font-medium text-accent">
+                  <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-px font-mono text-[11.5px] font-medium text-accent">
                     -run
                   </span>
                   <CopyButton value={route.alias_url} />
                 </div>
                 <div className="mt-0.5 flex items-center justify-between gap-2">
-                  <p className="text-[0.75rem] text-muted-foreground">追加で設定した URL です。</p>
+                  <p className="text-[12px] text-muted-foreground">追加で設定した URL です。</p>
                   <Button variant="ghost" size="xs" className="text-muted-foreground hover:text-danger" onClick={() => void run(() => actions.removeAlias(route.name))}>
                     外す
                   </Button>
@@ -319,7 +319,7 @@ export function RoutePanel({
             )}
             {!route.alias && <AliasForm onSet={(alias) => void run(() => actions.setAlias(route.name, alias))} />}
             {failure && (
-              <p role="alert" className="text-[0.78125rem] text-danger">
+              <p role="alert" className="text-[12.5px] text-danger">
                 {failure}
               </p>
             )}
@@ -338,7 +338,7 @@ export function RoutePanel({
               >
                 絞り込み
               </Button>
-              <label className="flex cursor-pointer items-center gap-1.5 text-[0.78125rem] text-muted-foreground">
+              <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted-foreground">
                 <Toggle checked={autoRefresh} onChange={setAutoRefresh} label="5 秒ごとに自動で更新する" />
                 自動更新 5 秒
               </label>
@@ -354,7 +354,7 @@ export function RoutePanel({
           </div>
 
           {filterOpen && (
-            <div className="grid gap-2.5 border-b border-line bg-inset/60 px-3.5 py-2.5 sm:grid-cols-[auto_minmax(0,12.5rem)_minmax(0,1fr)] sm:items-center">
+            <div className="grid gap-2.5 border-b border-line bg-inset/60 px-3.5 py-2.5 sm:grid-cols-[auto_minmax(0,200px)_minmax(0,1fr)] sm:items-center">
               <Segmented
                 ariaLabel="期間"
                 size="xs"
@@ -372,7 +372,7 @@ export function RoutePanel({
                   setResult(event.target.value as Result)
                   setLimit(100)
                 }}
-                className="[&>select]:h-7 [&>select]:text-[0.8125rem]"
+                className="[&>select]:h-7 [&>select]:text-[13px]"
               >
                 {RESULTS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -389,19 +389,19 @@ export function RoutePanel({
                 }}
                 placeholder="パスの始まり(例: /api)"
                 aria-label="パスの始まりで絞り込む"
-                className={cn(inputClass, 'h-7 text-[0.8125rem]')}
+                className={cn(inputClass, 'h-7 text-[13px]')}
               />
             </div>
           )}
 
           {failure && (
-            <p role="alert" className="pb-2 text-[0.78125rem] text-danger">
+            <p role="alert" className="pb-2 text-[12.5px] text-danger">
               {failure}
             </p>
           )}
 
           {visible.length === 0 ? (
-            <p className="px-3.5 py-8 text-center text-[0.84375rem] leading-relaxed text-muted-foreground text-pretty">
+            <p className="px-3.5 py-8 text-center text-[13.5px] leading-relaxed text-muted-foreground text-pretty">
               {logs.error
                 ? errorText(logs.error)
                 : !logs.data
@@ -416,9 +416,9 @@ export function RoutePanel({
               {visible.map((entry, index) => {
                 const word = statusWord(entry.status)
                 return (
-                  <li key={`${entry.time}-${entry.path}-${index}`} className="px-1.5 py-2 text-[0.78125rem]">
+                  <li key={`${entry.time}-${entry.path}-${index}`} className="px-1.5 py-2 text-[12.5px]">
                     <div className="flex items-start gap-2">
-                      <span className="mt-px inline-block w-[3.5rem] shrink-0 rounded border border-line bg-subtle py-px text-center font-mono text-[0.6875rem] font-medium text-foreground">
+                      <span className="mt-px inline-block w-[56px] shrink-0 rounded border border-line bg-subtle py-px text-center font-mono text-[11px] font-medium text-foreground">
                         {entry.method}
                       </span>
                       <span className="min-w-0 flex-1 font-mono break-all text-foreground">{entry.path}</span>
@@ -427,10 +427,10 @@ export function RoutePanel({
                           <span className={cn('inline-block size-1.5 shrink-0 rounded-full', word.dot)} aria-hidden />
                           {word.label}
                         </span>
-                        <span className="ml-1 font-mono text-[0.6875rem] text-faint tnum">{entry.status}</span>
+                        <span className="ml-1 font-mono text-[11px] text-faint tnum">{entry.status}</span>
                       </span>
                     </div>
-                    <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 pl-[4rem] text-[0.75rem] text-muted-foreground">
+                    <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 pl-[64px] text-[12px] text-muted-foreground">
                       {(
                         [
                           ['日時', dateTime(entry.time)],
@@ -452,7 +452,7 @@ export function RoutePanel({
             </ul>
           )}
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line px-3.5 py-2 text-[0.78125rem] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line px-3.5 py-2 text-[12.5px] text-muted-foreground">
             <span className="tnum">{visible.length} 件</span>
             {logs.data?.has_more && limit < 1000 && (
               <Button variant="outline" size="xs" onClick={() => setLimit((value) => Math.min(1000, value + 100))}>
@@ -499,7 +499,7 @@ export function RoutePanel({
               />
             )}
             {rules.length === 0 ? (
-              <p className="py-3 text-center text-[0.84375rem] text-muted-foreground">ルールがありません。</p>
+              <p className="py-3 text-center text-[13.5px] text-muted-foreground">ルールがありません。</p>
             ) : (
               <ul className="space-y-1.5">
                 {rules.map((rule) => {
@@ -524,7 +524,7 @@ export function RoutePanel({
                           aria-label="パス"
                           placeholder="/docs"
                           spellCheck={false}
-                          className={cn(inputClass, 'h-8 w-[8.25rem] font-mono text-[0.8125rem]')}
+                          className={cn(inputClass, 'h-8 w-[132px] font-mono text-[13px]')}
                         />
                         <ArrowRight className="size-3.5 shrink-0 text-faint" aria-hidden />
                         <Select
@@ -533,7 +533,7 @@ export function RoutePanel({
                           onChange={(event) =>
                             setRules((current) => current.map((item) => (item.id === rule.id ? { ...item, target: event.target.value } : item)))
                           }
-                          className="min-w-0 flex-1 [&>select]:h-8 [&>select]:text-[0.8125rem]"
+                          className="min-w-0 flex-1 [&>select]:h-8 [&>select]:text-[13px]"
                         >
                           {targets.map((target) => (
                             <option key={target.value} value={target.value}>
@@ -551,12 +551,12 @@ export function RoutePanel({
                         </button>
                       </div>
                       {error && (
-                        <p role="alert" className="mt-1.5 text-[0.78125rem] text-danger">
+                        <p role="alert" className="mt-1.5 text-[12.5px] text-danger">
                           {error}
                         </p>
                       )}
                       {!error && !changed && (
-                        <p className="mt-1.5 text-[0.75rem] text-muted-foreground">
+                        <p className="mt-1.5 text-[12px] text-muted-foreground">
                           <Mono>{targetLabel(workloads, rule.target)}</Mono> へ届けます
                         </p>
                       )}
@@ -565,7 +565,7 @@ export function RoutePanel({
                 })}
               </ul>
             )}
-            <p className="text-[0.78125rem] leading-relaxed text-muted-foreground">
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
               パスごとに、届け先を決めます(HTTP のみ)。
             </p>
           </div>
@@ -612,9 +612,9 @@ function AliasForm({ onSet }: { onSet: (alias: string) => void }) {
         aria-label="足す URL の名前"
         placeholder="好きな名前"
         spellCheck={false}
-        className={cn(inputClass, 'h-8 w-[8.75rem] font-mono text-[0.8125rem]')}
+        className={cn(inputClass, 'h-8 w-[140px] font-mono text-[13px]')}
       />
-      <span className="min-w-0 truncate font-mono text-[0.78125rem] text-muted-foreground">{suffix}</span>
+      <span className="min-w-0 truncate font-mono text-[12.5px] text-muted-foreground">{suffix}</span>
       <Button type="submit" variant="outline" size="xs" disabled={!ALIAS_PATTERN.test(value)}>
         URL を足す
       </Button>
