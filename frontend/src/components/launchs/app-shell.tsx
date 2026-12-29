@@ -1,16 +1,21 @@
 import {
+  Boxes,
+  Cable,
   Check,
   ChevronDown,
   CircleUserRound,
   FolderGit2,
+  HardDrive,
   KeyRound,
   Layers,
   LogOut,
   Moon,
+  Route as RouteIcon,
   ScrollText,
   Settings,
   ShieldCheck,
   Sun,
+  Timer,
   Waypoints,
   Workflow,
 } from 'lucide-react'
@@ -44,7 +49,7 @@ export function LaunchsMark({ className }: { className?: string }) {
   )
 }
 
-interface NavDef {
+interface TabDef {
   key: string
   label: string
   icon: React.ComponentType<{ className?: string }>
@@ -52,57 +57,86 @@ interface NavDef {
   match: (pathname: string) => boolean
 }
 
-// 構成図が中心。ワークロード、ルート、サービス、ボリューム、ジョブは、構成図の「一覧」から開く
-// (それぞれの一覧の画面にいるときも、構成図を選んでいる扱いにする)。
-function projectNav(projectId: string): NavDef[] {
-  const base = `/projects/${projectId}`
-  const under = (name: string) => (pathname: string) => pathname.startsWith(`${base}/${name}`)
-  const mapPages = ['workloads', 'routes', 'services', 'volumes', 'jobs', 'add'].map(under)
+function projectTabs(projectId: string): TabDef[] {
   return [
-    { key: 'topology', label: '構成図', icon: Waypoints, href: base, match: (pathname) => pathname === base || mapPages.some((match) => match(pathname)) },
-    { key: 'pipelines', label: 'パイプライン', icon: Workflow, href: `${base}/pipelines`, match: under('pipelines') },
-    { key: 'specs', label: 'spec', icon: Layers, href: `${base}/specs`, match: under('specs') },
-    { key: 'logs', label: 'ログ', icon: ScrollText, href: `${base}/logs`, match: under('logs') },
-    { key: 'settings', label: '設定', icon: Settings, href: `${base}/settings`, match: under('settings') },
-  ]
-}
-
-const globalNav: NavDef[] = [
-  { key: 'projects', label: 'プロジェクト', icon: FolderGit2, href: '/', match: (pathname) => pathname === '/' },
-  { key: 'account', label: 'アカウント', icon: CircleUserRound, href: '/account', match: (pathname) => pathname.startsWith('/account') },
-  { key: 'admin', label: '管理', icon: ShieldCheck, href: '/admin', match: (pathname) => pathname.startsWith('/admin') },
+  {
+    key: 'topology',
+    label: '構成図',
+    icon: Waypoints,
+    href: `/projects/${projectId}`,
+    match: (item) => item === `/projects/${projectId}`,
+  },
+  {
+    key: 'workloads',
+    label: 'ワークロード',
+    icon: Boxes,
+    href: `/projects/${projectId}/workloads`,
+    match: (item) => item.startsWith(`/projects/${projectId}/workloads`) || /^\/projects\/[^/]+\/add/.test(item),
+  },
+  {
+    key: 'specs',
+    label: 'spec',
+    icon: Layers,
+    href: `/projects/${projectId}/specs`,
+    match: (item) => item.startsWith(`/projects/${projectId}/specs`),
+  },
+  {
+    key: 'volumes',
+    label: 'ボリューム',
+    icon: HardDrive,
+    href: `/projects/${projectId}/volumes`,
+    match: (item) => item.startsWith(`/projects/${projectId}/volumes`),
+  },
+  {
+    key: 'services',
+    label: 'サービス',
+    icon: Cable,
+    href: `/projects/${projectId}/services`,
+    match: (item) => item.startsWith(`/projects/${projectId}/services`),
+  },
+  {
+    key: 'routes',
+    label: 'ルート',
+    icon: RouteIcon,
+    href: `/projects/${projectId}/routes`,
+    match: (item) => item.startsWith(`/projects/${projectId}/routes`),
+  },
+  {
+    key: 'jobs',
+    label: 'ジョブ',
+    icon: Timer,
+    href: `/projects/${projectId}/jobs`,
+    match: (item) => item.startsWith(`/projects/${projectId}/jobs`),
+  },
+  {
+    key: 'pipelines',
+    label: 'パイプライン',
+    icon: Workflow,
+    href: `/projects/${projectId}/pipelines`,
+    match: (item) => item.startsWith(`/projects/${projectId}/pipelines`),
+  },
+  {
+    key: 'logs',
+    label: 'ログ',
+    icon: ScrollText,
+    href: `/projects/${projectId}/logs`,
+    match: (item) => item.startsWith(`/projects/${projectId}/logs`),
+  },
+  {
+    key: 'settings',
+    label: '設定',
+    icon: Settings,
+    href: `/projects/${projectId}/settings`,
+    match: (item) => item.startsWith(`/projects/${projectId}/settings`),
+  },
 ]
-
-// どの画面からでも開けるように、常にレールの下に出す。
-const tokensNav: NavDef = { key: 'tokens', label: 'トークン', icon: KeyRound, href: '/tokens', match: (pathname) => pathname.startsWith('/tokens') }
-
-/** レールの 1 項目。広い画面では縦、狭い画面では下の帯に並ぶ */
-function NavItem({ item, pathname }: { item: NavDef; pathname: string }) {
-  const active = item.match(pathname)
-  const Icon = item.icon
-  return (
-    <Link
-      href={item.href}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'relative isolate flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-0.5 py-2 text-[10px] leading-tight font-medium tracking-normal transition-colors md:w-full md:flex-none',
-        active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-      )}
-    >
-      <Icon className={cn('size-[18px]', active ? 'text-accent' : 'text-faint')} />
-      <span className="max-w-full truncate">{item.label}</span>
-      {/* 選んでいる印は、次の項目へ滑って移る */}
-      {active && (
-        <motion.span
-          layoutId="nav-pill"
-          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-          className="absolute inset-0 -z-10 rounded-xl border border-line bg-surface shadow-raise"
-          aria-hidden
-        />
-      )}
-    </Link>
-  )
 }
+
+const globalTabs: TabDef[] = [
+  { key: 'projects', label: 'プロジェクト', icon: FolderGit2, href: '/', match: (item) => item === '/' },
+  { key: 'account', label: 'アカウント', icon: CircleUserRound, href: '/account', match: (item) => item.startsWith('/account') },
+  { key: 'admin', label: '管理', icon: ShieldCheck, href: '/admin', match: (item) => item.startsWith('/admin') },
+]
 
 function ThemeToggle() {
   const { theme, toggle } = useTheme()
@@ -215,10 +249,6 @@ function UserMenu({ user }: { user: User }) {
             <FolderGit2 className="size-4 text-muted-foreground" aria-hidden />
             プロジェクト一覧
           </Link>
-          <Link href="/tokens" onClick={close} className={menuItemClass}>
-            <KeyRound className="size-4 text-muted-foreground" aria-hidden />
-            API トークン
-          </Link>
           <Link href="/account" onClick={close} className={menuItemClass}>
             <CircleUserRound className="size-4 text-muted-foreground" aria-hidden />
             アカウント
@@ -255,7 +285,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const projectMatch = pathname.match(/^\/projects\/([^/]+)/)
   const insideProject = Boolean(projectMatch)
   const projectId = projectMatch?.[1] ?? projects?.items[0]?.id ?? ''
-  const items = insideProject ? projectNav(projectId) : globalNav.filter((tab) => tab.key !== 'admin' || user?.role === 'admin')
+  const tabs = insideProject ? projectTabs(projectId) : globalTabs.filter((tab) => tab.key !== 'admin' || user?.role === 'admin')
 
   const unauthorized = error instanceof ApiError && error.status === 401
   const mustChange = Boolean(user?.must_change_password)
@@ -277,7 +307,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="ls-aurora flex min-h-dvh flex-col md:pl-[84px]">
+    <div className="ls-aurora flex min-h-dvh flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[14px] focus:shadow-float"
@@ -285,41 +315,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         本文へスキップ
       </a>
 
-      {/* 左のレール(狭い画面では下の帯) */}
-      <nav
-        aria-label={insideProject ? 'プロジェクトの画面' : '全体の画面'}
-        className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center gap-1 border-t border-line bg-background/90 px-2 backdrop-blur-xl md:inset-y-0 md:right-auto md:h-auto md:w-[84px] md:flex-col md:border-t-0 md:border-r md:px-1.5 md:py-2.5"
-      >
-        <Link href="/" aria-label="プロジェクトの一覧へ" title="プロジェクトの一覧へ" className="mb-3 hidden rounded-lg md:block">
-          <LaunchsMark className="size-9 rounded-[11px]" />
-        </Link>
-        {items.map((item) => (
-          <NavItem key={item.key} item={item} pathname={pathname} />
-        ))}
-        <span className="hidden flex-1 md:block" />
-        <NavItem item={tokensNav} pathname={pathname} />
-      </nav>
+      <header className="sticky top-0 z-40 border-b border-line bg-background/60 backdrop-blur-xl">
+        <div className="flex h-12 items-center gap-1.5 px-3 lg:px-5">
+          <Link
+            href="/"
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold text-foreground"
+          >
+            <LaunchsMark />
+            launchs
+          </Link>
+          <span className="mx-0.5 hidden text-faint sm:inline" aria-hidden>
+            /
+          </span>
+          <span className="hidden text-[14px] text-muted-foreground sm:inline">{user.user_name}</span>
+          <span className="mx-0.5 hidden text-faint sm:inline" aria-hidden>
+            /
+          </span>
+          {projectId && <ProjectSwitcher currentId={projectId} />}
 
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-background/60 px-3 backdrop-blur-xl lg:px-4">
-        <Link href="/" className="inline-flex shrink-0 items-center gap-2 rounded-lg pr-1.5 text-[14px] font-semibold text-foreground">
-          <LaunchsMark className="md:hidden" />
-          launchs
-        </Link>
-        {projectId && (
-          <>
-            <span className="mx-0.5 text-faint" aria-hidden>
-              /
-            </span>
-            <ProjectSwitcher currentId={projectId} />
-          </>
-        )}
-        <div className="ml-auto flex items-center gap-0.5">
-          <ThemeToggle />
-          <UserMenu user={user} />
+          <div className="ml-auto flex items-center gap-0.5">
+            <Link
+              href="/tokens"
+              title="API トークン"
+              aria-label="API トークン"
+              aria-current={pathname.startsWith('/tokens') ? 'page' : undefined}
+              className={cn(
+                'mr-1 inline-flex h-7 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] font-medium transition-colors hover:bg-subtle hover:text-foreground',
+                pathname.startsWith('/tokens') ? 'bg-surface text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              <KeyRound className="size-4" aria-hidden />
+              <span className="hidden sm:inline">API トークン</span>
+            </Link>
+            <ThemeToggle />
+            <UserMenu user={user} />
+          </div>
         </div>
+
+        <nav aria-label={insideProject ? 'プロジェクトの画面' : '全体の画面'}>
+          <div className="no-scrollbar relative flex items-center gap-0.5 overflow-x-auto px-2 lg:px-4">
+            {tabs.map((tab) => {
+              const active = tab.match(pathname)
+              const Icon = tab.icon
+              return (
+                <Link
+                  key={tab.key}
+                  href={tab.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative isolate my-1.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium whitespace-nowrap transition-colors',
+                    active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Icon className={cn('size-4', active ? 'text-foreground' : 'text-faint')} />
+                  {tab.label}
+                  {/* 選んでいる印は、次のタブへ滑って移る */}
+                  {active && (
+                    <motion.span
+                      layoutId="nav-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 -z-10 rounded-full border border-line bg-surface shadow-raise"
+                      aria-hidden
+                    />
+                  )}
+                </Link>
+              )
+            })}
+          </div>
+        </nav>
       </header>
 
-      <main id="main" className="min-w-0 flex-1 pb-14 md:pb-0">
+      <main id="main" className="min-w-0 flex-1">
         {children}
       </main>
     </div>
