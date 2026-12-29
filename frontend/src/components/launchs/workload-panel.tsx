@@ -786,12 +786,19 @@ export function WorkloadPanel({
               開いているポートはありません。
             </p>
           ) : (
-            <ul className="space-y-1.5">
+            <div className="max-w-2xl overflow-hidden rounded-card border border-line bg-surface">
+              <div className="grid grid-cols-[minmax(0,1fr)_7.5rem_7rem_2.5rem] gap-3 border-b border-line bg-inset px-4 py-2 text-[12.5px] font-medium text-muted-foreground" aria-hidden>
+                <span>名前</span>
+                <span>ポート番号</span>
+                <span>種類</span>
+                <span />
+              </div>
+            <ul className="divide-y divide-line">
               {draft.ports.map((port, index) => {
                 const error = portsTouched ? portError(port, index) : ''
                 return (
-                  <li key={index} className="rounded-xl border border-line bg-inset/60 px-2 py-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <li key={index} className="px-4 py-3">
+                    <div className="grid grid-cols-[minmax(0,1fr)_7.5rem_7rem_2.5rem] items-center gap-3">
                       <input
                         value={port.name}
                         aria-label={`${index + 1} 行目のポートの名前`}
@@ -803,7 +810,7 @@ export function WorkloadPanel({
                             ports: data.ports.map((port, indexItem) => (indexItem === index ? { ...port, name: event.target.value } : port)),
                           }))
                         }
-                        className={cn(inputClass, 'h-8 w-[120px] font-mono text-[13px]')}
+                        className={cn(inputClass, 'font-mono text-[14px]')}
                       />
                       <input
                         value={Number.isFinite(port.port) ? String(port.port) : ''}
@@ -818,7 +825,7 @@ export function WorkloadPanel({
                             ports: data.ports.map((portItem, indexItem) => (indexItem === index ? { ...portItem, port: Number(event.target.value) } : portItem)),
                           }))
                         }
-                        className={cn(inputClass, 'h-8 w-[92px] text-right font-mono text-[13px] tnum')}
+                        className={cn(inputClass, 'font-mono text-[14px] tnum')}
                       />
                       <Select
                         aria-label={`${port.name || 'ポート'} の種類`}
@@ -831,7 +838,7 @@ export function WorkloadPanel({
                             ),
                           }))
                         }
-                        className="w-[96px] [&>select]:h-8 [&>select]:text-[13px]"
+                        className="min-w-0"
                       >
                         <option value="http">HTTP</option>
                         <option value="tcp">TCP</option>
@@ -841,7 +848,7 @@ export function WorkloadPanel({
                         type="button"
                         aria-label={`${port.name || 'このポート'} を削除`}
                         onClick={() => setDraft((data) => ({ ...data, ports: data.ports.filter((_, indexItem) => indexItem !== index) }))}
-                        className="grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-danger-soft hover:text-danger"
+                        className="grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-danger-soft hover:text-danger"
                       >
                         <X className="size-3.5" aria-hidden />
                       </button>
@@ -851,6 +858,8 @@ export function WorkloadPanel({
                 )
               })}
             </ul>
+              <p className="border-t border-line bg-inset px-4 py-2 text-[12.5px] text-muted-foreground">HTTP は公開 URL で外に出せます。TCP と UDP は、同じプロジェクトの中だけで使えます。</p>
+            </div>
           )}
           <Button
             variant="outline"

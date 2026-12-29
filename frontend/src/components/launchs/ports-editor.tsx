@@ -31,21 +31,29 @@ export function PortsEditor({ ports, onChange }: { ports: PortInput[]; onChange:
   }
   return (
     <div className="space-y-2">
+      {ports.length > 0 && (
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem_7rem_2.5rem] gap-2 text-[12.5px] text-muted-foreground" aria-hidden>
+          <span>名前</span>
+          <span>ポート番号</span>
+          <span>種類</span>
+          <span />
+        </div>
+      )}
       {ports.map((item, index) => (
-        <div key={index} className="flex items-center gap-2">
+        <div key={index} className="grid grid-cols-[minmax(0,1fr)_7rem_7rem_2.5rem] items-center gap-2">
           <input
             aria-label={`サービス ${index + 1} の名前`}
             value={item.name}
             spellCheck={false}
             onChange={(event) => change(index, { name: event.target.value.toLowerCase() })}
-            className={cn(inputClass, 'min-w-0 flex-1 font-mono text-[13.5px]')}
+            className={cn(inputClass, 'min-w-0 font-mono text-[13.5px]')}
           />
           <input
             aria-label={`サービス ${index + 1} のポート`}
             value={item.port || ''}
             inputMode="numeric"
             onChange={(event) => change(index, { port: Number(event.target.value.replace(/\D/g, '')) })}
-            className={cn(inputClass, 'w-24 font-mono text-[13.5px]')}
+            className={cn(inputClass, 'font-mono text-[13.5px]')}
           />
           <Select aria-label={`サービス ${index + 1} の種類`} value={item.protocol} onChange={(event) => change(index, { protocol: event.target.value as PortInput['protocol'] })}>
             <option value="http">http</option>
