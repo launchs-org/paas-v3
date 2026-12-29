@@ -48,7 +48,7 @@ const LINK_VARIANTS: Record<ButtonVariant, string> = {
 
 export function buttonClass(variant: ButtonVariant = 'outline', size: ButtonSize = 'md', className?: string) {
   return cn(
-    'inline-flex shrink-0 items-center justify-center rounded-[3px] font-medium whitespace-nowrap transition-all select-none',
+    'inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-all select-none',
     'disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0',
     LINK_VARIANTS[variant],
     SIZES[size],

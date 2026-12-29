@@ -1222,7 +1222,7 @@ export function WorkloadPanel({
               selected={tab === item.key}
               onClick={() => setTab(item.key)}
               aria-current={tab === item.key ? 'page' : undefined}
-              className="rounded-r-[4px] py-1.5 pl-3"
+              className="rounded-r-full py-1.5 pl-3"
             >
               <ListItemIcon className="min-w-8">
                 <item.icon className={cn('size-4.5', tab === item.key ? 'text-accent' : 'text-muted-foreground')} aria-hidden />

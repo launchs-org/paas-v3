@@ -26,7 +26,7 @@ export function WorkloadPicker({
           aria-pressed={value === workload.id}
           onClick={() => onChange(workload.id)}
           className={cn(
-            'h-8 shrink-0 rounded-[3px] border px-3 text-[13px] whitespace-nowrap transition-colors',
+            'h-8 shrink-0 rounded-lg border px-3 text-[13px] whitespace-nowrap transition-colors',
             value === workload.id ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface text-muted-foreground hover:bg-subtle hover:text-foreground',
           )}
         >

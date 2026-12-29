@@ -1009,7 +1009,7 @@ export function Topology({
             <button
               type="button"
               aria-haspopup="menu"
-              className="inline-flex h-9.5 items-center gap-1.5 rounded-[3px] bg-primary px-4 text-[14.5px] font-medium text-primary-foreground shadow-card transition-opacity hover:opacity-90"
+              className="inline-flex h-9.5 items-center gap-1.5 rounded-lg bg-primary px-4 text-[14.5px] font-medium text-primary-foreground shadow-card transition-opacity hover:opacity-90"
             >
               <Plus className="size-4" aria-hidden />
               追加

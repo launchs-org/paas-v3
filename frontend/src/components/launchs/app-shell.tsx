@@ -139,7 +139,7 @@ function NavItem({ item, pathname, mini, onPick }: { item: NavDef; pathname: str
           ml: mini ? 1 : 0,
           pl: mini ? 0 : 3,
           justifyContent: mini ? 'center' : 'flex-start',
-          borderRadius: mini ? '4px' : '0 4px 4px 0',
+          borderRadius: mini ? '8px' : '0 999px 999px 0',
           color: 'var(--muted-foreground)',
           '&:hover': { backgroundColor: 'var(--surface-subtle)', color: 'var(--foreground)' },
           '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' },
