@@ -133,12 +133,7 @@
   --color-terminal-muted: var(--terminal-muted);
   --color-terminal-ok: var(--terminal-ok);
   --color-terminal-danger: var(--terminal-danger);
-  --radius-card: 4px;
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
-  --radius-2xl: 6px;
+  --radius-card: 12px;
   --font-sans: "Roboto Variable", "Noto Sans JP Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Noto Sans JP Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --shadow-card: var(--shadow-card);
