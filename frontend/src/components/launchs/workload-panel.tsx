@@ -13,6 +13,16 @@ import {
   Timer,
   Trash2,
   X,
+  Activity,
+  Cable,
+  FileText,
+  HardDrive,
+  History,
+  LayoutDashboard,
+  Scaling,
+  ScrollText,
+  Terminal,
+  type LucideIcon,
 } from 'lucide-react'
 import { Link } from '@/lib/router'
 import { useRouter } from '@/lib/router'
@@ -46,17 +56,30 @@ import { cn, formatSize, shortImage } from '@/lib/utils'
 
 export type PanelTab = 'overview' | 'run' | 'mounts' | 'files' | 'services' | 'metrics' | 'logs' | 'scaling' | 'versions'
 
-const TABS: { key: PanelTab; label: string }[] = [
-  { key: 'overview', label: '概要' },
-  { key: 'run', label: '起動設定' },
-  { key: 'mounts', label: 'マウント' },
-  { key: 'files', label: '設定ファイル' },
-  { key: 'services', label: 'サービス' },
-  { key: 'metrics', label: 'メトリクス' },
-  { key: 'logs', label: 'ログ' },
-  { key: 'scaling', label: 'スケーリング' },
-  { key: 'versions', label: '更新履歴' },
+/** 中のメニュー。項目が多いので、することで分けて並べる */
+const NAV: { label: string; items: { key: PanelTab; label: string; icon: LucideIcon }[] }[] = [
+  { label: '', items: [{ key: 'overview', label: '概要', icon: LayoutDashboard }] },
+  {
+    label: '設定',
+    items: [
+      { key: 'run', label: '起動設定', icon: Terminal },
+      { key: 'services', label: 'サービス', icon: Cable },
+      { key: 'mounts', label: 'マウント', icon: HardDrive },
+      { key: 'files', label: '設定ファイル', icon: FileText },
+      { key: 'scaling', label: '台数と大きさ', icon: Scaling },
+    ],
+  },
+  {
+    label: '調べる',
+    items: [
+      { key: 'logs', label: 'ログ', icon: ScrollText },
+      { key: 'metrics', label: 'メトリクス', icon: Activity },
+      { key: 'versions', label: '更新履歴', icon: History },
+    ],
+  },
 ]
+// 幅が狭いときは、横に並ぶタブにする。
+const TABS = NAV.flatMap((group) => group.items)
 
 const ENV_NAME = /^[A-Z_][A-Z0-9_]*$/
 const PORT_NAME = /^[a-z][a-z0-9-]*$/
@@ -268,7 +291,7 @@ export function WorkloadPanel({
         if (!base.mounts.some((before) => before.volume === mount.volume && before.path === mount.path)) await actions.mount(mount.volume, mount.path)
       }
       if (draft.count !== base.count) await actions.scale(draft.count)
-    }, { title: '反映しています', body: 'コンテナを入れ替えています。この操作には時間がかかります。前の版には、更新履歴のタブから戻せます。' })
+    }, { title: '反映しています', body: 'コンテナを入れ替えています。この操作には時間がかかります。前の版には、更新履歴から戻せます。' })
     if (ok) {
       setEdited(null)
       setPicked(null)
@@ -380,6 +403,7 @@ export function WorkloadPanel({
                       )}
                       {container.state === 'running' ? '稼働中' : '起動中'}
                     </span>
+                    <span className="font-mono text-[12px] text-muted-foreground tnum">v{container.spec_version}</span>
                     <span className="text-[12px] text-muted-foreground tnum">再起動 {container.restarts} 回</span>
                     <span className="text-[12px] text-muted-foreground tnum">{container.started_at}</span>
                   </button>
@@ -541,16 +565,6 @@ export function WorkloadPanel({
               />
             </Field>
           </div>
-        </Section>
-
-        <Section title="大きさ">
-          <p className="mb-2.5 text-[13.5px] leading-relaxed text-muted-foreground">
-            <TermLink term="大きさ">大きさ</TermLink>は 1 台あたりに使える CPU とメモリです。
-          </p>
-          <SizePicker
-            value={{ cpu: draft.cpu, memory_mb: draft.memory_mb }}
-            onChange={(size) => setDraft((data) => ({ ...data, ...size }))}
-          />
         </Section>
       </div>
     )
@@ -949,37 +963,6 @@ export function WorkloadPanel({
           </Button>
         </Section>
 
-        <Section title="コンテナ">
-          <div className="relative scroll-thin overflow-x-auto rounded-xl border border-line">
-            <table className="w-full min-w-[520px] text-left text-[13px]">
-              <thead className="bg-inset/60 text-[12px] text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">名前</th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">状態</th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">版</th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">起動し直した回数</th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">始まった時刻</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {workload.containers.map((container) => (
-                  <tr key={container.name}>
-                    <td className="px-2.5 py-1.5 font-mono text-[12.5px]">{container.name}</td>
-                    <td className="px-2.5 py-1.5">
-                      <span className={cn('font-medium', container.state === 'running' ? 'text-success' : container.state === 'starting' ? 'text-accent' : 'text-muted-foreground')}>
-                        {container.state === 'running' ? '稼働中' : container.state === 'starting' ? '起動中' : '止まりました'}
-                      </span>
-                    </td>
-                    <td className="px-2.5 py-1.5 font-mono tnum">v{container.spec_version}</td>
-                    <td className="px-2.5 py-1.5 tnum">{container.restarts} 回</td>
-                    <td className="px-2.5 py-1.5 whitespace-nowrap text-muted-foreground tnum">{container.started_at}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
-
         <Section title="いつ落ちて、いつ直ったか">
           {workload.scaling_events.length === 0 ? (
             <p className="text-[13.5px] text-muted-foreground">まだ記録はありません。</p>
@@ -1224,6 +1207,34 @@ export function WorkloadPanel({
 
   const tabsRow = (className?: string) => <PanelTabs tabs={TABS} value={tab} onChange={setTab} className={className} />
 
+  const sideNav = (className?: string) => (
+    <nav aria-label="ワークロードのメニュー" className={cn('w-44 shrink-0 space-y-5', className)}>
+      {NAV.map((group) => (
+        <div key={group.label || 'top'}>
+          {group.label && <p className="mb-1.5 px-3 text-[11.5px] font-semibold text-faint">{group.label}</p>}
+          <ul className="space-y-1">
+            {group.items.map((item) => (
+              <li key={item.key}>
+                <button
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  aria-current={tab === item.key ? 'page' : undefined}
+                  className={cn(
+                    'flex h-9 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-[13.5px] font-medium whitespace-nowrap transition-colors',
+                    tab === item.key ? 'border-line bg-surface text-foreground shadow-card' : 'border-transparent text-muted-foreground hover:bg-subtle hover:text-foreground',
+                  )}
+                >
+                  <item.icon className={cn('size-4 shrink-0', tab === item.key ? 'text-accent' : 'text-faint')} aria-hidden />
+                  {item.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  )
+
   const headerActions = status === 'deleting' ? (
     <p role="status" className="text-[13px] text-muted-foreground">削除しています。この操作には時間がかかります。</p>
   ) : (
@@ -1298,8 +1309,13 @@ export function WorkloadPanel({
         </Link>
         {heading}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">{headerActions}</div>
-        <div className="mt-3 border-b border-line">{tabsRow('pt-1')}</div>
-        <div className="mt-4 space-y-3">{body}</div>
+        <div className="@container mt-6">
+          <div className="mb-5 border-b border-line @2xl:hidden">{tabsRow('pt-1')}</div>
+          <div className="flex items-start gap-8">
+            {sideNav('hidden @2xl:block')}
+            <div className="min-w-0 flex-1 space-y-3">{body}</div>
+          </div>
+        </div>
         {dialogs}
       </div>
     )
@@ -1307,12 +1323,17 @@ export function WorkloadPanel({
 
   return (
     <>
-      <header className="border-b border-line px-5 pt-4">
-        {heading}
-        <div className="mt-3 flex flex-wrap items-center gap-2">{headerActions}</div>
-        <div className="mt-2">{tabsRow()}</div>
-      </header>
-      <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-7 py-7', tab === 'logs' && 'flex flex-col')}>{body}</div>
+      <div className="@container flex min-h-0 flex-1 flex-col">
+        <header className="border-b border-line px-5 pt-4">
+          {heading}
+          <div className="mt-3 flex flex-wrap items-center gap-2 pb-3">{headerActions}</div>
+          <div className="@xl:hidden">{tabsRow()}</div>
+        </header>
+        <div className="flex min-h-0 flex-1">
+          {sideNav('scroll-thin hidden overflow-y-auto border-r border-line bg-inset px-2.5 py-4 @xl:block')}
+          <div className={cn('scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto px-7 py-7', tab === 'logs' && 'flex flex-col')}>{body}</div>
+        </div>
+      </div>
       {dialogs}
     </>
   )
