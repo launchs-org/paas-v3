@@ -3,6 +3,8 @@ package model
 import (
 	"fmt"
 	"strings"
+
+	workloadmodel "github.com/launchs-org/paas-v3/src/workload/model"
 )
 
 // EnvOverride は、環境変数 1 つの上書きか追加。
@@ -88,17 +90,15 @@ func (plan Plan) workloadIndex(name string) int {
 // apply は、ワークロード 1 つに上書きを当てる。
 func (change WorkloadOverride) apply(workload *PlanWorkload) error {
 	if change.CPU != nil {
-		millis := int(*change.CPU*1000 + 0.5)
-		if millis < 50 || millis > 4000 {
-			return fmt.Errorf("CPU は 0.05 〜 4 コアにしてください")
-		}
-		workload.CPUMillis = millis
+		workload.CPUMillis = workloadmodel.CoresToMillis(*change.CPU)
 	}
 	if change.MemoryMB != nil {
-		if *change.MemoryMB < 64 || *change.MemoryMB > 8192 {
-			return fmt.Errorf("メモリは 64 〜 8192 MB にしてください")
-		}
 		workload.MemoryMB = *change.MemoryMB
+	}
+	if change.CPU != nil || change.MemoryMB != nil {
+		if sizeError := workloadmodel.ValidateSize(workload.CPUMillis, workload.MemoryMB); sizeError != nil {
+			return sizeError
+		}
 	}
 	for _, env := range change.Env {
 		if env.Name == "" || strings.ContainsAny(env.Name, "= \n") {

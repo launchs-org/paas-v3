@@ -21,8 +21,9 @@ func (svc *WorkloadService) Scale(ctx context.Context, userID string, projectID 
 		if entryError != nil {
 			return apperror.NotFound()
 		}
-		if _, shapeError := model.NewShape(entry.CPUMillis, entry.MemoryMB, count); shapeError != nil {
-			return apperror.InvalidRequest(shapeError.Error())
+		// 大きさは変えないので、台数だけを確かめる(種類ができる前の大きさのものも、止めたり増やしたりできる)。
+		if countError := model.ValidateCount(count); countError != nil {
+			return apperror.InvalidRequest(countError.Error())
 		}
 		limitError := ledger.Limits().CheckShape(ledger.Usage(), footprintOfLedger(entry), quotamodel.Footprint{CPUMillis: entry.CPUMillis, MemoryMB: entry.MemoryMB, Count: count})
 		if limitError != nil {

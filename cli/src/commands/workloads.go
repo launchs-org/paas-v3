@@ -53,12 +53,14 @@ type action struct {
 	name, args, summary, method, suffix string
 	// body は、送る内容を作る(nil なら送らない)。
 	body func(run *cli.Run) (any, error)
+	// flags は、--wait などのほかに受け付ける指定。
+	flags []cli.Flag
 }
 
 // act は、ワークロードの操作(stop、restart など)のコマンドを作る。
 func act(spec action) cli.Command {
 	method, suffix, body := spec.method, spec.suffix, spec.body
-	return cli.Command{Name: spec.name, Args: spec.args, Summary: spec.summary, Mutates: true, Flags: withFlags(waitFlags()...),
+	return cli.Command{Name: spec.name, Args: spec.args, Summary: spec.summary, Mutates: true, Flags: withFlags(append(spec.flags, waitFlags()...)...),
 		Run: onWorkload(func(current *session, _ string, path string) error {
 			var payload any
 			if body != nil {
@@ -137,11 +139,22 @@ func readEnv(run *cli.Run, pairs []string) ([]dotenv.Entry, error) {
 	return entries, nil
 }
 
-// sizeFlags は、大きさと起動の指定。
+// sizeFlags は、大きさの指定。
 func sizeFlags() []cli.Flag {
-	return []cli.Flag{
-		{Name: "cpu", Value: "コア", Help: "CPU(0.05 〜 4)"},
-		{Name: "memory", Value: "MB", Help: "メモリ"},
+	return []cli.Flag{{Name: "size", Value: "small|medium|large", Help: "大きさ(既定 small)"}}
+}
+
+// sizeOf は、--size の名前を、CPU(コア)とメモリ(MB)にする。省くと small。
+func sizeOf(run *cli.Run) (float64, int, error) {
+	switch name := run.String("size"); name {
+	case "", "small":
+		return 0.25, 256, nil
+	case "medium":
+		return 0.5, 512, nil
+	case "large":
+		return 1, 1024, nil
+	default:
+		return 0, 0, cli.Usage("--size は small、medium、large のどれかです: %s", name)
 	}
 }
 
@@ -212,26 +225,12 @@ func workloadActions() []cli.Command {
 		act(action{name: "workloads image", args: "<ワークロード> <イメージ>", summary: "イメージを変える", method: "PATCH", suffix: "", body: func(run *cli.Run) (any, error) {
 			return map[string]any{"image": run.Args[1]}, nil
 		}}),
-		act(action{name: "workloads resize", args: "<ワークロード>", summary: "大きさ(--cpu、--memory)を変える", method: "PATCH", suffix: "", body: func(run *cli.Run) (any, error) {
-			change := map[string]any{}
-			if run.Has("cpu") {
-				cpu, numberError := run.Float("cpu", 0)
-				if numberError != nil {
-					return nil, numberError
-				}
-				change["cpu"] = cpu
+		act(action{name: "workloads resize", args: "<ワークロード>", summary: "大きさ(--size)を変える", method: "PATCH", suffix: "", flags: sizeFlags(), body: func(run *cli.Run) (any, error) {
+			if !run.Has("size") {
+				return nil, cli.Usage("--size を指定してください(small、medium、large)")
 			}
-			if run.Has("memory") {
-				memory, numberError := run.Int("memory", 0)
-				if numberError != nil {
-					return nil, numberError
-				}
-				change["memory_mb"] = memory
-			}
-			if len(change) == 0 {
-				return nil, cli.Usage("--cpu か --memory を指定してください")
-			}
-			return change, nil
+			cpu, memory, sizeError := sizeOf(run)
+			return map[string]any{"cpu": cpu, "memory_mb": memory}, sizeError
 		}}),
 		act(action{name: "workloads scale", args: "<ワークロード> <台数>", summary: "台数を変える", method: "PUT", suffix: "/count", body: func(run *cli.Run) (any, error) {
 			count, countError := parseCount(run.Args[1])
@@ -293,12 +292,11 @@ func createWorkload(current *session, base string) error {
 	if run.String("image") == "" {
 		return cli.Usage("--image を指定してください")
 	}
-	cpu, cpuError := run.Float("cpu", 0.25)
-	memory, memoryError := run.Int("memory", 256)
+	cpu, memory, sizeError := sizeOf(run)
 	count, countError := run.Int("count", 1)
 	ports, portError := parsePorts(run.Strings("port"))
 	entries, envError := readEnv(run, run.Strings("env"))
-	for _, problem := range []error{cpuError, memoryError, countError, portError, envError} {
+	for _, problem := range []error{sizeError, countError, portError, envError} {
 		if problem != nil {
 			return problem
 		}

@@ -226,7 +226,7 @@ func TestExpand_前置きが名前と参照に付く(test *testing.T) {
 func TestOverrides(test *testing.T) {
 	template, _ := loadAll(test).Get("wordpress")
 	values, _ := template.ResolveValues(nil)
-	cpu, memory, size, badSize, badCPU := 1.0, 2048, 3072, 1500, 9.0
+	cpu, memory, size, badSize, badCPU := 1.0, 1024, 3072, 1500, 9.0
 	cases := []struct {
 		name      string
 		overrides model.Overrides

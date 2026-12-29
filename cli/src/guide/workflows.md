@@ -11,7 +11,7 @@ launchs publish web --json          # 出力の url が公開の URL
 
 - `--port` は、コンテナの中でアプリが待っている番号。
 - 公開できるのは HTTP のアプリだけ。
-- 大きさは `--cpu 0.5 --memory 512`(MB)。
+- 大きさは `--size small|medium|large`(0.25 コア・256 MB / 0.5 コア・512 MB / 1 コア・1024 MB)。
 
 ## 公開の GitHub のリポジトリから動かす
 
@@ -39,7 +39,7 @@ launchs workloads env unset web LOG_LEVEL --wait
 ```bash
 launchs workloads image web nginxinc/nginx-unprivileged:1.29 --wait   # タグは毎回違うものにする
 launchs workloads scale web 2 --wait
-launchs workloads resize web --memory 512 --wait
+launchs workloads resize web --size medium --wait
 launchs workloads rollback web 3 --wait                               # 版は launchs workloads versions web
 ```
 
