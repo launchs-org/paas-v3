@@ -19,10 +19,11 @@ export function MuiRoot({ children }: { children: React.ReactNode }) {
         divider: dark ? '#3c4043' : '#dadce0',
         background: { default: dark ? '#17181a' : '#f8f9fa', paper: dark ? '#202124' : '#ffffff' },
       },
-      shape: { borderRadius: 8 },
+      shape: { borderRadius: 4 },
       typography: { fontFamily: 'var(--font-sans)', button: { textTransform: 'none', fontWeight: 500, letterSpacing: '0.02em' } },
       components: {
-        MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { minWidth: 0, lineHeight: 1.5 } } },
+        MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { minWidth: 0, lineHeight: 1.5, borderRadius: 3 } } },
+        MuiToggleButtonGroup: { styleOverrides: { root: { borderRadius: 3 } } },
         MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
         MuiTooltip: { defaultProps: { arrow: true } },
       },

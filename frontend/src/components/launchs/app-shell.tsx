@@ -48,7 +48,7 @@ export function LaunchsMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-md bg-[#ffa000] text-white',
+        'grid size-6 shrink-0 place-items-center rounded-[5px] bg-linear-to-br from-kroute via-kwork to-ksvc text-white',
         className,
       )}
       aria-hidden
@@ -105,8 +105,7 @@ const globalNav: NavDef[] = [
 // どの画面からでも開けるように、常にサイドバーの下に出す。
 const tokensNav: NavDef = { key: 'tokens', label: 'API トークン', icon: KeyRound, href: '/tokens', match: (pathname) => pathname.startsWith('/tokens') }
 
-// サイドバーは、明るい配色でも紺にする(Firebase の管理画面と同じで、本文との境がはっきりする)。
-const DRAWER_BG = '#051e34'
+// サイドバーは本文と同じ明るさにして、選んでいる所だけを青で示す。色は globals.css の変数なので、暗い配色にも合う。
 const DRAWER_WIDTH = 256
 const RAIL_WIDTH = 68
 const MINI_KEY = 'launchs-nav-mini'
@@ -140,13 +139,13 @@ function NavItem({ item, pathname, mini, onPick }: { item: NavDef; pathname: str
           ml: mini ? 1 : 0,
           pl: mini ? 0 : 3,
           justifyContent: mini ? 'center' : 'flex-start',
-          borderRadius: mini ? 2 : '0 999px 999px 0',
-          color: 'rgba(255,255,255,0.72)',
-          '&:hover': { backgroundColor: 'rgba(255,255,255,0.08)', color: '#fff' },
-          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'rgba(138,180,248,0.18)', color: '#fff' },
+          borderRadius: mini ? '4px' : '0 4px 4px 0',
+          color: 'var(--muted-foreground)',
+          '&:hover': { backgroundColor: 'var(--surface-subtle)', color: 'var(--foreground)' },
+          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' },
         }}
       >
-        <ListItemIcon sx={{ minWidth: mini ? 0 : 36, color: active ? '#8ab4f8' : 'inherit', justifyContent: 'center' }}>
+        <ListItemIcon sx={{ minWidth: mini ? 0 : 36, color: 'inherit', justifyContent: 'center' }}>
           <Icon className="size-[18px]" />
         </ListItemIcon>
         {!mini && <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontSize: 14, fontWeight: active ? 500 : 400, whiteSpace: 'nowrap' } } }} />}
@@ -164,7 +163,7 @@ function NavList({ groups, pathname, mini, onPick, onToggleMini }: { groups: Nav
     setClosed(next)
   }
   return (
-    <div className="flex h-full flex-col text-white">
+    <div className="flex h-full flex-col text-foreground">
       <Link href="/" title="プロジェクトの一覧へ" className={cn('flex h-16 shrink-0 items-center gap-3 text-[18px] font-medium', mini ? 'justify-center' : 'px-6')}>
         <LaunchsMark className="size-7" />
         {!mini && 'launchs'}
@@ -174,9 +173,9 @@ function NavList({ groups, pathname, mini, onPick, onToggleMini }: { groups: Nav
           // 細いときは見出しが無いので、全部を出す。
           const open = mini || !group.label || !closed.includes(group.label)
           return (
-            <List key={group.label || 'top'} dense disablePadding sx={{ py: 0.5, borderTop: group.label ? '1px solid rgba(255,255,255,0.08)' : 0 }}>
+            <List key={group.label || 'top'} dense disablePadding sx={{ py: 0.5, borderTop: group.label ? '1px solid var(--border)' : 0 }}>
               {group.label && !mini && (
-                <ListItemButton onClick={() => toggle(group.label)} aria-expanded={open} sx={{ pl: 3, py: 0.5, color: 'rgba(255,255,255,0.5)' }}>
+                <ListItemButton onClick={() => toggle(group.label)} aria-expanded={open} sx={{ pl: 3, py: 0.5, color: 'var(--faint-foreground)' }}>
                   <ListItemText primary={group.label} slotProps={{ primary: { sx: { fontSize: 12, fontWeight: 500 } } }} />
                   <ChevronDown className={cn('size-4 transition-transform duration-200', !open && '-rotate-90')} aria-hidden />
                 </ListItemButton>
@@ -190,13 +189,13 @@ function NavList({ groups, pathname, mini, onPick, onToggleMini }: { groups: Nav
           )
         })}
       </div>
-      <div className="shrink-0 border-t border-white/10 py-1.5">
+      <div className="shrink-0 border-t border-line py-1.5">
         <List dense disablePadding>
           <NavItem item={tokensNav} pathname={pathname} mini={mini} onPick={onPick} />
         </List>
         {onToggleMini && (
           <div className={cn('flex', mini ? 'justify-center' : 'justify-end pr-3')}>
-            <IconButton onClick={onToggleMini} aria-label={mini ? 'メニューを広げる' : 'メニューを細くする'} sx={{ color: 'rgba(255,255,255,0.6)' }}>
+            <IconButton onClick={onToggleMini} aria-label={mini ? 'メニューを広げる' : 'メニューを細くする'} sx={{ color: 'var(--muted-foreground)' }}>
               <ChevronLeft className={cn('size-5 transition-transform duration-200', mini && 'rotate-180')} aria-hidden />
             </IconButton>
           </div>
@@ -401,7 +400,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     localStorage.setItem(MINI_KEY, mini ? '0' : '1')
     setMini(!mini)
   }
-  const paper = { backgroundColor: DRAWER_BG, border: 0, overflowX: 'hidden' }
+  const paper = { backgroundColor: 'var(--surface)', borderRight: '1px solid var(--border)', overflowX: 'hidden' }
   const navLabel = insideProject ? 'プロジェクトの画面' : '全体の画面'
 
   return (

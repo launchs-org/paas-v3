@@ -201,7 +201,7 @@ export function LogViewer({
                 title={name === 'all' ? undefined : name}
                 onClick={() => setInstance(name)}
                 className={cn(
-                  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] whitespace-nowrap transition-colors',
+                  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2.5 text-[12.5px] whitespace-nowrap transition-colors',
                   instance === name ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line text-muted-foreground hover:bg-subtle hover:text-foreground',
                 )}
               >
