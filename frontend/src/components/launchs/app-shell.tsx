@@ -138,6 +138,7 @@ function NavItem({ item, pathname, mini, onPick }: { item: NavDef; pathname: str
           mr: mini ? 1 : 1.5,
           ml: mini ? 1 : 0,
           pl: mini ? 0 : 3,
+          pr: mini ? 0 : 2,
           justifyContent: mini ? 'center' : 'flex-start',
           borderRadius: mini ? '8px' : '0 999px 999px 0',
           color: 'var(--muted-foreground)',
